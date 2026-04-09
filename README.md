@@ -2,6 +2,25 @@
 
 YAML-first [Home Assistant](https://www.home-assistant.io/) configuration for this household. Integrations that support the UI are still configured there; this repository holds the parts kept under version control.
 
+## Goals
+
+The main focus of this project is to **monitor, control, and automate electricity production and consumption**, including **EV charging**. That covers:
+
+- Whole-house import/export and power flows (dashboards, history, alerts)
+- Coordinating the main hybrid inverter, balcony systems, and flexible loads
+- Using spot or dynamic prices where available to shift consumption
+
+## Energy hardware (site overview)
+
+| Role | Equipment | Notes |
+|------|-----------|--------|
+| **Grid / house meter** | [Tibber Pulse](https://www.tibber.com/) | House-level electricity meter (import and export) and **current electricity price** in Home Assistant |
+| **Main PV + battery** | QCells **Q.VOLT HYB-G3 3P** hybrid inverter | **2× MPPT** strings, **~7.6 kWp** PV, **~12 kWh** battery; cloud/API data ingested via REST + templates ([`templates/qcells.yaml`](templates/qcells.yaml)) |
+| **Balcony plant 1** | **Anker Solix** | **4× ~500 Wp** panels, **~3.2 kWh** battery; [`anker_solix`](custom_components/anker_solix/) integration, schedule automations in [`automations.yaml`](automations.yaml) |
+| **Balcony plant 2** | **Marstek Jupiter C plus** | **4× ~500 Wp** panels, **~5.12 kWh** battery; PV/battery helpers in [`templates/marstek.yaml`](templates/marstek.yaml), power bands in automations |
+
+EV charging (e.g. Niro, Soul) appears on the energy dashboard alongside these sources; **evcc_intg** in `custom_components/` may be used for charger control or telemetry—confirm in your UI if you rely on it.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -45,12 +64,12 @@ After pulling updates, restart Home Assistant (or reload the specific integratio
    - **Developer tools → YAML → Check configuration**
    - **Settings → System → Restart**
 
-## Configuration highlights
+## Configuration highlights (YAML ↔ hardware)
 
-- **QCells** — Legacy REST platform sensor for cloud data; derived metrics and labels live in [`templates/qcells.yaml`](templates/qcells.yaml) (Energy-dashboard-friendly classes where applicable).
-- **Marstek (garage)** — PV sum and derived battery power templates in [`templates/marstek.yaml`](templates/marstek.yaml); automations use `sensor.marstek_garage_total_pv_power`.
-- **Anker Solix** — Automations call `anker_solix.set_solarbank_schedule`; banded targets use `sensor.solarbank_2_e1600_pro_home_preset` where a sensor target is required.
-- **Tibber Pulse** — Production power drives smart charging and similar automations (`sensor.tibber_pulse_mf27_power_production`).
+- **Tibber Pulse** — Whole-house power and price entities (e.g. production for load-shifting automations: `sensor.tibber_pulse_mf27_power_production` in [`automations.yaml`](automations.yaml)); configure the Tibber integration in the UI for full meter and pricing data.
+- **QCells (main system)** — REST sensor in [`configuration.yaml`](configuration.yaml) (`!secret qcells_cloud`); derived sensors and labels in [`templates/qcells.yaml`](templates/qcells.yaml) (device/state classes aligned with the Energy dashboard where applicable).
+- **Anker Solix** — `anker_solix.set_solarbank_schedule` in automations; banded actions target `sensor.solarbank_2_e1600_pro_home_preset` where a sensor target is required.
+- **Marstek Jupiter C plus** — PV total and derived battery power in [`templates/marstek.yaml`](templates/marstek.yaml); solar bands use `sensor.marstek_garage_total_pv_power`.
 
 Entity IDs in YAML are tied to this installation; if you rename entities in the UI, update the matching YAML.
 
@@ -63,7 +82,7 @@ When you change the repo in ways others (or future you) need to know about, upda
 | New `!include` or package | Document the new file or directory in the layout table |
 | New secret key | Add a placeholder line to `secrets.yaml.example` and mention it under setup |
 | New custom component under `custom_components/` | Add a row or bullet under **Custom components** |
-| Important automation groups or hardware | Short note under **Configuration highlights** |
+| Important automation groups or hardware | Update **Goals**, **Energy hardware**, and/or **Configuration highlights** |
 | Non-standard install path or deploy steps | Add a subsection under **First-time setup** |
 
 Keep secrets and host-specific paths out of Git; prefer examples and placeholders.
