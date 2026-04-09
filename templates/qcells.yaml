@@ -1,0 +1,306 @@
+- sensor:
+    - name: "QCells Unique identifier of communication module"
+      unique_id: qcells_cloud_sn
+      state: "{{ state_attr('sensor.qcells_cloud', 'sn') }}"
+
+    - name: "QCells Inverter AC power total"
+      unique_id: qcells_cloud_acpower_current
+      state: "{{ state_attr('sensor.qcells_cloud', 'acpower') }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Inverter AC energy out daily"
+      unique_id: qcells_cloud_yieldtoday
+      state: "{{ state_attr('sensor.qcells_cloud', 'yieldtoday') }}"
+      unit_of_measurement: "kWh"
+      device_class: energy
+      state_class: total_increasing
+
+    - name: "QCells Inverter AC energy out total"
+      unique_id: qcells_cloud_yieldtotal
+      state: "{{ state_attr('sensor.qcells_cloud', 'yieldtotal') }}"
+      unit_of_measurement: "kWh"
+      device_class: energy
+      state_class: total_increasing
+
+    - name: "QCells Grid power total"
+      unique_id: qcells_cloud_feedinpower
+      state: "{{ state_attr('sensor.qcells_cloud', 'feedinpower') }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Grid energy to Grid total"
+      unique_id: qcells_cloud_feedinenergy
+      state: "{{ state_attr('sensor.qcells_cloud', 'feedinenergy') }}"
+      unit_of_measurement: "kWh"
+      device_class: energy
+      state_class: total_increasing
+
+    - name: "QCells Grid energy from Grid total"
+      unique_id: qcells_cloud_consumeenergy
+      state: "{{ state_attr('sensor.qcells_cloud', 'consumeenergy') }}"
+      unit_of_measurement: "kWh"
+      device_class: energy
+      state_class: total_increasing
+
+    - name: "QCells Inverter Meter2 AC power total"
+      unique_id: qcells_cloud_feedinpowerm2
+      state: "{{ state_attr('sensor.qcells_cloud', 'feedinpowerM2') }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells BMS energy SOC"
+      unique_id: qcells_cloud_soc
+      state: "{{ state_attr('sensor.qcells_cloud', 'soc') }}"
+      unit_of_measurement: "%"
+      device_class: battery
+      state_class: measurement
+
+    - name: "QCells Inverter AC EPS power 1"
+      unique_id: qcells_cloud_peps1
+      state: "{{ state_attr('sensor.qcells_cloud', 'peps1') }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Inverter AC EPS power 2"
+      unique_id: qcells_cloud_peps2
+      state: "{{ state_attr('sensor.qcells_cloud', 'peps2') }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Inverter AC EPS power 3"
+      unique_id: qcells_cloud_peps3
+      state: "{{ state_attr('sensor.qcells_cloud', 'peps3') }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Inverter Type"
+      unique_id: qcells_cloud_invertertype
+      state: >-
+        {% if state_attr('sensor.qcells_cloud', 'inverterType') == "1" %}
+          X1-LX
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "2" %}
+          X-Hybrid
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "3" %}
+          X1-Hybrid/Fit
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "4" %}
+          X1-Boost/Air/Mini
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "5" %}
+          X3-Hybrid/Fit
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "6" %}
+          X3-20K/30K
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "7" %}
+          X3-MIC/PRO
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "8" %}
+          X1-Smart
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "9" %}
+          X1-AC
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "10" %}
+          A1-Hybrid
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "11" %}
+          A1-Fit
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "12" %}
+          A1-Grid
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "13" %}
+          J1-ESS
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "14" %}
+          X3-Hybrid-G4
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "15" %}
+          X1-Hybrid-G4
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "16" %}
+          X3-MIC/PRO-G2
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "17" %}
+          X1-SPT
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "18" %}
+          X1-Boost/Mini-G4
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "19" %}
+          A1-HYB-G2
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "20" %}
+          A1-AC-G2
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "21" %}
+          A1-SMT-G2
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "22" %}
+          X3-FTH
+        {% elif state_attr('sensor.qcells_cloud', 'inverterType') == "23" %}
+          X3-MGA-G2
+        {% else %}
+          Unknown
+        {% endif %}
+
+    - name: "QCells Inverter status"
+      unique_id: qcells_cloud_inverterstatus
+      state: >-
+        {% if state_attr('sensor.qcells_cloud', 'inverterStatus') == "100" %}
+          Wait Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "101" %}
+          Check Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "102" %}
+          Normal Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "103" %}
+          Fault Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "104" %}
+          Permanent Fault Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "105" %}
+          Update Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "106" %}
+          EPS Check Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "107" %}
+          EPS Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "108" %}
+          Self-Test Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "109" %}
+          Idle Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "110" %}
+          Standby Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "111" %}
+          Pv Wake Up Bat Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "112" %}
+          Gen Check Mode
+        {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "113" %}
+          Gen Run Mode
+        {% else %}
+          Unknown status
+        {% endif %}
+
+    - name: "QCells Update time"
+      unique_id: qcells_cloud_uploadtime
+      state: "{{ as_timestamp(state_attr('sensor.qcells_cloud', 'uploadTime')) | timestamp_local }}"
+      availability: >
+        {% set t = state_attr('sensor.qcells_cloud', 'uploadTime') %}
+        {{ t is not none and t | string | trim != '' }}
+      device_class: timestamp
+
+    - name: "QCells Inverter DC Battery power total"
+      unique_id: qcells_cloud_batpower
+      state: "{{ state_attr('sensor.qcells_cloud', 'batPower') }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Inverter DC PV power MPPT1"
+      unique_id: qcells_cloud_powerdc1
+      state: "{{ state_attr('sensor.qcells_cloud', 'powerdc1') }}"
+      device_class: power
+      unit_of_measurement: "W"
+      state_class: measurement
+
+    - name: "QCells Inverter DC PV power MPPT2"
+      unique_id: qcells_cloud_powerdc2
+      state: "{{ state_attr('sensor.qcells_cloud', 'powerdc2') }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Inverter DC PV power MPPT3"
+      unique_id: qcells_cloud_powerdc3
+      state: "{{ state_attr('sensor.qcells_cloud', 'powerdc3') }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Inverter DC PV power MPPT4"
+      unique_id: qcells_cloud_powerdc4
+      state: "{{ state_attr('sensor.qcells_cloud', 'powerdc4') }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells BMS Status"
+      unique_id: qcells_cloud_batstatus
+      state: >-
+        {% if state_attr('sensor.qcells_cloud', 'batStatus') == "0" %}
+          Self Use Mode
+        {% elif state_attr('sensor.qcells_cloud', 'batStatus') == "1" %}
+          Force Time Use
+        {% elif state_attr('sensor.qcells_cloud', 'batStatus') == "2" %}
+          Back Up Mode
+        {% elif state_attr('sensor.qcells_cloud', 'batStatus') == "3" %}
+          Feed-in Priority
+        {% else %}
+          Unknown status
+        {% endif %}
+
+    - name: "QCells Inverter DC PV power sum"
+      unique_id: qcells_cloud_powerdc_sum
+      # FIXED: Referenced entity names that match "QCells Inverter DC PV power MPPT1", etc.
+      state: "{{ states('sensor.qcells_inverter_dc_pv_power_mppt1') | float(default=0) + states('sensor.qcells_inverter_dc_pv_power_mppt2') | float(default=0) + states('sensor.qcells_inverter_dc_pv_power_mppt3') | float(default=0) + states('sensor.qcells_inverter_dc_pv_power_mppt4') | float(default=0) }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Cloud House Load"
+      unique_id: qcells_cloud_house_load
+      # FIXED: Referenced correct generated entity IDs
+      state: "{{ states('sensor.qcells_inverter_meter2_ac_power_total') | float(default=0) + states('sensor.qcells_inverter_ac_power_total') | float(default=0) - states('sensor.qcells_grid_power_total') | float(default=0) }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Cloud Battery Charge"
+      unique_id: qcells_cloud_battery_charge
+      state: >
+        {% if states('sensor.qcells_inverter_dc_battery_power_total') | float(default=0) > 0 %}
+          {{ states('sensor.qcells_inverter_dc_battery_power_total') | float(default=0) }}
+        {% else %}
+          0
+        {% endif %}
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Cloud Battery Discharge"
+      unique_id: qcells_cloud_battery_discharge
+      state: >
+        {% if states('sensor.qcells_inverter_dc_battery_power_total') | float(default=0) < 0 %}
+          {{ states('sensor.qcells_inverter_dc_battery_power_total') | float(default=0) | abs }}
+        {% else %}
+          0
+        {% endif %}
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Cloud Grid Feed"
+      unique_id: qcells_cloud_grid_feed
+      state: >
+        {% if states('sensor.qcells_grid_power_total') | float(default=0) > 0 %}
+          {{ states('sensor.qcells_grid_power_total') | float(default=0) }}
+        {% else %}
+          0
+        {% endif %}
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Cloud Grid Load"
+      unique_id: qcells_cloud_grid_load
+      state: >
+        {% if states('sensor.qcells_grid_power_total') | float(default=0) < 0 %}
+          {{ states('sensor.qcells_grid_power_total') | float(default=0) | abs }}
+        {% else %}
+          0
+        {% endif %}
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+    - name: "QCells Cloud Battery usable"
+      unique_id: qcells_cloud_battery_usable
+      state: "{{ 9200 * (max(states('sensor.qcells_bms_energy_soc') | float(default=0) - 10, 0) / 100) }}"
+      unit_of_measurement: "Wh"
+      device_class: energy
+      state_class: measurement
+
+    - name: "QCells Cloud Solar plus Battery total"
+      unique_id: qcells_cloud_solar_plus_battery_total
+      # FIXED: Referenced correct generated entity IDs for sum and usable battery
+      state: "{{ states('sensor.qcells_inverter_dc_pv_power_sum') | float + states('sensor.qcells_cloud_battery_usable') | float }}"
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement

@@ -2,31 +2,27 @@
   alias: Smart Charging
   description: ''
   triggers:
-  - entity_id:
+  - trigger: numeric_state
+    entity_id:
     - sensor.tibber_pulse_mf27_power_production
     above: 500
-    trigger: numeric_state
   conditions:
-  - condition: device
-    type: is_off
-    device_id: 2f49c3f7e690bcb9ff0cf9407abb34c6
-    entity_id: ed0452d26ce5dc3bacfa73fe5ce45b96
-    domain: switch
+  - condition: state
+    entity_id: switch.smart_plug_1908213466478425185548e1e9022289_outlet
+    state: 'off'
   actions:
-  - metadata: {}
-    data: {}
+  - action: switch.turn_on
     target:
       entity_id: switch.smart_plug_1908213466478425185548e1e9022289_outlet
-    action: switch.turn_on
   mode: single
 - id: '1709217284949'
   alias: Smart Trockner
   description: ''
   triggers:
-  - entity_id:
+  - trigger: numeric_state
+    entity_id:
     - sensor.badezimmer_humidity
     above: 75
-    trigger: numeric_state
   conditions:
   - condition: numeric_state
     entity_id: sensor.badezimmer_temperature
@@ -46,14 +42,14 @@
   alias: Turn off Handtuchtrockner
   description: ''
   triggers:
-  - entity_id:
+  - trigger: numeric_state
+    entity_id:
     - sensor.badezimmer_humidity
     below: 75
-    trigger: numeric_state
-  - entity_id:
+  - trigger: numeric_state
+    entity_id:
     - sensor.badezimmer_temperature
     above: 24
-    trigger: numeric_state
   conditions:
   - condition: device
     type: is_on
@@ -69,12 +65,12 @@
 - id: '1723983856767'
   alias: Greenhouse Off
   description: ''
-  trigger:
-  - platform: sun
+  triggers:
+  - trigger: sun
     event: sunset
     offset: 0
-  condition: []
-  action:
+  conditions: []
+  actions:
   - type: turn_off
     device_id: a176b4d39929a160c52c42753015be1e
     entity_id: 53484089a346aa24732a5a9205233562
@@ -83,12 +79,12 @@
 - id: '1723983940077'
   alias: Greenhouse On
   description: ''
-  trigger:
-  - platform: sun
+  triggers:
+  - trigger: sun
     event: sunrise
     offset: 0
-  condition: []
-  action:
+  conditions: []
+  actions:
   - type: turn_on
     device_id: a176b4d39929a160c52c42753015be1e
     entity_id: 53484089a346aa24732a5a9205233562
@@ -98,14 +94,14 @@
   alias: 'Solix: 01 Power House 100W (Supplement from Battery) when Solar is Low (<200W)'
   description: When solar power is below 200W, supplement the home load from the battery.
   triggers:
-  - entity_id:
+  - trigger: numeric_state
+    entity_id:
     - sensor.solarbank_2_e1600_pro_solar_power
     below: 200
     for:
       hours: 0
       minutes: 3
       seconds: 0
-    trigger: numeric_state
   actions:
   - target:
       device_id: 76ab5f96179caa6cc1b212a29361805b
@@ -120,14 +116,14 @@
   description: When solar is high, supply 800W to the house and charge the battery
     with the rest.
   triggers:
-  - entity_id:
+  - trigger: numeric_state
+    entity_id:
     - sensor.solarbank_2_e1600_pro_solar_power
     above: 800
     for:
       hours: 0
       minutes: 3
       seconds: 0
-    trigger: numeric_state
   actions:
   - target:
       device_id: 76ab5f96179caa6cc1b212a29361805b
@@ -141,20 +137,18 @@
   alias: 'Solix: 02 Power House 150W when Solar between 200W and 400W'
   description: ''
   triggers:
-  - entity_id:
+  - trigger: numeric_state
+    entity_id:
     - sensor.solarbank_2_e1600_pro_solar_power
     below: 400
+    above: 200
     for:
       hours: 0
       minutes: 3
       seconds: 0
-    trigger: numeric_state
-    above: 200
   conditions: []
   actions:
   - target:
-      device_id: 76ab5f96179caa6cc1b212a29361805b
-      area_id: garage
       entity_id: sensor.solarbank_2_e1600_pro_home_preset
     data:
       appliance_load: 150
@@ -166,20 +160,18 @@
   alias: 'Solix: 03 Power House 350W when Solar between 400W and 600W'
   description: ''
   triggers:
-  - entity_id:
+  - trigger: numeric_state
+    entity_id:
     - sensor.solarbank_2_e1600_pro_solar_power
     below: 600
+    above: 400
     for:
       hours: 0
       minutes: 3
       seconds: 0
-    trigger: numeric_state
-    above: 400
   conditions: []
   actions:
   - target:
-      device_id: 76ab5f96179caa6cc1b212a29361805b
-      area_id: garage
       entity_id: sensor.solarbank_2_e1600_pro_home_preset
     data:
       appliance_load: 350
@@ -191,20 +183,18 @@
   alias: 'Solix: 04 Power House 550W when Solar between 600W and 800W'
   description: ''
   triggers:
-  - entity_id:
+  - trigger: numeric_state
+    entity_id:
     - sensor.solarbank_2_e1600_pro_solar_power
     below: 800
+    above: 600
     for:
       hours: 0
       minutes: 3
       seconds: 0
-    trigger: numeric_state
-    above: 600
   conditions: []
   actions:
   - target:
-      device_id: 76ab5f96179caa6cc1b212a29361805b
-      area_id: garage
       entity_id: sensor.solarbank_2_e1600_pro_home_preset
     data:
       appliance_load: 550
@@ -320,10 +310,10 @@
   alias: Turn on Soul Charger when Solar > 1000W
   description: ''
   triggers:
-  - entity_id:
+  - trigger: numeric_state
+    entity_id:
     - sensor.tibber_pulse_mf27_power_production
     above: 1000
-    trigger: numeric_state
   conditions:
   - condition: device
     type: is_off

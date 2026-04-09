@@ -1,0 +1,28 @@
+- sensor:
+    - name: "Marstek (Garage) Total PV Power"
+      unique_id: marstek_pv_total_power
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+      state: >
+        {{
+          states('sensor.hame_energy_jpls_8h_009c1732de0f_pv1_power') | float(0) +
+          states('sensor.hame_energy_jpls_8h_009c1732de0f_pv2_power') | float(0) +
+          states('sensor.hame_energy_jpls_8h_009c1732de0f_pv3_power') | float(0) +
+          states('sensor.hame_energy_jpls_8h_009c1732de0f_pv4_power') | float(0)
+        }}
+
+    - name: "Marstek (Garage) Battery Power"
+      unique_id: marstek_battery_power
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+      state: >
+        {% set pv = states('sensor.marstek_garage_total_pv_power') | float(0) %}
+        {% set output = states('sensor.hame_energy_jpls_8h_009c1732de0f_combined_power') | float(0) %}
+        {{ pv - output }}
+      availability: >
+        {{
+          has_value('sensor.marstek_garage_total_pv_power') and
+          has_value('sensor.hame_energy_jpls_8h_009c1732de0f_combined_power')
+        }}
