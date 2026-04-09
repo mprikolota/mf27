@@ -1,0 +1,33 @@
+type: custom:power-flow-card-plus
+entities:
+  battery:
+    entity: sensor.solax_battery_power_charge
+    state_of_charge: sensor.solax_battery_capacity
+    invert_state: true
+  grid:
+    entity:
+      consumption: sensor.solax_grid_import
+      production: sensor.solax_grid_export
+    name: EGD
+  solar:
+    entity: sensor.solax_pv_power_total
+    display_zero_state: true
+  home:
+    entity: sensor.solax_house_load
+clickable_entities: true
+display_zero_lines:
+  mode: show
+  transparency: 50
+  grey_color:
+    - 189
+    - 189
+    - 189
+use_new_flow_rate_model: true
+w_decimals: 0
+kw_decimals: 1
+min_flow_rate: 0.75
+max_flow_rate: 6
+max_expected_power: 2000
+min_expected_power: 0.01
+watt_threshold: 100
+transparency_zero_lines: 0

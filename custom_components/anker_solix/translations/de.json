@@ -1,0 +1,2460 @@
+{
+    "selector": {
+        "exclude": {
+            "options": {
+                "account_info": "Kontoinformationen",
+                "site_price": "System Preiswerte",
+                "device_auto_upgrade": "Auto-Updates",
+                "device_tag": "Geräte Etiketten",
+                "solarbank_cutoff": "Solarbank Reservewerte",
+                "solarbank_fittings": "Solarbank Zubehör",
+                "solarbank_solar_info": "Solarbank WR Info",
+                "solar_energy": "Solar Energiestatistik",
+                "solarbank_energy": "Solarbank Energiestatistik",
+                "solarbank": "Solarbänke",
+                "solarbank_pps": "Solarbank Power Stationen",
+                "solarbank_pps_energy": "Solarbank PPS Energiestatistik",
+                "inverter": "Wechselrichter",
+                "combiner_box": "Anschlussboxen",
+                "pps": "Power Stationen",
+                "powerpanel": "Power Panels",
+                "powerpanel_energy": "Power Panel Energiestatistik",
+                "powerpanel_avg_power": "Power Panel ⌀-Leistung",
+                "powercooler": "Power Kühler",
+                "smartmeter": "Smart Meter",
+                "smartmeter_energy": "Smart Meter Energiestatistik",
+                "smartplug": "Smarte Steckdosen",
+                "smartplug_energy": "Smarte Steckdosen Energiestatistik",
+                "hes": "Heim Energie Systeme",
+                "hes_energy": "HES Energiestatistik",
+                "hes_avg_power": "HES ⌀-Leistung",
+                "vehicle": "Fahrzeuge",
+                "ev_charger": "EV Ladestationen",
+                "charger": "Power Ladestationen",
+                "generator": "Generator",
+                "home_backup": "Heimsicherung"
+            }
+        },
+        "plan": {
+            "options": {
+                "custom_rate_plan": "Benutzerdefinierter Plan",
+                "blend_plan": "Mischungsplan",
+                "manual_backup": "Notfallladeplan",
+                "use_time": "Nutzungszeitplan"
+            }
+        },
+        "weekday": {
+            "options": {
+                "sun": "Sonntag",
+                "mon": "Montag",
+                "tue": "Dienstag",
+                "wed": "Mittwoch",
+                "thu": "Donnerstag",
+                "fri": "Freitag",
+                "sat": "Samstag"
+            }
+        },
+        "month": {
+            "options": {
+                "jan": "Januar",
+                "feb": "Februar",
+                "mar": "März",
+                "apr": "April",
+                "may": "Mai",
+                "jun": "Juni",
+                "jul": "Juli",
+                "aug": "August",
+                "sep": "September",
+                "oct": "Oktober",
+                "nov": "November",
+                "dec": "Dezember"
+            }
+        },
+        "daytype": {
+            "options": {
+                "weekday": "Werktag",
+                "weekend": "Wochenende",
+                "all": "Alle"
+            }
+        },
+        "tariff": {
+            "options": {
+                "none": "Kein",
+                "peak": "Spitzenzeit",
+                "mid_peak": "Mittlere Spitzenzeit",
+                "off_peak": "Außerhalb Spitzenzeit",
+                "valley": "Nebenzeit"
+            }
+        },
+        "request_method": {
+            "options": {
+                "get": "GET",
+                "post": "POST",
+                "put": "PUT"
+            }
+        },
+        "endpoint": {
+            "options": {}
+        }
+    },
+    "config": {
+        "step": {
+            "user": {
+                "title": "Füge deine Anker Solix Geräte hinzu",
+                "description": "Gib die Anmeldeinformationen für deinen Anker Cloud Zugang ein",
+                "data": {
+                    "username": "Benutzername/e-Mail",
+                    "password": "Passwort",
+                    "country_code": "Land",
+                    "accept_terms": "Nutzungsbedingungen der Integration zustimmen"
+                },
+                "data_description": {
+                    "username": "Empfehlung: Lege ein zweites Konto in der Anker App an und teile dein System mit dem Zweitkonto. Eine gleichzeitige Kontonutzung in der Integration und der Anker App ist nicht möglich.",
+                    "accept_terms": "Der Nutzer trägt das alleinige Risiko für einen eventuellen Verlust der Hersteller-Garantie oder entstandene Schäden, die durch Nutzung der Integration auftreten können. Eine Zustimmung inkludiert automatisch zukünftige Updates, welche den Funktionsumfang erweitern können.\nWeitere Informationen: {terms_link}"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Ändere deinen konfigurierten Zugang",
+                "description": "Gib die Anmeldeinformationen für deinen Anker Cloud Zugang ein",
+                "data": {
+                    "username": "Benutzername/e-Mail",
+                    "password": "Passwort",
+                    "country_code": "Land",
+                    "accept_terms": "Nutzungsbedingungen der Integration zustimmen"
+                },
+                "data_description": {
+                    "username": "Empfehlung: Lege ein zweites Konto in der Anker App an und teile dein System mit dem Zweitkonto. Eine gleichzeitige Kontonutzung in der Integration und der Anker App ist nicht möglich.",
+                    "accept_terms": "Der Nutzer trägt das alleinige Risiko für einen eventuellen Verlust der Hersteller-Garantie oder entstandene Schäden, die durch Nutzung der Integration auftreten können. Eine Zustimmung inkludiert automatisch zukünftige Updates, welche den Funktionsumfang erweitern können.\nWeitere Informationen: {terms_link}"
+                }
+            },
+            "user_options": {
+                "title": "Anker Solix Optionen",
+                "description": "Ändere die Nutzung der Hub Konfiguration",
+                "data": {
+                    "exclude": "Ausschliesbare Entitäts-Kategorien"
+                },
+                "data_description": {
+                    "exclude": "Abhängig von den oben angezeigten ausgeschlossenen Kategorien kann die Anzahl der Entitäten und Api Anfragen reduziert werden (besonders für Energie Kategorien)"
+                },
+                "sections": {
+                    "api_options": {
+                        "name": "Api Optionen",
+                        "description": "Ändere Optionen der Anker Power Cloud Server Api",
+                        "data": {
+                            "scan_interval": "Update Intervall",
+                            "dev_interval_mult": "Interval Multiplikator für Gerätedetails",
+                            "delay_time": "Verzögerung für aufeinanderfolgende Api Anfragen",
+                            "timeout": "Zeitüberschreitung für Api Anfragen",
+                            "endpoint_limit": "Limit für Endpunktanfragen pro Minute (0 = deaktiviert)",
+                            "skip_invalid": "Ignoriere ungültige Antwortdaten"
+                        },
+                        "data_description": {
+                            "scan_interval": "Hinweis: Die Daten auf dem Cloud Server werden maximal alle 60-300 Sekunden aktualisiert, wenn kein MQTT Real Time Data Update getriggert wurde. Ein Update Intervall kleiner 60 Sekunden bringt deswegen nur Vorteile in Verbindung mit MQTT Nutzung.",
+                            "endpoint_limit": "Hinweis: Die Anker Cloud Api erzwingt ein Anfragelimit pro Minute und Endpunkt. Um Api Fehler zu vermeiden, werden gleiche Endpunkt Anfragen auf 10 pro Minute gedrosselt, sobald das Limit überschritten wurde. Die Drosselung kann mit 0 deaktiviert werden.",
+                            "skip_invalid": "Hinweis: Cloud Antworten mit ungültigen oder veralteten Daten resultieren in nicht verfügbaren Sensoren. Du kannst diese Updates ignorieren bis die nächsten gültigen Daten empfangen werden."
+                        }
+                    },
+                    "mqtt_options": {
+                        "name": "MQTT Optionen",
+                        "description": "Ändere Optionen der Anker MQTT Server Nutzung",
+                        "data": {
+                            "mqtt_usage": "MQTT Server Nutzung",
+                            "trigger_timeout": "Echtzeitdaten Trigger Zeitüberschreitung"
+                        },
+                        "data_description": {
+                            "mqtt_usage": "Hinweis: Die Verwendung von MQTT kann zusätzliche Funktionen und Steuerungsmöglichkeiten für deine verwalteten Geräte aktivieren. Dies hängt stark von der bekannten MQTT Nachrichtenentschlüsselung des Gerätetyps ab.\nWeitere Informationen: {mqtt_link}",
+                            "trigger_timeout": "Geräte veröffentlichen Echtzeitdaten nur nachdem sie getriggert wurden. Die Zeitüberschreitung ist die Veröffentlichungsdauer, falls sie nicht erneut getriggert werden."
+                        }
+                    },
+                    "test_options": {
+                        "name": "Test Optionen",
+                        "description": "Ändere Optionen zum Testen der Integration",
+                        "data": {
+                            "testmode": "Benutze den Testmode für die Integration",
+                            "testfolder": "Ordner mit json Dateien für den Integrationstest",
+                            "mqtt_test_speed": "Geschwindigkeitsfaktor für MQTT Nachrichtensimulation"
+                        },
+                        "data_description": {
+                            "testmode": "Im Testmode benutzt die Konfiguration lediglich die json Dateien im ausgewählen Ordner zum Erstellen der Geräte und Sensoren für Testzwecke. Eine Server Kommunikation findet dann nicht mehr statt.",
+                            "mqtt_test_speed": "Falls der Ordner eine Abfolge an MQTT Dateien enthält, werden diese mit dem gewählten Geschwindigkeitsfaktor simuliert."
+                        }
+                    }
+                }
+            }
+        },
+        "error": {
+            "auth": "Benutzername/Passwort ist ungültig: {error_detail}",
+            "connection": "Verbindung zum Server fehlgeschlagen: {error_detail}",
+            "exceeded": "Anzahl Loginversuche überschritten: {error_detail}",
+            "duplicate_devices": "{username} teilt Geräte mit dem bestehenden Konto {shared_account}, das im Hub {name} konfiguriert ist. Es können nicht beide Hubs gleichzeitig konfiguriert werden!",
+            "accept_terms": "Nutzungsbedingungen müssen akzeptiert werden",
+            "folder_invalid": "Gültiger Ordner erforderlich für den Testmode",
+            "unknown": "Unbekannter Fehler aufgetreten: {error_detail}"
+        },
+        "abort": {
+            "already_configured": "Dieses Konto ist bereits konfiguriert!",
+            "reconfig_successful": "Konfigurierter Zugang erfolgreich geändert"
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Anker Solix Optionen",
+                "description": "Ändere die Nutzung der Hub Konfiguration",
+                "data": {
+                    "exclude": "Ausgeschlossene Entitäts-Kategorien"
+                },
+                "data_description": {
+                    "exclude": "Abhängig von den gewählten (= ausgeschlossenen) Kategorien kann die Anzahl der Api Anfragen reduziert werden (besonders für Energie Kategorien)"
+                },
+                "sections": {
+                    "api_options": {
+                        "name": "Api Optionen",
+                        "description": "Ändere Optionen der Anker Power Cloud Server Api",
+                        "data": {
+                            "scan_interval": "Update Intervall",
+                            "dev_interval_mult": "Interval Multiplikator für Gerätedetails",
+                            "delay_time": "Verzögerung für aufeinanderfolgende Api Anfragen",
+                            "timeout": "Zeitüberschreitung für Api Anfragen",
+                            "endpoint_limit": "Limit für Endpunktanfragen pro Minute (0 = deaktiviert)",
+                            "skip_invalid": "Ignoriere ungültige Antwortdaten"
+                        },
+                        "data_description": {
+                            "scan_interval": "Hinweis: Die Daten auf dem Cloud Server werden maximal alle 60-300 Sekunden aktualisiert, wenn kein MQTT Real Time Data Update getriggert wurde. Ein Update Intervall kleiner 60 Sekunden bringt deswegen nur Vorteile in Verbindung mit MQTT Nutzung.",
+                            "endpoint_limit": "Hinweis: Die Anker Cloud Api erzwingt ein Anfragelimit pro Minute und Endpunkt. Um Api Fehler zu vermeiden, werden gleiche Endpunkt Anfragen auf 10 pro Minute gedrosselt, sobald das Limit überschritten wurde. Die Drosselung kann mit 0 deaktiviert werden.",
+                            "skip_invalid": "Hinweis: Cloud Antworten mit ungültigen oder veralteten Daten resultieren in nicht verfügbaren Sensoren. Du kannst diese Updates ignorieren bis die nächsten gültigen Daten empfangen werden."
+                        }
+                    },
+                    "mqtt_options": {
+                        "name": "MQTT Optionen",
+                        "description": "Ändere Optionen der Anker MQTT Server Nutzung",
+                        "data": {
+                            "mqtt_usage": "MQTT Server Nutzung",
+                            "trigger_timeout": "Echtzeitdaten Trigger Zeitüberschreitung"
+                        },
+                        "data_description": {
+                            "mqtt_usage": "Hinweis: Die Verwendung von MQTT kann zusätzliche Funktionen und Steuerungsmöglichkeiten für deine verwalteten Geräte aktivieren. Dies hängt stark von der bekannten MQTT Nachrichtenentschlüsselung des Gerätetyps ab.\nWeitere Informationen: {mqtt_link}",
+                            "trigger_timeout": "Geräte veröffentlichen Echtzeitdaten nur nachdem sie getriggert wurden. Die Zeitüberschreitung ist die Veröffentlichungsdauer, falls sie nicht erneut getriggert werden."
+                        }
+                    },
+                    "test_options": {
+                        "name": "Test Optionen",
+                        "description": "Ändere Optionen zum Testen der Integration",
+                        "data": {
+                            "testmode": "Benutze den Testmode für die Integration",
+                            "testfolder": "Ordner mit json Dateien für den Integrationstest",
+                            "mqtt_test_speed": "Geschwindigkeitsfaktor für MQTT Nachrichtensimulation"
+                        },
+                        "data_description": {
+                            "testmode": "Im Testmode benutzt die Konfiguration lediglich die json Dateien im ausgewählen Ordner zum Erstellen der Geräte und Sensoren für Testzwecke. Eine Server Kommunikation findet dann nicht mehr statt.",
+                            "mqtt_test_speed": "Falls der Ordner eine Abfolge an MQTT Dateien enthält, werden diese mit dem gewählten Geschwindigkeitsfaktor simuliert."
+                        }
+                    }
+                }
+            }
+        },
+        "error": {
+            "folder_invalid": "Gültiger Ordner erforderlich für den Testmode"
+        }
+    },
+    "issues": {
+        "duplicate_devices": {
+            "description": "{username} teilt Geräte mit dem bestehenden Konto {shared_account}, das im Hub {name} konfiguriert ist. Es können nicht beide Hubs gleichzeitig konfiguriert werden!",
+            "title": "Doppelte Seriennummern von Anker Solix Geräten gefunden"
+        }
+    },
+    "entity": {
+        "button": {
+            "refresh_device": {
+                "name": "Details aktualisieren"
+            },
+            "refresh_vehicles": {
+                "name": "Fahrzeuge aktualisieren"
+            },
+            "restore_attributes": {
+                "name": "Attribute zurücksetzen"
+            },
+            "mqtt_realtime_trigger": {
+                "name": "MQTT Echtzeitdaten"
+            },
+            "mqtt_status_request": {
+                "name": "MQTT Statusabfrage"
+            }
+        },
+        "binary_sensor": {
+            "wifi_connection": {
+                "name": "Wifi Verbindung",
+                "state": {
+                    "on": "Verbunden",
+                    "off": "Getrennt"
+                },
+                "state_attributes": {
+                    "bt_mac": {
+                        "name": "Bluetooth MAC"
+                    },
+                    "wifi_mac": {
+                        "name": "Wifi MAC"
+                    },
+                    "wifi_ssid": {
+                        "name": "Wifi SSID"
+                    },
+                    "wifi_signal": {
+                        "name": "Wifi Signal"
+                    },
+                    "rssi": {
+                        "name": "Wifi Rssi"
+                    },
+                    "wireless_type": {
+                        "name": "Wifi Typ"
+                    }
+                }
+            },
+            "wired_connection": {
+                "name": "Kabelverbindung",
+                "state": {
+                    "on": "Verbunden",
+                    "off": "Getrennt"
+                }
+            },
+            "mqtt_connection": {
+                "name": "MQTT Verbindung",
+                "state": {
+                    "on": "Verbunden",
+                    "off": "Getrennt"
+                }
+            },
+            "connected": {
+                "name": "Verbindung",
+                "state": {
+                    "on": "Verbunden",
+                    "off": "Getrennt"
+                },
+                "state_attributes": {
+                    "network": {
+                        "name": "Netzwerk"
+                    },
+                    "network_code": {
+                        "name": "Netzwerk code"
+                    },
+                    "post_interval": {
+                        "name": "Aktualisierungszeitraum"
+                    }
+                }
+            },
+            "ota_update": {
+                "name": "OTA Update",
+                "state": {
+                    "on": "Verfügbar",
+                    "off": "Aktuell"
+                },
+                "state_attributes": {
+                    "ota_version": {
+                        "name": "OTA Version"
+                    },
+                    "ota_components": {
+                        "name": "OTA Komponenten"
+                    }
+                }
+            },
+            "ai_ems_enabled": {
+                "name": "AI Aktivierung",
+                "state": {
+                    "on": "Ja",
+                    "off": "Nein"
+                },
+                "state_attributes": {
+                    "status_code": {
+                        "name": "Status Code"
+                    },
+                    "status": {
+                        "name": "Status",
+                        "state": {
+                            "unknown": "Unbekannt",
+                            "untrained": "Untrainiert",
+                            "learning": "Lernend",
+                            "trained": "Trainiert"
+                        }
+                    }
+                }
+            },
+            "auto_switch": {
+                "name": "AI gesteuert",
+                "state": {
+                    "on": "Ja",
+                    "off": "Nein"
+                },
+                "state_attributes": {
+                    "priority": {
+                        "name": "Priorität"
+                    },
+                    "running_time": {
+                        "name": "Laufzeit"
+                    }
+                }
+            },
+            "heating": {
+                "name": "Akkuheizung",
+                "state": {
+                    "on": "An",
+                    "off": "Aus"
+                }
+            },
+            "micro_inverter_power_exceed": {
+                "name": "MWR Limit überschritten",
+                "state": {
+                    "on": "An",
+                    "off": "Aus"
+                }
+            },
+            "offgrid_with_micro_inverter_alert": {
+                "name": "MWR Stromnetzausfall",
+                "state": {
+                    "on": "An",
+                    "off": "Aus"
+                }
+            },
+            "sub_pack_temp_alarm": {
+                "name": "Exp. Temperaturalarm",
+                "state": {
+                    "on": "An",
+                    "off": "Aus"
+                }
+            },
+            "protection_status": {
+                "name": "Sturmschutz",
+                "state": {
+                    "on": "An",
+                    "off": "Aus"
+                },
+                "state_attributes": {
+                    "charge_threshold": {
+                        "name": "Charge threshold"
+                    },
+                    "discharge_threshold": {
+                        "name": "Discharge threshold"
+                    }
+                }
+            },
+            "site_admin": {
+                "name": "Systemadministration",
+                "state": {
+                    "on": "Ja",
+                    "off": "Nein"
+                }
+            },
+            "has_unread_msg": {
+                "name": "Nachrichten",
+                "state": {
+                    "on": "Ja",
+                    "off": "Nein"
+                },
+                "state_attributes": {
+                    "system_msg": {
+                        "name": "Systemnachricht",
+                        "state": {
+                            "on": "Ja",
+                            "off": "Nein"
+                        }
+                    },
+                    "device_msg": {
+                        "name": "Gerätenachricht",
+                        "state": {
+                            "on": "Ja",
+                            "off": "Nein"
+                        }
+                    }
+                }
+            },
+            "use_files": {
+                "name": "Benutze Dateien",
+                "state": {
+                    "on": "Ja",
+                    "off": "Nein"
+                }
+            },
+            "smart_charging": {
+                "name": "Intelligentes Laden",
+                "state": {
+                    "on": "Ja",
+                    "off": "Nein"
+                }
+            },
+            "connected_to_enodeapi": {
+                "name": "Enode Api",
+                "state": {
+                    "on": "Verbunden",
+                    "off": "Getrennt"
+                }
+            }
+        },
+        "datetime": {
+            "preset_manual_backup_start": {
+                "name": "Notladung Start"
+            },
+            "preset_manual_backup_end": {
+                "name": "Notladung Ende"
+            }
+        },
+        "number": {
+            "preset_system_output_power": {
+                "name": "System Einspeisevorgabe"
+            },
+            "preset_device_output_power": {
+                "name": "Geräte Einspeisevorgabe"
+            },
+            "preset_charge_priority": {
+                "name": "Ladeprioritätslimit"
+            },
+            "system_price": {
+                "name": "Festpreis kWh"
+            },
+            "preset_tariff_price": {
+                "name": "Tarifpreis kWh"
+            },
+            "battery_capacity": {
+                "name": "Akku Kapazität",
+                "state_attributes": {
+                    "expansions": {
+                        "name": "Erweiterungen"
+                    },
+                    "calculated": {
+                        "name": "Berechnet"
+                    },
+                    "customized": {
+                        "name": "Angepasst"
+                    }
+                }
+            },
+            "ac_max_charging_power": {
+                "name": "Max Ladeleistung"
+            },
+            "energy_consumption_per_100km": {
+                "name": "Consumption"
+            },
+            "dynamic_price_fee": {
+                "name": "Dyn. Preis Gebühr",
+                "state_attributes": {
+                    "customized": {
+                        "name": "Angepasst"
+                    }
+                }
+            },
+            "dynamic_price_vat": {
+                "name": "Dyn. Preis MwSt",
+                "state_attributes": {
+                    "customized": {
+                        "name": "Angepasst"
+                    }
+                }
+            },
+            "preset_ac_input_limit": {
+                "name": "AC Eingangslimit"
+            },
+            "grid_export_limit": {
+                "name": "Netz Einspeiselimit"
+            },
+            "ac_output_timeout": {
+                "name": "Zeitüberschreitung AC"
+            },
+            "dc_output_timeout": {
+                "name": "Zeitüberschreitung DC"
+            }
+        },
+        "select": {
+            "power_cutoff": {
+                "name": "Ladestandreserve"
+            },
+            "preset_usage_mode": {
+                "name": "Benutzermodus",
+                "state": {
+                    "smartmeter": "Eigenverbrauch",
+                    "smartplugs": "Smarte Steckdosen",
+                    "manual": "Benutzerdefiniert",
+                    "backup": "Notstromladung",
+                    "use_time": "Nutzungszeit",
+                    "smart": "Smart",
+                    "time_slot": "Zeitfenster"
+                },
+                "state_attributes": {
+                    "mode": {
+                        "name": "Modus"
+                    }
+                }
+            },
+            "preset_tariff": {
+                "name": "Tarif Nutzungszeit",
+                "state": {
+                    "peak": "Spitzenzeit",
+                    "mid_peak": "Mittlere Spitzenzeit",
+                    "off_peak": "Außerhalb Spitzenzeit",
+                    "valley": "Nebenzeit"
+                },
+                "state_attributes": {
+                    "tariff": {
+                        "name": "Tarif"
+                    }
+                }
+            },
+            "system_price_unit": {
+                "name": "Preis Währung"
+            },
+            "system_price_type": {
+                "name": "Preis Typ",
+                "state": {
+                    "fixed": "Fest",
+                    "use_time": "Nutzungszeit",
+                    "dynamic": "Dynamisch"
+                },
+                "state_attributes": {
+                    "type": {
+                        "name": "Typ"
+                    },
+                    "current_mode": {
+                        "name": "Aktiver Benutzermodus"
+                    }
+                }
+            },
+            "dynamic_price_provider": {
+                "name": "Preisanbieter",
+                "state": {
+                    "none": "Keiner"
+                },
+                "state_attributes": {
+                    "country": {
+                        "name": "Land"
+                    },
+                    "company": {
+                        "name": "Firma"
+                    },
+                    "area": {
+                        "name": "Gebiet"
+                    },
+                    "customized": {
+                        "name": "Angepasst"
+                    }
+                }
+            },
+            "preset_inverter_limit": {
+                "name": "MWR Limit"
+            },
+            "max_load": {
+                "name": "Abgabelimit"
+            },
+            "max_load_total": {
+                "name": "Abgabelimit"
+            },
+            "preset_ac_input_limit": {
+                "name": "AC Eingangslimit"
+            },
+            "preset_pv_input_limit": {
+                "name": "PV Eingangslimit"
+            },
+            "device_timeout": {
+                "name": "Gerätezeitüberschreitung"
+            },
+            "min_soc": {
+                "name": "SOC Minimum"
+            },
+            "max_soc": {
+                "name": "SOC Maximum"
+            },
+            "temp_unit": {
+                "name": "Temperatureinheit",
+                "state": {
+                    "celsius": "Celsius",
+                    "fahrenheit": "Fahrenheit"
+                }
+            },
+            "light_mode": {
+                "name": "Licht Modus",
+                "state": {
+                    "normal": "Normal",
+                    "mood": "Stimmungslicht",
+                    "off": "Aus",
+                    "low": "Dunkel",
+                    "medium": "Mittel",
+                    "high": "Hell",
+                    "blinking": "Blinkend"
+                }
+            },
+            "display_timeout": {
+                "name": "Display Zeitüberschreitung"
+            },
+            "display_mode": {
+                "name": "Display Modus",
+                "state": {
+                    "off": "Aus",
+                    "low": "Dunkel",
+                    "medium": "Mittel",
+                    "high": "Hell"
+                }
+            },
+            "ac_output_mode": {
+                "name": "AC Ausgansmodus",
+                "state": {
+                    "normal": "Normal",
+                    "smart": "Smart"
+                }
+            },
+            "dc_12v_output_mode": {
+                "name": "DC 12V Ausgansmodus",
+                "state": {
+                    "normal": "Normal",
+                    "smart": "Smart"
+                }
+            },
+            "vehicle_brand": {
+                "name": "1. Marke"
+            },
+            "vehicle_model": {
+                "name": "2. Modell"
+            },
+            "vehicle_year": {
+                "name": "3. Baujahr"
+            },
+            "vehicle_variant": {
+                "name": "4. Variante (ID/Kap/AC)"
+            }
+        },
+        "sensor": {
+            "status_desc": {
+                "name": "Cloud Zustand",
+                "state": {
+                    "offline": "Getrennt",
+                    "online": "Verbunden",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Status Code"
+                    },
+                    "network": {
+                        "name": "Netzwerk"
+                    },
+                    "network_code": {
+                        "name": "Netzwerk code"
+                    }
+                }
+            },
+            "charging_status_desc": {
+                "name": "Betriebszustand",
+                "state": {
+                    "detection": "Erkennung",
+                    "protection_charge": "Schutzladung",
+                    "bypass": "Bypass",
+                    "bypass_discharge": "Bypass Entladung",
+                    "discharge": "Entladung",
+                    "charge": "Aufladung",
+                    "charge_bypass": "Überschussladung",
+                    "charge_priority":  "Ladepriorität",
+                    "charge_ac":  "AC Aufladung",
+                    "full_bypass": "Voller Bypass",
+                    "wakeup": "Wachzustand",
+                    "cold_wakeup": "Kalter Wachzustand",
+                    "fully_charged": "Vollgeladen",
+                    "standby": "Ruhezustand",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "charging_status": {
+                        "name": "Status Code"
+                    }
+                }
+            },
+            "hes_station_role": {
+                "name": "Stationsrolle",
+                "state": {
+                    "primary": "Hauptrolle",
+                    "subordinate": "Untergeordnet",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "role_status": {
+                        "name": "Rollencode"
+                    },
+                    "station_id": {
+                        "name": "Station ID"
+                    },
+                    "station_type": {
+                        "name": "Station Typ"
+                    }
+                }
+            },
+            "bat_charge_power": {
+                "name": "Aufladeleistung"
+            },
+            "bat_discharge_power": {
+                "name": "Entladeleistung"
+            },
+            "battery_power_signed": {
+                "name": "Akkuleistung"
+            },
+            "other_solar_power": {
+                "name": "Solar Drittanbieter"
+            },
+            "input_power": {
+                "name": "Solarleistung",
+                "state_attributes": {
+                    "pv_1_voltage": {
+                        "name": "PV 1 Volt"
+                    },
+                    "pv_2_voltage": {
+                        "name": "PV 2 Volt"
+                    }
+                }
+            },
+            "solar_power_1": {
+                "name": "Solar PV1",
+                "state_attributes": {
+                    "name": {
+                        "name": "Name"
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    }
+                }
+            },
+            "solar_power_2": {
+                "name": "Solar PV2",
+                "state_attributes": {
+                    "name": {
+                        "name": "Name"
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    }
+                }
+            },
+            "solar_power_3": {
+                "name": "Solar PV3",
+                "state_attributes": {
+                    "name": {
+                        "name": "Name"
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    }
+                }
+            },
+            "solar_power_4": {
+                "name": "Solar PV4",
+                "state_attributes": {
+                    "name": {
+                        "name": "Name"
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    }
+                }
+            },
+            "micro_inverter_power": {
+                "name": "MWR Leistung",
+                "state_attributes": {
+                    "name": {
+                        "name": "Name"
+                    }
+                }
+            },
+            "dc_input_power": {
+                "name": "DC Eingangsleistung"
+            },
+            "dc_input_power_total": {
+                "name": "DC Eingangsleistung gesamt"
+            },
+            "ac_input_power": {
+                "name": "AC Eingangsleistung"
+            },
+            "ac_input_power_total": {
+                "name": "AC Eingangsleistung gesamt"
+            },
+            "dc_output_power": {
+                "name": "DC Ausgangsleistung"
+            },
+            "dc_output_power_total": {
+                "name": "DC Ausgangsleistung gesamt"
+            },
+            "output_power_total": {
+                "name": "Ausgangsleistung gesamt"
+            },
+            "ac_output_power": {
+                "name": "AC Ausgangsleistung"
+            },
+            "ac_output_power_total": {
+                "name": "AC Ausgangsleistung gesamt"
+            },
+            "ac_output_power_signed_total": {
+                "name": "AC Ausgangsleistung gesamt"
+            },
+            "solarbank_ac_output_power_signed_total": {
+                "name": "SB Ausgangsleistung gesamt"
+            },
+            "solarbank_1_ac_output_power_signed": {
+                "name": "SB 1 AC Leistung",
+                "state_attributes": {
+                    "device_sn": {
+                        "name": "Seriennummer"
+                    },
+                    "state_of_charge": {
+                        "name": "SOC %"
+                    },
+                    "expansions": {
+                        "name": "Erweiterungen"
+                    }
+                }
+            },
+            "solarbank_2_ac_output_power_signed": {
+                "name": "SB 2 AC Leistung",
+                "state_attributes": {
+                    "device_sn": {
+                        "name": "Seriennummer"
+                    },
+                    "state_of_charge": {
+                        "name": "SOC %"
+                    },
+                    "expansions": {
+                        "name": "Erweiterungen"
+                    }
+                }
+            },
+            "solarbank_3_ac_output_power_signed": {
+                "name": "SB 3 AC Leistung",
+                "state_attributes": {
+                    "device_sn": {
+                        "name": "Seriennummer"
+                    },
+                    "state_of_charge": {
+                        "name": "SOC %"
+                    },
+                    "expansions": {
+                        "name": "Erweiterungen"
+                    }
+                }
+            },
+            "solarbank_4_ac_output_power_signed": {
+                "name": "SB 4 AC Leistung",
+                "state_attributes": {
+                    "device_sn": {
+                        "name": "Seriennummer"
+                    },
+                    "state_of_charge": {
+                        "name": "SOC %"
+                    },
+                    "expansions": {
+                        "name": "Erweiterungen"
+                    }
+                }
+            },
+            "ac_socket": {
+                "name": "AC Steckdose"
+            },
+            "ac_to_home_load": {
+                "name": "AC Hausabgabe"
+            },
+            "home_load_power": {
+                "name": "Hausbedarf"
+            },
+            "ac_generate_power": {
+                "name": "AC Leistung"
+            },
+            "heating_power": {
+                "name": "Heizleistung"
+            },
+            "grid_to_battery_power": {
+                "name": "Netzaufladung"
+            },
+            "micro_inverter_power_limit": {
+                "name": "MWR Limit"
+            },
+            "all_power_limit": {
+                "name": "Leistungslimit gesamt"
+            },
+            "all_ac_input_limit": {
+                "name": "AC Eingangslimit gesamt"
+            },
+            "power_limit_option": {
+                "name": "Leistungslimit Option"
+            },
+            "set_output_power": {
+                "name": "Einspeisevorgabe",
+                "state_attributes": {
+                    "schedule": {
+                        "name": "Zeitplan"
+                    }
+                }
+            },
+            "set_power_mode": {
+                "name": "Vorgabe Modus",
+                "state": {
+                    "normal": "Normal",
+                    "advanced": "Erweitert",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "mode": {
+                        "name": "Modus"
+                    }
+                }
+            },
+            "state_of_charge": {
+                "name": "Ladestand",
+                "state_attributes": {
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "state_of_health": {
+                        "name": "Gesundheit %"
+                    },
+                    "energy_ah": {
+                        "name": "Energie Ah"
+                    }
+                }
+            },
+            "battery_energy": {
+                "name": "Akkuenergie",
+                "state_attributes": {
+                    "capacity": {
+                        "name": "Kapazität"
+                    }
+                }
+            },
+            "discharged_energy": {
+                "name": "Energie entladen"
+            },
+            "charged_energy": {
+                "name": "Energie geladen"
+            },
+            "output_energy": {
+                "name": "Energie geliefert"
+            },
+            "solar_energy": {
+                "name": "Energie produziert"
+            },
+            "consumed_energy": {
+                "name": "Energie verbraucht"
+            },
+            "device_efficiency": {
+                "name": "Geräteeffizienz"
+            },
+            "battery_efficiency": {
+                "name": "Akkueffizienz"
+            },
+            "bws_surplus": {
+                "name": "BWS Überhang"
+            },
+            "inverter_info": {
+                "name": "MWR Info",
+                "state_attributes": {
+                    "solar_brand": {
+                        "name": "Marke"
+                    },
+                    "solar_model": {
+                        "name": "Modell"
+                    },
+                    "solar_sn": {
+                        "name": "Seriennummer"
+                    }
+                }
+            },
+            "sw_version": {
+                "name": "Firmware"
+            },
+            "sub_package_num": {
+                "name": "Erweiterungsakkus"
+            },
+            "battery_count": {
+                "name": "Batteriemodule"
+            },
+            "parallel_device_count": {
+                "name": "Parallele Geräte"
+            },
+            "battery_status": {
+                "name": "Batteriezustand",
+                "state": {
+                    "standby": "Bereitschaft",
+                    "charging": "Aufladung",
+                    "discharging": "Entladung",
+                    "sleep": "Schlafend",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Status Code"
+                    }
+                }
+            },
+            "dc_charging_status": {
+                "name": "DC Ladezustand",
+                "state": {
+                    "inactive": "Inaktiv",
+                    "charging": "Aufladung",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Status Code"
+                    }
+                }
+            },
+            "plant_status": {
+                "name": "Kraftwerkszustand",
+                "state": {
+                    "on_grid": "Am Netz",
+                    "off_grid": "Netzunabhängig",
+                    "standby": "Bereitschaft",
+                    "fault": "Fehler",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Status Code"
+                    }
+                }
+            },
+            "working_status": {
+                "name": "Arbeitszustand",
+                "state": {
+                    "standby": "Bereitschaft",
+                    "running": "Läuft",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Status Code"
+                    }
+                }
+            },
+            "fittings": {
+                "name": "Zubehör",
+                "state_attributes": {
+                    "device_sn": {
+                        "name": "Seriennummer"
+                    },
+                    "device_name": {
+                        "name": "Name"
+                    },
+                    "device_pn": {
+                        "name": "Modell"
+                    },
+                    "bt_mac": {
+                        "name": "Bluetooth MAC"
+                    }
+                }
+            },
+            "current_power": {
+                "name": "Leistung"
+            },
+            "tag": {
+                "name": "Etikett"
+            },
+            "err_code": {
+                "name": "Fehlercode"
+            },
+            "temperature": {
+                "name": "Temperatur"
+            },
+            "solar_list": {
+                "name": "Wechselrichter"
+            },
+            "solarbank_list": {
+                "name": "Solarbänke"
+            },
+            "solarbank_pps_list": {
+                "name": "Solarbank PPS"
+            },
+            "powerpanel_list": {
+                "name": "Powerpanels"
+            },
+            "pps_list": {
+                "name": "Power Stationen"
+            },
+            "smartmeter_list": {
+                "name": "Smart Meter"
+            },
+            "smartplug_list": {
+                "name": "Smarte Steckdosen"
+            },
+            "combiner_box_list": {
+                "name": "Anschlussboxen"
+            },
+            "charging_pile_list": {
+                "name": "EV Ladestationen"
+            },
+            "hes_list": {
+                "name": "Heim Energie Systeme"
+            },
+            "solarbank_battery_power_signed": {
+                "name": "SB Akkuleistung"
+            },
+            "solarbank_input_power": {
+                "name": "SB Solarleistung"
+            },
+            "solarbank_output_power": {
+                "name": "SB Einspeiseleistung"
+            },
+            "solarbank_state_of_charge": {
+                "name": "SB Ladestand"
+            },
+            "solarbank_timestamp": {
+                "name": "SB Datenzeit",
+                "state_attributes": {
+                    "tz_offset_sec": {
+                        "name": "Zeitzonenversatz Sek"
+                    }
+                }
+            },
+            "active_scene_mode": {
+                "name": "Aktiver Benutzermodus",
+                "state": {
+                    "unknown": "Unbekannt",
+                    "smartmeter": "Eigenverbrauch",
+                    "smartplugs": "Smarte Steckdosen",
+                    "manual": "Benutzerdefiniert",
+                    "backup": "Notstromladung",
+                    "use_time": "Nutzungszeit",
+                    "smart": "Smart",
+                    "time_slot": "Zeitfenster"
+                },
+                "state_attributes": {
+                    "mode_type": {
+                        "name": "Mode Typ"
+                    }
+                }
+            },
+            "pps_battery_power_signed": {
+                "name": "PPS Akkuleistung"
+            },
+            "pps_output_power": {
+                "name": "PPS Ausgangsleistung"
+            },
+            "pps_state_of_charge": {
+                "name": "PPS Ladestand"
+            },
+            "smart_plugs_power": {
+                "name": "Smarte Steckdosenleistung"
+            },
+            "other_loads_power": {
+                "name": "Andere Verbraucherleistung"
+            },
+            "total_co2_saving": {
+                "name": "CO₂ Einsparung",
+                "state_attributes": {
+                    "rank": {
+                        "name": "Rang"
+                    },
+                    "trees": {
+                        "name": "Bäume"
+                    },
+                    "message": {
+                        "name": "Nachricht"
+                    }
+                }
+            },
+            "total_saved_money": {
+                "name": "Kostenersparnis"
+            },
+            "total_output_energy": {
+                "name": "Ertrag gesamt"
+            },
+            "total_aiems_profit": {
+                "name": "AI Profit",
+                "state_attributes": {
+                    "advantage": {
+                        "name": "Vorteil"
+                    },
+                    "percentage": {
+                        "name": "Prozent"
+                    }
+                }
+            },
+            "aiems_runtime_status": {
+                "name": "AI Überwachung",
+                "state": {
+                    "unknown": "Unbekannt",
+                    "inactive": "Inaktiv",
+                    "running": "Läuft",
+                    "failure": "Fehler"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Status Code"
+                    },
+                    "runtime": {
+                        "name": "Laufzeit"
+                    }
+                }
+            },
+            "dynamic_price_total": {
+                "name": "Dyn. Preis gesamt",
+                "state_attributes": {
+                    "price_calc": {
+                        "name": "Preisberechnung"
+                    },
+                    "price_time": {
+                        "name": "Preis Zeit"
+                    },
+                    "forecast": {
+                        "name": "Prognose"
+                    }
+                }
+            },
+            "spot_price_mwh": {
+                "name": "Dyn. Börsenpreis",
+                "state_attributes": {
+                    "provider": {
+                        "name": "Preisanbieter"
+                    },
+                    "poll_time": {
+                        "name": "Abfragezeit"
+                    },
+                    "avg_today": {
+                        "name": "Durchschnitt heute"
+                    },
+                    "avg_tomorrow": {
+                        "name": "Durchschnitt morgen"
+                    }
+                }
+            },
+            "set_system_output_power": {
+                "name": "System Einspeisevorgabe"
+            },
+            "grid_status_desc": {
+                "name": "Netz Status",
+                "state": {
+                    "ok": "Ok",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "grid_status": {
+                        "name": "Status Code"
+                    }
+                }
+            },
+            "grid_to_home_power": {
+                "name": "Netzbezug"
+            },
+            "photovoltaic_to_grid_power": {
+                "name": "Netzeinspeisung"
+            },
+            "battery_to_grid_power": {
+                "name": "Netzentladung"
+            },
+            "battery_to_home_power": {
+                "name": "Hausentladung"
+            },
+            "pv_to_home_power": {
+                "name": "Solarnutzung"
+            },
+            "pv_to_battery_power": {
+                "name": "Solaraufladung"
+            },
+            "grid_power_signed": {
+                "name": "Netzleistung",
+                "state_attributes": {
+                    "power_factor": {
+                        "name": "Leistungsfaktor"
+                    },
+                    "voltage_l1l2": {
+                        "name": "L1-L2 Volt"
+                    },
+                    "voltage_l1l3": {
+                        "name": "L1-L3 Volt"
+                    },
+                    "voltage_l2l3": {
+                        "name": "L2-L3 Volt"
+                    }
+                }
+            },
+            "grid_power_signed_l1": {
+                "name": "Netzleistung L1",
+                "state_attributes": {
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "grid_power_signed_l2": {
+                "name": "Netzleistung L2",
+                "state_attributes": {
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "grid_power_signed_l3": {
+                "name": "Netzleistung L3",
+                "state_attributes": {
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "system_output_power_signed_l1": {
+                "name": "Systemleistung L1",
+                "state_attributes": {
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "system_output_power_signed_l2": {
+                "name": "Systemleistung L2",
+                "state_attributes": {
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "system_output_power_signed_l3": {
+                "name": "Systemleistung L3",
+                "state_attributes": {
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "phase": {
+                "name": "Phase",
+                "state_attributes": {
+                    "main_ct_number": {
+                        "name": "Hauptstromwandler"
+                    },
+                    "branch_ct_number": {
+                        "name": "Zweigstromwandler"
+                    },
+                    "main_branch_check_status": {
+                        "name": "Status Check"
+                    }
+                }
+            },
+            "grid_import_energy": {
+                "name": "Netzenergie Bezug"
+            },
+            "grid_export_energy": {
+                "name": "Netzenergie Einspeisung"
+            },
+            "discharge_power_avg": {
+                "name": "Entladeleistung ⌀"
+            },
+            "charge_power_avg": {
+                "name": "Aufladeleistung ⌀"
+            },
+            "input_power_avg": {
+                "name": "Solarleistung ⌀"
+            },
+            "home_load_power_avg": {
+                "name": "Hausbedarf ⌀"
+            },
+            "grid_to_home_power_avg": {
+                "name": "Netzbezug ⌀"
+            },
+            "photovoltaic_to_grid_power_avg": {
+                "name": "Netzeinspeisung ⌀"
+            },
+            "solar_forecast_today": {
+                "name": "Solar Prognose heute",
+                "state_attributes": {
+                    "remain_today": {
+                        "name": "Verbleibend heute"
+                    },
+                    "forecast_24h": {
+                        "name": "Prognose 24h"
+                    },
+                    "poll_time": {
+                        "name": "Datenabfrage"
+                    },
+                    "hourly_unit": {
+                        "name": "Stündliche Einheit"
+                    },
+                    "forecast_hourly": {
+                        "name": "Prognose stündlich"
+                    }
+                }
+            },
+            "solar_forecast_this_hour": {
+                "name": "Solar Prognose diese Stunde",
+                "state_attributes": {
+                    "hour_end": {
+                        "name": "Stundenende"
+                    },
+                    "forecast_next_hour": {
+                        "name": "Prognose nächste Stunde"
+                    }
+                }
+            },
+            "energy_today": {
+                "name": "Tägliche Energie",
+                "state_attributes": {
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_discharge_energy": {
+                "name": "Tägliche Entladung",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_charge_energy": {
+                "name": "Tägliche Aufladung",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_solar_production": {
+                "name": "Täglicher Solarertrag",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    },
+                    "hourly_unit": {
+                        "name": "Stündliche Einheit"
+                    },
+                    "produced_hourly": {
+                        "name": "Stündlich"
+                    }
+                }
+            },
+            "daily_solar_production_pv1": {
+                "name": "Tägliche PV 1",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_solar_production_pv2": {
+                "name": "Tägliche PV 2",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_solar_production_pv3": {
+                "name": "Tägliche PV 3",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_solar_production_pv4": {
+                "name": "Tägliche PV 4",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_solar_production_inverter": {
+                "name": "Tägliche PV MWR",
+                "state_attributes": {
+                    "date": {
+                        "name": "Date"
+                    },
+                    "last_period": {
+                        "name": "Last period"
+                    }
+                }
+            },
+            "daily_solar_to_home": {
+                "name": "Tägliche PV Hausabgabe",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_solar_to_battery": {
+                "name": "Tägliche PV Aufladung",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_3rd_party_pv_to_bat": {
+                "name": "Tägliche Drittanbieter PV Aufladung",
+                "state_attributes": {
+                    "date": {
+                        "name": "Date"
+                    },
+                    "last_period": {
+                        "name": "Last period"
+                    }
+                }
+            },
+            "daily_3rd_party_pv_to_grid": {
+                "name": "Tägliche Drittanbieter PV Netzeinspeisung",
+                "state_attributes": {
+                    "date": {
+                        "name": "Date"
+                    },
+                    "last_period": {
+                        "name": "Last period"
+                    }
+                }
+            },
+            "daily_ac_socket": {
+                "name": "Tägliche AC Steckdose",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_battery_to_home": {
+                "name": "Tägliche Akku Hausabgabe",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_home_usage": {
+                "name": "Täglicher Hausverbrauch",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_smartplugs_total": {
+                "name": "Tägliche Smarte Steckdosen",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_grid_import": {
+                "name": "Täglicher Netzbezug",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_grid_to_home": {
+                "name": "Tägliche Netznutzung",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_grid_to_battery": {
+                "name": "Tägliche Netzaufladung",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_solar_to_grid": {
+                "name": "Tägliche Netzeinspeisung",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_solar_share": {
+                "name": "Tagesanteil Solar",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_battery_share": {
+                "name": "Tagesanteil Akku",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_grid_share": {
+                "name": "Tagesanteil Netz",
+                "state_attributes": {
+                    "date": {
+                        "name": "Datum"
+                    },
+                    "last_period": {
+                        "name": "Letzte Periode"
+                    }
+                }
+            },
+            "data_timestamp": {
+                "name": "Datenzeit",
+                "state_attributes": {
+                    "last_check": {
+                        "name": "Letzte Kontrolle"
+                    }
+                }
+            },
+            "mqtt_timestamp": {
+                "name": "MQTT Zeit",
+                "state_attributes": {
+                    "messages": {
+                        "name": "Nachrichten"
+                    }
+                }
+            },
+            "charge_power": {
+                "name": "Aufladeleistung"
+            },
+            "discharge_power": {
+                "name": "Entladeleistung"
+            },
+            "sites_poll_time": {
+                "name": "Letzte Datenabfrage",
+                "state_attributes": {
+                    "runtime_seconds": {
+                        "name": "Laufzeit Sek"
+                    }
+                }
+            },
+            "details_poll_time": {
+                "name": "Letzte Detailabfrage",
+                "state_attributes": {
+                    "runtime_seconds": {
+                        "name": "Laufzeit Sek"
+                    }
+                }
+            },
+            "energy_poll_time": {
+                "name": "Letzte Energieabfrage",
+                "state_attributes": {
+                    "runtime_seconds": {
+                        "name": "Laufzeit Sek"
+                    }
+                }
+            },
+            "update_timestamp": {
+                "name": "Aktualisiert"
+            },
+            "mqtt_statistic": {
+                "name": "MQTT Statistik",
+                "state_attributes": {
+                    "start_time": {
+                        "name": "Startzeit"
+                    },
+                    "bytes_received": {
+                        "name": "Bytes empfangen"
+                    },
+                    "bytes_sent": {
+                        "name": "Bytes gesendet"
+                    },
+                    "messages": {
+                        "name": "Nachrichten"
+                    }
+                }
+            },
+            "usbc_1_power": {
+                "name": "USB-C Port 1",
+                "state_attributes": {
+                    "port_status": {
+                        "name": "Port Status",
+                        "state": {
+                            "inactive": "Inaktiv",
+                            "charging": "Lädt",
+                            "discharging": "Entlädt"
+                        }
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "usbc_2_power": {
+                "name": "USB-C Port 2",
+                "state_attributes": {
+                    "port_status": {
+                        "name": "Port Status",
+                        "state": {
+                            "inactive": "Inaktiv",
+                            "charging": "Lädt",
+                            "discharging": "Entlädt"
+                        }
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "usbc_3_power": {
+                "name": "USB-C Port 3",
+                "state_attributes": {
+                    "port_status": {
+                        "name": "Port Status",
+                        "state": {
+                            "inactive": "Inaktiv",
+                            "charging": "Lädt",
+                            "discharging": "Entlädt"
+                        }
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "usbc_4_power": {
+                "name": "USB-C Port 4",
+                "state_attributes": {
+                    "port_status": {
+                        "name": "Port Status",
+                        "state": {
+                            "inactive": "Inaktiv",
+                            "charging": "Lädt",
+                            "discharging": "Entlädt"
+                        }
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "usba_1_power": {
+                "name": "USB-A Port 1",
+                "state_attributes": {
+                    "port_status": {
+                        "name": "Port Status",
+                        "state": {
+                            "inactive": "Inaktiv",
+                            "charging": "Lädt",
+                            "discharging": "Entlädt"
+                        }
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "usba_2_power": {
+                "name": "USB-A Port 2",
+                "state_attributes": {
+                    "port_status": {
+                        "name": "Port Status",
+                        "state": {
+                            "inactive": "Inaktiv",
+                            "charging": "Lädt",
+                            "discharging": "Entlädt"
+                        }
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "dc_12v_1_power": {
+                "name": "DC 12V Port 1",
+                "state_attributes": {
+                    "port_status": {
+                        "name": "Port Status",
+                        "state": {
+                            "inactive": "Inaktiv",
+                            "charging": "Lädt",
+                            "discharging": "Entlädt"
+                        }
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "dc_12v_2_power": {
+                "name": "DC 12V Port 2",
+                "state_attributes": {
+                    "port_status": {
+                        "name": "Port Status",
+                        "state": {
+                            "inactive": "Inaktiv",
+                            "charging": "Lädt",
+                            "discharging": "Entlädt"
+                        }
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampere"
+                    }
+                }
+            },
+            "remaining_time_hours": {
+                "name": "Verbleibende Zeit"
+            },
+            "main_battery_soc": {
+                "name": "Hauptakku Ladestand",
+                "state_attributes": {
+                    "serialnumber": {
+                        "name": "Seriennummer"
+                    },
+                    "state_of_health": {
+                        "name": "Gesundheit %"
+                    }
+                }
+            },
+            "exp_1_soc": {
+                "name": "Erw. 1 Ladestand",
+                "state_attributes": {
+                    "serialnumber": {
+                        "name": "Seriennummer"
+                    },
+                    "state_of_health": {
+                        "name": "Gesundheit %"
+                    },
+                    "type": {
+                        "name": "Typ"
+                    }
+                }
+            },
+            "exp_1_temperature": {
+                "name": "Erw. 1 Temperatur"
+            },
+            "exp_2_soc": {
+                "name": "Erw. 2 Ladestand",
+                "state_attributes": {
+                    "serialnumber": {
+                        "name": "Seriennummer"
+                    },
+                    "state_of_health": {
+                        "name": "Gesundheit %"
+                    },
+                    "type": {
+                        "name": "Typ"
+                    }
+                }
+            },
+            "exp_2_temperature": {
+                "name": "Erw. 2 Temperatur"
+            },
+            "exp_3_soc": {
+                "name": "Erw. 3 Ladestand",
+                "state_attributes": {
+                    "serialnumber": {
+                        "name": "Seriennummer"
+                    },
+                    "state_of_health": {
+                        "name": "Gesundheit %"
+                    },
+                    "type": {
+                        "name": "Typ"
+                    }
+                }
+            },
+            "exp_3_temperature": {
+                "name": "Erw. 3 Temperatur"
+            },
+            "exp_4_soc": {
+                "name": "Erw. 4 Ladestand",
+                "state_attributes": {
+                    "serialnumber": {
+                        "name": "Seriennummer"
+                    },
+                    "state_of_health": {
+                        "name": "Gesundheit %"
+                    },
+                    "type": {
+                        "name": "Typ"
+                    }
+                }
+            },
+            "exp_4_temperature": {
+                "name": "Erw. 4 Temperatur"
+            },
+            "exp_5_soc": {
+                "name": "Erw. 5 Ladestand",
+                "state_attributes": {
+                    "serialnumber": {
+                        "name": "Seriennummer"
+                    },
+                    "state_of_health": {
+                        "name": "Gesundheit %"
+                    },
+                    "type": {
+                        "name": "Typ"
+                    }
+                }
+            },
+            "exp_5_temperature": {
+                "name": "Erw. 5 Temperatur"
+            }
+        },
+        "switch": {
+            "auto_upgrade": {
+                "name": "Auto-Upgrade"
+            },
+            "preset_allow_export": {
+                "name": "Erlaube Leistungsabgabe"
+            },
+            "preset_discharge_priority": {
+                "name": "Entladepriorität"
+            },
+            "preset_backup_option": {
+                "name": "Notladeoption"
+            },
+            "allow_grid_export": {
+                "name": "Erlaube Netzeinspeisung"
+            },
+            "mqtt_overlay": {
+                "name": "MQTT Überlagerung",
+                "state_attributes": {
+                    "customized": {
+                        "name": "Angepasst"
+                    }
+                }
+            },
+            "ac_socket_switch": {
+                "name": "AC Steckdose"
+            },
+            "light_switch": {
+                "name": "LED Licht"
+            },
+            "ac_output_power_switch": {
+                "name": "AC Ausgang"
+            },
+            "dc_output_power_switch": {
+                "name": "DC Ausgang"
+            },
+            "ac_fast_charge_switch": {
+                "name": "Schnellladung"
+            },
+            "ac_charge_switch": {
+                "name": "AC Ladung"
+            },
+            "display_switch": {
+                "name": "Display"
+            },
+            "port_memory_switch": {
+                "name": "Ausgangsanschlussspeicher"
+            },
+            "usbc_1_switch": {
+                "name": "USB-C Port 1"
+            },
+            "usbc_2_switch": {
+                "name": "USB-C Port 2"
+            },
+            "usbc_3_switch": {
+                "name": "USB-C Port 3"
+            },
+            "usbc_4_switch": {
+                "name": "USB-C Port 4"
+            },
+            "usba_switch": {
+                "name": "USB-A Ports"
+            },
+            "allow_refresh": {
+                "name": "Api Nutzung",
+                "state_attributes": {
+                    "requests_last_min": {
+                        "name": "Abfragen letzte Minute"
+                    },
+                    "requests_last_hour": {
+                        "name": "Abfragen letzte Stunde"
+                    }
+                }
+            },
+            "default_vehicle": {
+                "name": "Standardfahrzeug"
+            }
+        }
+    },
+    "entity_component": {
+        "problem": {
+            "state": {
+                "off": "OK",
+                "on": "Problem"
+            }
+        },
+        "_": {
+            "state": {
+                "off": "Aus",
+                "on": "An",
+                "unknown": "Unbekannt"
+            }
+        }
+    },
+    "services": {
+        "get_system_info": {
+            "name": "Abfrage der aktuellen Systeminformationen",
+            "description": "Die aktuelle Systeminformation wird als Antwort auf diese Aktion geschickt",
+            "fields": {
+                "include_cache": {
+                    "name": "Cache einbeziehen",
+                    "description": "Cache Daten einbeziehen, um die existierenden System Daten aus dem Api Cache mit den neuen Daten der scene_info Abfrage zu verknüpfen"
+                }
+            }
+        },
+        "get_device_info": {
+            "name": "Abfrage der zwischengespeicherten Geräteinformationen",
+            "description": "Die zwischengespeicherten Geräteinformationen werden als Antwort auf diese Aktion bereitgestellt. Sie enthalten die konsolidierten Details aus API- und MQTT-Daten.",
+            "fields": {
+                "include_mqtt_cache": {
+                    "name": "MQTT Cache einbeziehen",
+                    "description": "MQTT Cache Daten mit einbeziehen, wie sie aufgrund der Beschreibungen der Gerätenachrichten für die Modell Nummer extrahiert werden"
+                }
+            }
+        },
+        "export_systems": {
+            "name": "Export von anonymisierten Api Informationen aller zugänglichen Systeme und Geräte als gezippte JSON Dateien",
+            "description": "Die aktuellen Api Antworten deiner Anker Solix Systeme und Geräte werden anonymisiert in JSON Dateien gespeichert. Der gezippte Export Ordner wird als Antwort zurückgegeben. Diese Aktion kann 10 Sekunden oder mehrere Minuten dauern falls Endpunkt Drosselung angewendet wird! Der Ausführen Knopf wird erst grün wenn die Aktion beendet ist.",
+            "fields": {
+                "include_mqtt": {
+                    "name": "MQTT Nachrichten einbeziehen",
+                    "description": "Standard MQTT Nachrichten können Intervalle von mehreren Minuten haben, sodass der Export länger als 5 Minuten dauert.\nHinweis: Andere Geräteseriennummern in binären MQTT Daten können nicht anonymisiert werden."
+                }
+            }
+        },
+        "get_solarbank_schedule": {
+            "name": "Abfrage des aktuellen Solarbank Zeitplans",
+            "description": "Der aktuelle Zeitplan der Solarbank wird als Antwort auf diese Aktion geschickt"
+        },
+        "clear_solarbank_schedule": {
+            "name": "Löschen des Solarbank Zeitplans",
+            "description": "Der aktuelle Zeitplan der Solarbank wird gelöscht",
+            "sections": {
+                "sb2_fields": {
+                    "name": "Solarbank 2+ Optionen",
+                    "description": "Für Solarbank 2+ Systeme können folgende Optionen angegeben werden (ignoriert für Solarbank 1)"
+                }
+            },
+            "fields": {
+                "plan": {
+                    "name": "Plan",
+                    "description": "Wähle den zu bearbeitenden Plan, standardmäßig wird der Plan für den aktiven Benutzermodus gewählt"
+                },
+                "week_days": {
+                    "name": "Wochentage",
+                    "description": "Wähle Wochentage die vom Zeitplan gelöscht werden"
+                }
+            }
+        },
+        "set_solarbank_schedule": {
+            "name": "Erstelle einen neuen Solarbank Zeitplan",
+            "description": "Erstelle einen neuen Zeitplan für die Solarbank mit dem definierten Zeitintervall. Ein bestehender Zeitplan wird dabei komplett ersetzt!",
+            "sections": {
+                "sb1_fields": {
+                    "name": "Solarbank 1 Optionen",
+                    "description": "Für Solarbank 1 Systeme können folgende Optionen angegeben werden (ignoriert für Solarbank 2+)"
+                },
+                "sb2_fields": {
+                    "name": "Solarbank 2+ Optionen",
+                    "description": "Für Solarbank 2+ Systeme können folgende Optionen angegeben werden (ignoriert für Solarbank 1)"
+                }
+            },
+            "fields": {
+                "start_time": {
+                    "name": "Startzeit",
+                    "description": "Startzeit des Intervalls (Sekunden werden ignoriert)"
+                },
+                "end_time": {
+                    "name": "Endzeit",
+                    "description": "Endzeit des Intervalls (Sekunden werden ignoriert). Für 24:00 muss 23:59 eingegeben werden."
+                },
+                "plan": {
+                    "name": "Plan",
+                    "description": "Wähle den zu bearbeitenden Plan, standardmäßig wird der Plan für den aktiven Benutzermodus gewählt (ignoriert für Solarbank 1)"
+                },
+                "week_days": {
+                    "name": "Wochentage",
+                    "description": "Wochentage für das definierte Zeitintervall (ignoriert für Solarbank 1)"
+                },
+                "appliance_load": {
+                    "name": "Einspeisevorgabe",
+                    "description": "Watt die ins Haus eingespeist werden sollen von allen Geräten"
+                },
+                "device_load": {
+                    "name": "Geräte Einspeisevorgabe",
+                    "description": "Watt die vom Gerät eingespeist werden sollen. Optional für Systeme mit 2+ Solarbänken zur individuellen Vorgabe (ignoriert für Solarbank 2+)"
+                },
+                "allow_export": {
+                    "name": "Export erlauben",
+                    "description": "Bei Deaktivierung wird der Akku nicht entladen, bzw. bei vorhadenem MI80 Wechselrichter oder installiertem 0 W Schalter die Ladepriorität genutzt ohne Abgabe ans Haus (ignoriert für Solarbank 2+)"
+                },
+                "discharge_priority": {
+                    "name": "Entladepriorität",
+                    "description": "Bei Aktivierung wird die Akku Entladung priorisiert für den Export und mögliche PV Produktion wird gestoppt (ignoriert für Solarbank 2+)"
+                },
+                "charge_priority_limit": {
+                    "name": "Limit für die Ladepriorität",
+                    "description": "Bis zum eingestellten Ladestand wird bei definiertem MI80 Wechselrichter die Ladepriorität genutzt. Einstellung wird ignoriert falls kein 0 W Schalter installiert ist, kein MI80 Wechselrichter eingestellt ist oder es eine Solarbank 2+ ist."
+                }
+            }
+        },
+        "update_solarbank_schedule": {
+            "name": "Aktualisiere einen Solarbank Zeitplan",
+            "description": "Ein existierender Zeitplan wird mit dem definierten Zeitintervall aktualisiert. Angrenzende Zeitintervalle werden dabei zeitlich angepasst und überlagernde ersetzt.",
+            "sections": {
+                "sb1_fields": {
+                    "name": "Solarbank 1 Optionen",
+                    "description": "Für Solarbank 1 Systeme können folgende Optionen angegeben werden (ignoriert für Solarbank 2+)"
+                },
+                "sb2_fields": {
+                    "name": "Solarbank 2+ Optionen",
+                    "description": "Für Solarbank 2+ Systeme können folgende Optionen angegeben werden (ignoriert für Solarbank 1)"
+                }
+            },
+            "fields": {
+                "start_time": {
+                    "name": "Startzeit",
+                    "description": "Startzeit des Intervalls (Sekunden werden ignoriert)"
+                },
+                "end_time": {
+                    "name": "Endzeit",
+                    "description": "Endzeit des Intervalls (Sekunden werden ignoriert). Für 24:00 muss 23:59 eingegeben werden."
+                },
+                "plan": {
+                    "name": "Plan",
+                    "description": "Wähle den zu bearbeitenden Plan, standardmäßig wird der Plan für den aktiven Benutzermodus gewählt (ignoriert für Solarbank 1)"
+                },
+                    "week_days": {
+                    "name": "Wochentage",
+                    "description": "Wochentage für das definierte Zeitintervall (ignoriert für Solarbank 1)"
+                },
+                "appliance_load": {
+                    "name": "Einspeisevorgabe",
+                    "description": "Watt die ins Haus eingespeist werden sollen von allen Geräten"
+                },
+                "device_load": {
+                    "name": "Geräte Einspeisevorgabe",
+                    "description": "Watt die vom Gerät eingespeist werden sollen. Optional für Systeme mit 2+ Solarbänken zur individuellen Vorgabe (ignoriert für Solarbank 2+)"
+                },
+                "allow_export": {
+                    "name": "Export erlauben",
+                    "description": "Bei Deaktivierung wird der Akku nicht entladen, bzw. bei vorhadenem MI80 Wechselrichter oder installiertem 0 W Schalter die Ladepriorität genutzt ohne Abgabe ans Haus (ignoriert für Solarbank 2+)"
+                },
+                "discharge_priority": {
+                    "name": "Entladepriorität",
+                    "description": "Bei Aktivierung wird die Akku Entladung priorisiert für den Export und mögliche PV Produktion wird gestoppt (ignoriert für Solarbank 2+)"
+                },
+                "charge_priority_limit": {
+                    "name": "Limit für die Ladepriorität",
+                    "description": "Bis zum eingestellten Ladestand wird bei definiertem MI80 Wechselrichter die Ladepriorität genutzt. Einstellung wird ignoriert falls kein 0 W Schalter installiert ist, kein MI80 Wechselrichter eingestellt ist oder es eine Solarbank 2+ ist."
+                }
+            }
+        },
+        "modify_solix_backup_charge": {
+            "name": "Notfallladeplan Einstellungen ändern",
+            "description": "Einstellen der Ladezeit für die AC-Notladung des Akkus (mit maximaler AC-Ladeleistung)",
+            "fields": {
+                "backup_start": {
+                    "name": "Notladung Start",
+                    "description": "Startdatum und Zeit der AC-Notladung im Format JJJJ-MM-TT HH:MM:SS. Standard ist der Beginn des aktiven Zeitraums oder jetzt."
+                },
+                "backup_end": {
+                    "name": "Notladung Ende",
+                    "description": "Enddatum und Zeit der AC-Notladung im Format JJJJ-MM-TT HH:MM:SS. Standard ist der Beginn des aktiven Zeitraums oder jetzt + 3 Stunden."
+                },
+                "backup_duration": {
+                    "name": "Notladung Dauer",
+                    "description": "Dauer der AC-Notladung im Format HH:MM:SS. Wird nur verwendet, wenn kein Notladungsende angegeben ist, anstelle der Standarddauer von 3 Stunden."
+                },
+                "enable_backup": {
+                    "name": "Aktivieren des Notladungszeitraums",
+                    "description": "Aktivieren oder Deaktivieren des definierten oder aktiven Notladungszeitraums"
+                }
+            }
+        },
+        "modify_solix_use_time": {
+            "name": "Nutzungszeitplan ändern",
+            "description": "Anpassung des Nutzungszeitplans für Anker Solix Geräte, die AC-Ladung und einen Nutzungszeit Modus mit verschiedenen Stromtarifen unterstützen",
+            "fields": {
+                "start_month": {
+                    "name": "Anfangsmonat",
+                    "description": "Anfangsmonat der zu ändernden Saison"
+                },
+                "end_month": {
+                    "name": "Endmonat",
+                    "description": "Endmonat der zu ändernden Saison"
+                },
+                "day_type": {
+                    "name": "Tagesart",
+                    "description": "Tagesart der in der Saison zu ändernden Tage"
+                },
+                "start_hour": {
+                    "name": "Anfangsstunde",
+                    "description": "Anfangsstunde der zu ändernden Tagesart (Minuten und Sekunden werden ignoriert)"
+                },
+                "end_hour": {
+                    "name": "Endstunde",
+                    "description": "Endstunde der zu ändernden Tagesart (Minuten und Sekunden werden ignoriert). Für 24:00 muss 23:59 eingeben werden"
+                },
+                "tariff": {
+                    "name": "Tarifsart",
+                    "description": "Zu verwendende Tarifsart für den ausgewählten oder aktiven Zeitraum"
+                },
+                "tariff_price": {
+                    "name": "Tarifpreis pro kWh",
+                    "description": "Tarifpreis pro kWh für den ausgewählten oder aktiven Zeitraum"
+                },
+                "delete": {
+                    "name": "Ausgewählte Optionen aus dem Plan löschen",
+                    "description": "Wenn diese Option aktiviert ist, werden die ausgewählten Optionen aus dem Plan entfernt, anstatt erstellt oder geändert zu werden. Beim Löschen werden die Bereiche im jeweiligen Geltungsbereich immer zusammengeführt, um Lücken zu vermeiden. Wenn keine Option ausgewählt ist, wird der gesamte Plan gelöscht."
+                }
+            }
+        },
+        "api_request": {
+            "name": "Api Anfrage",
+            "description": "Anfrage an einen Anker Solix Api Endpunkt mit optionalen Nutzdatenparametern.\nERINNERUNG: Der Nutzer trägt das alleinige Risiko für einen eventuellen Verlust der Hersteller-Garantie oder entstandene Schäden, die durch Nutzung der Integration oder dieser Anker Solix Api Anfrage Aktion auftreten können.",
+            "fields": {
+                "method": {
+                    "name": "Methode",
+                    "description": "Wähle die Art der Anfrage aus (die meisten Endpunkte erfordern die post-Methode)"
+                },
+                "endpoint": {
+                    "name": "Endpunkt",
+                    "description": "Wähle oder definiere den Endpunkt, an den die Anfrage gesendet werden soll (bekannte Endpunkte sind in {url} dokumentiert)"
+                },
+                "payload": {
+                    "name": "Nutzdaten",
+                    "description": "Optionales Objekt mit Parameter Wertepaaren oder Listen je nach Endpunkt. Typische Parameter sind `site_id` oder `device_sn`, aber Parameternamen können variieren. Manche Anfrage-Fehlermeldungen können die erforderlichen Parameternamen und das Format aufzeigen."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "increase_blocked": {
+          "message": "{entity_id} kann nicht auf {value} erhöht werden weil die letzte Änderung vor weniger als {delay} Sekunden gemacht wurde"
+        },
+        "out_of_range": {
+            "message": "{entity_id} kann nicht auf {value} geändert werden weil es ausserhalb des erlaubten Bereiches von {min}-{max} liegt"
+        },
+        "active_testmode": {
+            "message": "{entity_id} kann nicht benutzt werden solange die Konfiguration im Testmodus ist"
+        },
+        "apiusage_deactivated": {
+            "message": "{entity_id} kann nicht für die angeforderte Aktion {action_name} benutzt werden solange die Api Nutzung ausgeschaltet ist"
+        },
+        "shared_devices": {
+            "message": "{username} kann nicht geladen werden weil sie Geräte mit der Konfiguration {shared_account} teilt"
+        },
+        "active_devices": {
+            "message": "{device} kann nicht entfernt werden weil es noch aktive Entitäten besitzt"
+        },
+        "device_refresh": {
+            "message": "Gerätedetails für {coordinator} können nicht innerhalb von {min_dev_refresh} Sekunden erneut aktualisiert werden"
+        },
+        "device_refresh_active": {
+            "message": "Gerätedetails für {coordinator} können nicht aktualisiert werden solange noch eine Aktualisierung läuft"
+        },
+        "service_not_supported": {
+            "message": "Die Entität {entity} unterstützt die Aktion {service} nicht"
+        },
+        "service_error": {
+            "message": "Die Aktion {service} ist fehlgeschlagen, überprüfe die Logs für Fehlerinformationen"
+        },
+        "slot_time_error": {
+            "message": "Die Aktion {service} kann nicht ausgeführt werden: {error}"
+        },
+        "mqtt_command_failed": {
+            "message": "Der MQTT Befehl {command} von {coordinator} für Gerät {device_alias} ({device_sn}) ist fehlgeschlagen"
+        },
+        "action_blocked": {
+            "message": "Die Aktion {service} kann nicht erneut ausgeführt werden solange sie noch aktiv ist oder der Startvorgang läuft (Abgelaufen um {timeout})"
+        }
+    }
+}

@@ -1,0 +1,31 @@
+# --- SENSITIVE DATA (DO NOT REMOVE) ---
+# This is the most important line. It keeps your passwords safe.
+secrets.yaml
+
+# --- DATABASE & LOGS ---
+# These are massive, change constantly, and will bloat your GitHub repo.
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.log.*
+*.core
+
+# --- SYSTEM & INTERNAL STATE ---
+# Contains auth tokens, unique IDs, and integration data you shouldn't share.
+.storage/
+.cloud/
+.google.token
+.HA_VERSION
+.ha_run.lock
+
+# --- PYTHON & CACHE ---
+# Keeps the "junk" out of your custom_components folder.
+__pycache__/
+*.py[cod]
+*$py.class
+.cache/
+
+# --- OS TRASH ---
+.DS_Store
+Thumbs.db

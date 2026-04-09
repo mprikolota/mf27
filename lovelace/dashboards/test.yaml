@@ -1,0 +1,4 @@
+title: Fancy Title
+views:
+  - strategy:
+      type: original-states

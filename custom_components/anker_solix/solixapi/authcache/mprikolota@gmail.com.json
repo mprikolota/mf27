@@ -1,0 +1,30 @@
+{
+  "user_id": "d341b9f4e917ae0c86f627956c9e16324d01edd3",
+  "email": "mprikolota@gmail.com",
+  "nick_name": "mprikolota",
+  "auth_token": "69784da26676fd9220d05baff3e55ccb6910111e3f9e8794",
+  "token_expires_at": 1776503680,
+  "avatar": "",
+  "mac_addr": "",
+  "domain": "",
+  "ab_code": "DE",
+  "token_id": 89211559,
+  "geo_key": "c4a8f67abb862469c51d054339d999f5",
+  "privilege": 0,
+  "phone_code": "",
+  "phone": "017695711182",
+  "phone_number": "",
+  "phone_code_2fa": "",
+  "phone_2fa": "",
+  "server_secret_info": {
+    "public_key": "04c809d2534c48cfedc01dbcc2aadeb302e81f282a1584ec244afed13332ec366306cdcd5eb617c1f484ce1c88ea8455a7880d1ddd37dcd60179eccc0f689283a4"
+  },
+  "params": [],
+  "trust_list": null,
+  "fa_info": {
+    "step": 0,
+    "info": ""
+  },
+  "country_code": "DE",
+  "ap_cloud_user_id": "d341b9f4e917ae0c86f627956c9e16324d01edd3"
+}
