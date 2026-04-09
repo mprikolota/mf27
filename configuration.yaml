@@ -45,3 +45,24 @@ sensor:
 
 # Template sensors split under templates/ for easier maintenance
 template: !include_dir_merge_list templates
+
+# Daily grid energy (resets at midnight) — used by QHome-style Lovelace dashboard
+utility_meter:
+  qcells_grid_import_daily:
+    source: sensor.qcells_grid_energy_from_grid_total
+    name: QCells grid import today
+    cycle: daily
+  qcells_grid_export_daily:
+    source: sensor.qcells_grid_energy_to_grid_total
+    name: QCells grid export today
+    cycle: daily
+
+# Extra Lovelace dashboard: Settings → Dashboards → QCells QHome
+lovelace:
+  dashboards:
+    qcells-qhome:
+      mode: yaml
+      title: QCells QHome
+      icon: mdi:solar-power-variant
+      show_in_sidebar: true
+      filename: lovelace/dashboards/qhome.yaml

@@ -25,12 +25,12 @@ EV charging (e.g. Niro, Soul) appears on the energy dashboard alongside these so
 
 | Path | Purpose |
 |------|---------|
-| [`configuration.yaml`](configuration.yaml) | Core config: `default_config`, frontend themes, REST QCells sensor, template include |
+| [`configuration.yaml`](configuration.yaml) | Core config: `default_config`, frontend themes, REST QCells sensor, templates, daily grid `utility_meter`, Lovelace **QCells QHome** dashboard registration |
 | [`automations.yaml`](automations.yaml) | Automations (solar-aware charging, bathroom dryer, greenhouse, Anker Solix, Marstek, Tibber-driven loads) |
 | [`templates/`](templates/) | Template sensors merged via `!include_dir_merge_list` (`qcells.yaml`, `marstek.yaml`) |
 | [`scripts.yaml`](scripts.yaml) / [`scenes.yaml`](scenes.yaml) | Scripts and scenes (placeholders if empty) |
 | [`blueprints/`](blueprints/) | Automation blueprints |
-| [`lovelace/`](lovelace/) / [`ui-lovelace.yaml`](ui-lovelace.yaml) | Dashboard-related YAML |
+| [`lovelace/`](lovelace/) / [`ui-lovelace.yaml`](ui-lovelace.yaml) | Dashboard YAML; **QHome-style** view: [`lovelace/dashboards/qhome.yaml`](lovelace/dashboards/qhome.yaml) |
 | [`www/`](www/) | Static files for the frontend (images, etc.) |
 | [`custom_components/`](custom_components/) | Custom integrations (see below) |
 | [`secrets.yaml.example`](secrets.yaml.example) | Example secrets; copy to `secrets.yaml` on the HA host (never commit real secrets) |
@@ -73,6 +73,25 @@ After pulling updates, restart Home Assistant (or reload the specific integratio
 
 Entity IDs in YAML are tied to this installation; if you rename entities in the UI, update the matching YAML.
 
+## QCells QHome-style dashboard
+
+A dedicated Lovelace dashboard (**QCells QHome**) mirrors the QHome app layout as far as stock cards allow:
+
+- **Plant strip** — inverter status, type, last cloud update
+- **PV gauge** — DC PV sum vs **7.6 kWp** nameplate
+- **Today & totals** — daily yield, **daily grid import/export** (`utility_meter`), lifetime totals
+- **Energy flow** — [`power-flow-card-plus`](https://github.com/flixlix/power-flow-card-plus) (Solar / Battery / Grid / Home) wired to your template sensors
+- **Battery & power detail** — SOC, charge/discharge split, BMS mode, AC/grid/house
+- **24 h trends** — native `history-graph` (similar role to QHome’s analysis charts; not donut charts)
+
+**Setup**
+
+1. Install **Power Flow Card Plus** from [HACS](https://hacs.xyz/) (Frontend). If the card does not load, add its JavaScript under **Settings → Dashboards → ⋮ → Resources** (HACS usually does this automatically).
+2. Restart Home Assistant after pulling [`configuration.yaml`](configuration.yaml) changes (registers the dashboard + `utility_meter`).
+3. Open the sidebar entry **QCells QHome** (or **Settings → Dashboards**).
+
+QHome’s **donut** “yield vs consumption” breakdown and some **daily self-use %** metrics need either the **Energy** dashboard (long-term statistics) or an extra card such as **ApexCharts** (HACS). The markdown note at the bottom of the view summarizes that.
+
 ## Maintaining this README
 
 When you change the repo in ways others (or future you) need to know about, update this file in the same commit or PR:
@@ -83,6 +102,7 @@ When you change the repo in ways others (or future you) need to know about, upda
 | New secret key | Add a placeholder line to `secrets.yaml.example` and mention it under setup |
 | New custom component under `custom_components/` | Add a row or bullet under **Custom components** |
 | Important automation groups or hardware | Update **Goals**, **Energy hardware**, and/or **Configuration highlights** |
+| New Lovelace dashboard or card dependencies | Update **QCells QHome-style dashboard** and the layout table |
 | Non-standard install path or deploy steps | Add a subsection under **First-time setup** |
 
 Keep secrets and host-specific paths out of Git; prefer examples and placeholders.

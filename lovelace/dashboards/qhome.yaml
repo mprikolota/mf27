@@ -1,0 +1,155 @@
+# QCells QHome-style overview — uses sensors from templates/qcells.yaml
+# Requires HACS: power-flow-card-plus (https://github.com/flixlix/power-flow-card-plus)
+views:
+  - title: QHome
+    path: qhome
+    icon: mdi:solar-power-variant
+    cards:
+      - type: entities
+        title: Q.VOLT HYB-G3 3P
+        icon: mdi:home-lightning-bolt-outline
+        show_header_toggle: false
+        state_color: true
+        entities:
+          - entity: sensor.qcells_inverter_status
+            name: Plant status
+          - entity: sensor.qcells_inverter_type
+            name: Inverter type
+          - entity: sensor.qcells_update_time
+            name: Last cloud update
+
+      - type: horizontal-stack
+        cards:
+          - type: vertical-stack
+            cards:
+              - type: markdown
+                content: |
+                  ### PV power
+                  **Capacity 7.60 kWp** (2× MPPT)
+              - type: gauge
+                entity: sensor.qcells_inverter_dc_pv_power_sum
+                name: Current PV
+                unit: W
+                min: 0
+                max: 7600
+                needle: true
+                severity:
+                  green: 0
+                  yellow: 5500
+                  red: 7000
+              - type: entities
+                title: Today & totals
+                show_header_toggle: false
+                state_color: true
+                entities:
+                  - entity: sensor.qcells_inverter_ac_energy_out_daily
+                    name: Daily yield
+                  - entity: sensor.qcells_grid_import_daily
+                    name: Imported from grid today
+                  - entity: sensor.qcells_grid_export_daily
+                    name: Exported to grid today
+                  - entity: sensor.qcells_inverter_ac_energy_out_total
+                    name: Total yield (lifetime)
+                  - entity: sensor.qcells_grid_energy_from_grid_total
+                    name: Grid import (cumulative)
+                  - entity: sensor.qcells_grid_energy_to_grid_total
+                    name: Grid export (cumulative)
+
+          - type: custom:power-flow-card-plus
+            title: Energy flow
+            entities:
+              solar:
+                entity: sensor.qcells_inverter_dc_pv_power_sum
+                name: Solar
+                display_zero_state: true
+              battery:
+                entity: sensor.qcells_inverter_dc_battery_power_total
+                state_of_charge: sensor.qcells_bms_energy_soc
+                name: Battery
+              grid:
+                name: Grid
+                entity:
+                  consumption: sensor.qcells_cloud_grid_load
+                  production: sensor.qcells_cloud_grid_feed
+              home:
+                entity: sensor.qcells_cloud_house_load
+                name: Home
+            clickable_entities: true
+            display_zero_lines:
+              mode: show
+              transparency: 50
+              grey_color:
+                - 189
+                - 189
+                - 189
+            use_new_flow_rate_model: true
+            w_decimals: 0
+            kw_decimals: 2
+            min_flow_rate: 0.75
+            max_flow_rate: 8
+            max_expected_power: 12000
+            min_expected_power: 0.01
+            watt_threshold: 100
+            transparency_zero_lines: 0
+
+      - type: horizontal-stack
+        cards:
+          - type: entities
+            title: Battery
+            icon: mdi:battery-high
+            show_header_toggle: false
+            state_color: true
+            entities:
+              - entity: sensor.qcells_bms_energy_soc
+                name: State of charge
+              - entity: sensor.qcells_inverter_dc_battery_power_total
+                name: DC power (signed)
+              - entity: sensor.qcells_cloud_battery_charge
+                name: Charging (W)
+              - entity: sensor.qcells_cloud_battery_discharge
+                name: Discharging (W)
+              - entity: sensor.qcells_cloud_battery_usable
+                name: Estimated usable (Wh)
+              - entity: sensor.qcells_bms_status
+                name: BMS mode
+
+          - type: entities
+            title: Inverter & grid (power)
+            show_header_toggle: false
+            state_color: true
+            entities:
+              - entity: sensor.qcells_inverter_ac_power_total
+                name: Inverter AC power
+              - entity: sensor.qcells_inverter_meter2_ac_power_total
+                name: Meter2 AC power
+              - entity: sensor.qcells_grid_power_total
+                name: Grid power (signed)
+              - entity: sensor.qcells_cloud_house_load
+                name: House load (calc.)
+
+      - type: horizontal-stack
+        cards:
+          - type: history-graph
+            title: PV (24 h)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.qcells_inverter_dc_pv_power_sum
+                name: PV DC sum
+          - type: history-graph
+            title: House load (24 h)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.qcells_cloud_house_load
+          - type: history-graph
+            title: Battery DC (24 h)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.qcells_inverter_dc_battery_power_total
+
+      - type: markdown
+        content: >
+          **About this view:** Native Lovelace cannot draw QHome’s donut charts exactly.
+          For **yield vs self-consumption** analytics, use
+          **Energy → [your QCells sources]** or install **ApexCharts Card** (HACS).
+          If flow arrows look inverted, open the **power-flow-card-plus** card editor
+          and toggle **invert_state** on the battery entity.
