@@ -94,8 +94,7 @@
     entity_id: 53484089a346aa24732a5a9205233562
     domain: switch
   mode: single
-- &id001
-  id: solix_supplement_low_solar
+- id: solix_supplement_low_solar
   alias: 'Solix: 01 Power House 100W (Supplement from Battery) when Solar is Low (<200W)'
   description: When solar power is below 200W, supplement the home load from the battery.
   triggers:
@@ -116,8 +115,6 @@
       end_time: '23:59:00'
     action: anker_solix.set_solarbank_schedule
   mode: single
-- *id001
-- *id001
 - id: solix_charge_battery_high_solar
   alias: 'Solix: 05 Power House 700W when Solar >800W'
   description: When solar is high, supply 800W to the house and charge the battery
@@ -222,7 +219,7 @@
   triggers:
   - trigger: numeric_state
     entity_id:
-    - sensor.marstek_pv_total_power
+    - sensor.marstek_garage_total_pv_power
     for:
       hours: 0
       minutes: 3
@@ -242,7 +239,7 @@
   triggers:
   - trigger: numeric_state
     entity_id:
-    - sensor.marstek_pv_total_power
+    - sensor.marstek_garage_total_pv_power
     for:
       hours: 0
       minutes: 3
@@ -263,7 +260,7 @@
   triggers:
   - trigger: numeric_state
     entity_id:
-    - sensor.marstek_pv_total_power
+    - sensor.marstek_garage_total_pv_power
     for:
       hours: 0
       minutes: 3
@@ -284,7 +281,7 @@
   triggers:
   - trigger: numeric_state
     entity_id:
-    - sensor.marstek_pv_total_power
+    - sensor.marstek_garage_total_pv_power
     for:
       hours: 0
       minutes: 3
@@ -305,7 +302,7 @@
   triggers:
   - trigger: numeric_state
     entity_id:
-    - sensor.marstek_pv_total_power
+    - sensor.marstek_garage_total_pv_power
     for:
       hours: 0
       minutes: 3
