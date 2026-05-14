@@ -237,7 +237,7 @@
     - name: "QCells Cloud House Load"
       unique_id: qcells_cloud_house_load
       # FIXED: Referenced correct generated entity IDs
-      state: "{{ states('sensor.qcells_inverter_meter2_ac_power_total') | float(default=0) + states('sensor.qcells_inverter_ac_power_total') | float(default=0) - states('sensor.qcells_grid_power_total') | float(default=0) }}"
+      state: "{{ states('sensor.qcells_inverter_meter2_ac_power_total') | float(default=0) + states('sensor.qcells_cloud_acpower') | float(default=0) - states('sensor.qcells_grid_power_total') | float(default=0) }}"
       unit_of_measurement: "W"
       device_class: power
       state_class: measurement
