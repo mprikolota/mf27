@@ -2,6 +2,9 @@
 # This is the most important line. It keeps your passwords safe.
 secrets.yaml
 
+# Integration auth caches with credentials
+custom_components/anker_solix/solixapi/authcache/
+
 # --- DATABASE & LOGS ---
 # These are massive, change constantly, and will bloat your GitHub repo.
 *.db
