@@ -18,6 +18,7 @@ from .apitypes import (
     SmartmeterStatus,
     SolarbankAiemsRuntimeStatus,
     SolarbankDeviceMetrics,
+    SolarbankParallelTypes,
     SolarbankPpsStatus,
     SolarbankRatePlan,
     SolarbankStatus,
@@ -36,7 +37,7 @@ from .apitypes import (
     SolixRoleStatus,
     SolixTariffTypes,
 )
-from .helpers import get_enum_name
+from .helpers import get_enum_name, get_solix_product_code
 from .hesapi import AnkerSolixHesApi
 from .mqttcmdmap import COMMAND_LIST, COMMAND_NAME, SolixMqttCommands
 from .mqttmap import SOLIXMQTTMAP
@@ -117,7 +118,6 @@ class AnkerSolixApi(AnkerSolixBaseApi):
     def _update_dev(  # noqa: C901
         self,
         devData: dict,
-        devType: str | None = None,
         siteId: str | None = None,
         isAdmin: bool | None = None,
     ) -> str | None:
@@ -128,8 +128,9 @@ class AnkerSolixApi(AnkerSolixBaseApi):
         if sn := devData.pop("device_sn", None):
             device: dict = self.devices.get(sn) or {}  # lookup old device info if any
             device["device_sn"] = str(sn)
-            if devType:
-                device["type"] = devType.lower()
+            # extract device product code once from SN
+            if "device_code" not in device:
+                device["device_code"] = get_solix_product_code(device["device_sn"])
             if siteId:
                 device["site_id"] = str(siteId)
             if isAdmin is not None:
@@ -147,6 +148,15 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                 try:
                     if key in ["product_code", "device_pn"] and value:
                         device["device_pn"] = str(value)
+                        # Get device code features once
+                        if "device_code_features" not in device:
+                            device["device_code_features"] = (
+                                self.account.get("products", {})
+                                .get(str(value), {})
+                                .get("product_codes", {})
+                                .get(device.get("device_code", ""),{})
+                                .get("custom_fields",{})
+                            )
                         # Flag device for supported mqtt trigger if admin and device not passive
                         if (
                             device.get("is_admin") or device.get("owner_user_id")
@@ -177,16 +187,21 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                         ):
                             calc_capacity = True
                         # try to get type for standalone device from category definitions if not defined yet
-                        if hasattr(SolixDeviceCategory, str(value)):
+                        if (
+                            hasattr(SolixDeviceCategory, str(value))
+                            and "type" not in device
+                        ):
                             dev_type = str(
                                 getattr(SolixDeviceCategory, str(value))
                             ).split("_")
-                            # update generation if specified in device type definitions
-                            if len(dev_type) > 1 and str(dev_type[-1:][0]).isdigit():
-                                device["generation"] = int(dev_type[-1:][0])
-                                device["type"] = "_".join(dev_type[:-1])
+                            if dev_type[-1].isdigit():
+                                gen = int(dev_type.pop(-1))
                             else:
-                                device["type"] = "_".join(dev_type)
+                                gen = None
+                            device["type"] = "_".join(dev_type)
+                            # update generation if specified in device type definitions
+                            if gen:
+                                device["generation"] = gen
                     elif key == "device_name" and value:
                         device["name"] = str(value)
                     elif key == "alias_name" and value:
@@ -285,6 +300,9 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             "time_zone",
                             "grid_export_limit",
                             "owner_user_id",
+                            "charge_upper_limit",
+                            "discharge_lower_limit",
+                            "backup_reserve",
                         ]
                         and value
                     ):
@@ -348,6 +366,9 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             "micro_inverter_low_power_limit",
                             "grid_to_battery_power",
                             "pei_heating_power",
+                            "charge_upper_limit",
+                            "discharge_lower_limit",
+                            "backup_reserve",
                         ]
                         and value
                     ):
@@ -369,6 +390,15 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             SolarbankDeviceMetrics, device.get("device_pn") or "", {}
                         ):
                             device[key] = int(value)
+                    elif (
+                        # Add solarbank int metrics depending on device type or generation
+                        key == "backup_reserve_switch"
+                        and key
+                        in getattr(
+                            SolarbankDeviceMetrics, device.get("device_pn") or "", {}
+                        )
+                    ):
+                        device[key] = bool(value)
                     elif key == "sub_package_num" and str(value).isdigit():
                         if key in getattr(
                             SolarbankDeviceMetrics, device.get("device_pn") or "", {}
@@ -1790,6 +1820,16 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                 station["grid_export_limit"] = str(
                     station_param.get("feed-in_power_limit", "")
                 )
+                station["charge_upper_limit"] = str(
+                    station_param.get("charge_upper_limit", "")
+                )
+                station["discharge_lower_limit"] = str(
+                    station_param.get("discharge_lower_limit", "")
+                )
+                station["backup_reserve"] = str(station_param.get("backup_reserve", ""))
+                station["backup_reserve_switch"] = bool(
+                    station_param.get("backup_reserve_switch")
+                )
                 # add station_sn to site as reference
                 self._update_site(siteId, {"station_sn": station_sn})
             # drop same name device limits as those field may be used to control individual device settings
@@ -1817,6 +1857,11 @@ class AnkerSolixApi(AnkerSolixBaseApi):
             self._site_devices.add(station_sn)
         # copy initial site schedule from solarbank device
         schedule = self.devices.get(station_sn or "", {}).get("schedule")
+        p_type = str(data.get("parallel_type")).lower()
+        copy_limits = p_type in [
+            SolarbankParallelTypes.single.value,
+            SolarbankParallelTypes.diy.value,
+        ]
         # update device details for solarbanks in device dict
         for device in data.get("device_info") or []:
             if sn := device.get("device_sn"):
@@ -1825,18 +1870,13 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                 self._update_dev(
                     {
                         "device_sn": sn,
-                        "power_limit": device.get("power_limit")
-                        or (
-                            data.get("power_limit")
-                            if data.get("parallel_type") == "Single"
-                            else 0
-                        ),
+                        # Use the device or total power limit key for proper control, depending on parallel type
+                        f"{'all_' if p_type == SolarbankParallelTypes.diy.value else ''}power_limit": device.get(
+                            "power_limit"
+                        )
+                        or (data.get("legal_power_limit") if copy_limits else 0),
                         "power_limit_option": device.get("power_limit_option")
-                        or (
-                            data.get("power_limit_option")
-                            if data.get("parallel_type") == "Single"
-                            else None
-                        ),
+                        or (data.get("power_limit_option") if copy_limits else None),
                         "power_limit_option_real": device.get("power_limit_option_real")
                         or None,
                         "ac_input_limit": device.get("ac_input_limit") or 0,
@@ -1888,7 +1928,10 @@ class AnkerSolixApi(AnkerSolixBaseApi):
             query.append("pv_power_limit")
         if grid_export is not None:
             dev = self.devices.get(deviceSn, {})
-            if dev.get("station_sn") is None and dev.get("type") != SolixDeviceType.COMBINER_BOX.value:
+            if (
+                dev.get("station_sn") is None
+                and dev.get("type") != SolixDeviceType.COMBINER_BOX.value
+            ):
                 # Grid export must be set via Api device attributes if not station managed (e.g. standalone Solarbank 2 systems)
                 data["switch_0w"] = 0 if grid_export else 1
                 query.append("switch_0w")
@@ -1906,19 +1949,33 @@ class AnkerSolixApi(AnkerSolixBaseApi):
             elif "switch_0w" in (resp.get("param_data") or {}):
                 station_attr["switch_0w"] = resp["param_data"]["switch_0w"]
         # process output limit via set_site_device_parm query type 19
-        if ac_output is not None and not isinstance(
-            await self.set_device_parm(
-                siteId=siteId,
-                paramType=SolixParmType.SOLARBANK_POWER_LIMIT.value,
-                paramData={
-                    "power_limit": {"limit": ac_output, "limit_real": ac_output}
-                },
-                deviceSn=deviceSn,
-                toFile=toFile,
-            ),
-            dict,
-        ):
-            return False
+        if ac_output is not None:
+            dev = self.devices.get(deviceSn, {})
+            # Ensure query type 19 is supported by system
+            # Systems with Station support can be controlled through Api alone, otherwise an MQTT command is required additionally to toggle the device
+            # Note: A cloud change mid April 2026 reports station support for SB2 although max load cannot be controlled via station parm
+            if (
+                dev.get("type") == SolixDeviceType.COMBINER_BOX.value
+                or dev.get("station_sn")
+                or dev.get("generation", 0) >= 3
+            ):
+                if not isinstance(
+                    await self.set_device_parm(
+                        siteId=siteId,
+                        paramType=SolixParmType.SOLARBANK_POWER_LIMIT.value,
+                        paramData={
+                            "power_limit": {"limit": ac_output, "limit_real": ac_output}
+                        },
+                        deviceSn=deviceSn,
+                        toFile=toFile,
+                    ),
+                    dict,
+                ):
+                    return False
+            # Use device attribute setting which may not have any affect
+            # Allow modification in the power limit file to sync Api mock data with required MQTT command
+            else:
+                data["power_limit"] = ac_output
         # update device attributes as required
         if data:
             if not isinstance(
@@ -1956,8 +2013,10 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                 },
             )
         # query the actual limits and update power limit cache
-        return {"device_attributes": attr_resp or {}} | {"station_attributes": station_attr or {}} | await self.get_power_limit(
-            siteId=siteId, fromFile=toFile
+        return (
+            {"device_attributes": attr_resp or {}}
+            | {"station_attributes": station_attr or {}}
+            | await self.get_power_limit(siteId=siteId, fromFile=toFile)
         )
 
     async def get_ota_info(

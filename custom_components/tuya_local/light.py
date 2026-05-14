@@ -60,12 +60,20 @@ class TuyaLocalLight(TuyaLocalEntity, LightEntity):
 
         # Set min and max color temp
         if self._color_temp_dps:
+            range_set = False
             m = self._color_temp_dps._find_map_for_dps(0, self._device)
             if m:
                 tr = m.get("target_range")
                 if tr:
                     self._attr_min_color_temp_kelvin = tr.get("min")
                     self._attr_max_color_temp_kelvin = tr.get("max")
+                    range_set = True
+            if not range_set:
+                r = self._color_temp_dps.range(self._device)
+                if r:
+                    # For lights that use K natively, use range
+                    self._attr_min_color_temp_kelvin = r[0]
+                    self._attr_max_color_temp_kelvin = r[1]
 
     @property
     def supported_color_modes(self):
@@ -139,6 +147,8 @@ class TuyaLocalLight(TuyaLocalEntity, LightEntity):
         elif self._brightness_dps:
             b = self.brightness
             return isinstance(b, int) and b > 0
+        elif self._effect_dps and "off" in self._effect_dps.values(self._device):
+            return self._effect_dps.get_value(self._device) != "off"
         else:
             # There shouldn't be lights without control, but if there are,
             # assume always on if they are responding
@@ -556,6 +566,3 @@ class TuyaLocalLight(TuyaLocalEntity, LightEntity):
             await self._effect_dps.async_set_value(self._device, "off")
         else:
             raise NotImplementedError()
-
-    async def async_toggle(self):
-        await (self.async_turn_off() if self.is_on else self.async_turn_on())

@@ -33,7 +33,7 @@ async def energy_daily(  # noqa: C901
     """Fetch daily Energy data for given interval and provide it in a table format dictionary.
 
     Solar production data is always queried if devtypes does not contain 'solarbank_pps'.
-    Additional energy data will be queried for devtypes 'solarbank' or 'smartmeter'.
+    Additional energy data will be queried for devtypes 'solarbank', 'smartmeter' or 'ev_charger'.
     The number of queries is optimized if dayTotals is True
     Example:
     {"2023-09-29": {"date": "2023-09-29", "solar_production": "1.21", "battery_discharge": "0.47", "battery_charge": "0.56"},
@@ -55,14 +55,24 @@ async def energy_daily(  # noqa: C901
             "show_third_party_pv_panel"
         )
     )
+    # get single solarbank device to check various energy types supported for query
+    sb2s = [
+        item
+        for item in (self.devices.values())
+        if item.get("site_id") == siteId
+        and item.get("type") == SolixDeviceType.SOLARBANK.value
+        and item.get("generation", 0) >= 2
+    ]
+    if not deviceSn and len(sb2s) == 1:
+        # assign single SB gen 2 or later to verify which PV channels to query
+        sb2 = sb2s[0]
+    else:
+        sb2 = {}
 
     # first get solarbank export
     if SolixDeviceType.SOLARBANK.value in devTypes:
         # get first data period from file or api
-        justify_daytotals = bool(
-            dayTotals
-            and ((self.devices.get(deviceSn) or {}).get("generation") or 0) >= 2
-        )
+        justify_daytotals = bool(dayTotals and sb2s)
         if fromFile:
             resp = (
                 await self.apisession.loadFromFile(
@@ -170,10 +180,7 @@ async def energy_daily(  # noqa: C901
             )
 
     # Get home usage energy types if device is solarbank generation 2, smart meter, smart plugs, solarbank_pps
-    if (
-        SolixDeviceType.SOLARBANK.value in devTypes
-        and ((self.devices.get(deviceSn) or {}).get("generation") or 0) >= 2
-    ) or (
+    if (SolixDeviceType.SOLARBANK.value in devTypes and sb2s) or (
         {
             SolixDeviceType.SMARTMETER.value,
             SolixDeviceType.SMARTPLUG.value,
@@ -462,11 +469,7 @@ async def energy_daily(  # noqa: C901
     if SolixDeviceType.INVERTER.value in devTypes:
         for ch in ["pv" + str(num) for num in range(1, 5)] + ["micro_inverter"]:
             # query only if provided device SN has solar power values in cache
-            if (
-                f"solar_power_{ch.replace('pv', '')}"
-                in (dev := self.devices.get(deviceSn) or {})
-                or f"{ch}_power" in dev
-            ):
+            if f"solar_power_{ch.replace('pv', '')}" in sb2 or f"{ch}_power" in sb2:
                 if fromFile:
                     resp = (
                         await self.apisession.loadFromFile(
@@ -516,6 +519,108 @@ async def energy_daily(  # noqa: C901
                         self.apisession.nickname,
                         ch.replace("_", ""),
                     )
+
+    # Add ev_charger stats for used energies
+    if SolixDeviceType.EV_CHARGER.value in devTypes:
+        # This has no useful daily totals, breakdown is in interval values
+        justify_daytotals = False
+        if fromFile:
+            # first try file with device SN
+            if not (
+                resp := (
+                    await self.apisession.loadFromFile(
+                        Path(self.testDir())
+                        / f"{API_FILEPREFIXES['energy_ev_charger']}_{deviceSn}_{siteId}.json"
+                    )
+                ).get("data", {})
+            ):
+                resp = (
+                    await self.apisession.loadFromFile(
+                        Path(self.testDir())
+                        / f"{API_FILEPREFIXES['energy_ev_charger']}_{siteId}.json"
+                    )
+                ).get("data", {})
+        else:
+            resp = await self.energy_analysis(
+                siteId=siteId,
+                deviceSn=deviceSn,
+                rangeType="week",
+                startDay=startDay,
+                endDay=startDay + timedelta(days=numDays - 1),
+                devType="ev_charger",
+            )
+        items = resp.get("power") or []
+        # power unit is incorrectly wh, but values are kWh
+        # unit = resp.get("power_unit") or ""
+        unit = "kwh"
+        t_unit = resp.get("total_energy_unit") or ""
+        # for file usage ensure that last item is used if today is included
+        start = (
+            len(items) - 1
+            if fromFile and datetime.now().date() == startDay.date()
+            else 0
+        )
+        for idx, item in enumerate(items[start : start + numDays]):
+            if fromFile:
+                daystr = (startDay + timedelta(days=idx)).strftime("%Y-%m-%d")
+            else:
+                daystr = item.get("time")
+            if daystr:
+                entry = table.get(daystr, {"date": daystr})
+                entry.update(
+                    {
+                        "date": daystr,
+                        "ev_charge": convertToKwh(
+                            val=item.get("value") or None, unit=unit
+                        ),
+                    }
+                )
+                table.update({daystr: entry})
+        # No additional useful data available in totals for now
+        if justify_daytotals and table:
+            for day in [
+                startDay + timedelta(days=x)
+                for x in range(min(len(items), numDays) if fromFile else numDays)
+            ]:
+                daystr = day.strftime("%Y-%m-%d")
+                entry = table.get(daystr, {"date": daystr})
+                # update response only for real requests if not first day which was already queried
+                if not fromFile and day != startDay:
+                    resp = await self.energy_analysis(
+                        siteId=siteId,
+                        deviceSn=deviceSn,
+                        rangeType="week",
+                        startDay=day,
+                        endDay=day,
+                        devType="ev_charge",
+                    )
+                    # get first item from breakdown list for single day queries
+                    item = next(iter(resp.get("power") or []), {})
+                    if daystr == item.get("time"):
+                        entry.update(
+                            {
+                                "date": daystr,
+                                # add useful totals here
+                            }
+                        )
+                entry.update(
+                    {
+                        "date": daystr,
+                        # add useful totals here
+                    }
+                )
+                table.update({daystr: entry})
+                if showProgress:
+                    self._logger.info(
+                        "Received api %s pps energy for %s",
+                        self.apisession.nickname,
+                        daystr,
+                    )
+        if showProgress:
+            self._logger.info(
+                "Received api %s pps energy for period",
+                self.apisession.nickname,
+            )
 
     # Add pps stats for solarbank_pps energies
     if SolixDeviceType.SOLARBANK_PPS.value in devTypes:
@@ -701,12 +806,21 @@ async def energy_daily(  # noqa: C901
         # get first data period from file or api
         justify_daytotals = bool(dayTotals)
         if fromFile:
-            resp = (
-                await self.apisession.loadFromFile(
-                    Path(self.testDir())
-                    / f"{API_FILEPREFIXES['energy_solar_production']}_{siteId}.json"
-                )
-            ).get("data", {})
+            # first try file with device SN
+            if not (
+                resp := (
+                    await self.apisession.loadFromFile(
+                        Path(self.testDir())
+                        / f"{API_FILEPREFIXES['energy_solar_production']}_{deviceSn}_{siteId}.json"
+                    )
+                ).get("data", {})
+            ):
+                resp = (
+                    await self.apisession.loadFromFile(
+                        Path(self.testDir())
+                        / f"{API_FILEPREFIXES['energy_solar_production']}_{siteId}.json"
+                    )
+                ).get("data", {})
         else:
             resp = await self.energy_analysis(
                 siteId=siteId,
@@ -831,7 +945,7 @@ async def energy_analysis(
     rangeType: "day" | "week" | "month | "year"
     startTime: optional start Date and time, day | week (YYYY-MM-DD), month (YYYY-MM) or year (YYYY)
     endTime: optional end Date and time
-    devType: "solar_production" | "solar_production_[pv1-pv4|microinverter]" | "solarbank" | "home_usage" | "grid" | "pps"
+    devType: "solar_production" | "solar_production_[pv1-pv4|microinverter]" | "solarbank" | "home_usage" | "grid" | "pps" | "ev_charger"
     Example Data for solar_production:
     {'power': [{'time': '2023-10-01', 'value': '3.67'}, {'time': '2023-10-02', 'value': '3.29'}, {'time': '2023-10-03', 'value': '0.55'}],
     'charge_trend': None, 'charge_level': [], 'power_unit': 'wh', 'charge_total': '3.67', 'charge_unit': 'kwh', 'discharge_total': '3.11', 'discharge_unit': 'kwh',
@@ -858,7 +972,15 @@ async def energy_analysis(
         "device_sn": deviceSn,
         "device_type": devType
         if (
-            devType in ["solar_production", "solarbank", "home_usage", "grid", "pps"]
+            devType
+            in [
+                "solar_production",
+                "solarbank",
+                "home_usage",
+                "grid",
+                "pps",
+                "ev_charger",
+            ]
             or "solar_production_" in devType
         )
         else "solar_production",
@@ -1149,16 +1271,7 @@ async def refresh_pv_forecast(
     fcdetails["produced_initially"] = (
         "0"
         if "00:00" in (ts := (trend[:1] or [{}])[0].get("timestamp") or "")
-        else f"{
-            sum(
-                [
-                    float(slot.get('power'))
-                    for slot in produced
-                    if str(slot.get('timestamp')) < ts
-                    and str(slot.get('power')).replace('.', '', 1).isdigit()
-                ]
-            )
-            / (1 if 'k' in unit.lower() else 1000):.2f}"
+        else f"{sum([float(slot.get('power')) for slot in produced if str(slot.get('timestamp')) < ts and str(slot.get('power')).replace('.', '', 1).isdigit()]) / (1 if 'k' in unit.lower() else 1000):.2f}"
     )
     # calculate total forecast of today
     daily_kwh = sum(

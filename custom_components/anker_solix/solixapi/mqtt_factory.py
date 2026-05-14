@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from .apitypes import SolixDeviceType
 from .mqtt_charger import MODELS as CHARGER_MODELS, SolixMqttDeviceCharger
 from .mqtt_device import SolixMqttDevice
+from .mqtt_generator import MODELS as GENERATOR_MODELS, SolixMqttDeviceGenerator
 from .mqtt_pps import MODELS as PPS_MODELS, SolixMqttDevicePps
 from .mqtt_solarbank import MODELS as SB_MODELS, SolixMqttDeviceSolarbank
 from .mqtt_various import MODELS as VAR_MODELS, SolixMqttDeviceVarious
@@ -42,8 +43,17 @@ class SolixMqttDeviceFactory:
             pn = self.device_data.get("device_pn") or ""
             # TODO: Update factory when new device categories and criteria are implemented
             if pn in SOLIXMQTTMAP:
-                if category == SolixDeviceType.PPS.value and pn in PPS_MODELS:
+                if (
+                    category
+                    in [SolixDeviceType.PPS.value, SolixDeviceType.SOLARBANK_PPS.value]
+                    and pn in PPS_MODELS
+                ):
                     return SolixMqttDevicePps(self.api, self.device_sn)
+                if (
+                    category == SolixDeviceType.GENERATOR.value
+                    and pn in GENERATOR_MODELS
+                ):
+                    return SolixMqttDeviceGenerator(self.api, self.device_sn)
                 if (
                     category
                     in [
@@ -59,7 +69,14 @@ class SolixMqttDeviceFactory:
                     and pn in CHARGER_MODELS
                 ):
                     return SolixMqttDeviceCharger(self.api, self.device_sn)
-                if category == SolixDeviceType.SMARTPLUG.value and pn in VAR_MODELS:
+                if (
+                    category
+                    in [
+                        SolixDeviceType.SMARTPLUG.value,
+                        SolixDeviceType.POWERCOOLER.value,
+                    ]
+                    and pn in VAR_MODELS
+                ):
                     return SolixMqttDeviceVarious(self.api, self.device_sn)
             # return default MQTT device supporting only the realtime trigger control
             return SolixMqttDevice(self.api, self.device_sn)

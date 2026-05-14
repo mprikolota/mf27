@@ -106,6 +106,26 @@
             "not_supported": "Omlouváme se, toto zažízení není podporováno."
         }
     },
+    "services": {
+        "send_learned_ir_command": {
+            "name": "Odeslat naučený IR příkaz",
+            "description": "Odeslat dálkový příkaz, který byl dříve naučen entitou dálkového ovládání, na jakýkoli infračervený vysílač.",
+            "fields": {
+                "emitter_entity_id": {
+                    "name": "Vysílač",
+                    "description": "Entita, která obsahuje naučený IR příkaz, který chcete odeslat."
+                },
+                "command": {
+                    "name": "Příkaz",
+                    "description": "Naučený IR příkaz, který chcete odeslat. Pokud je zadán, bude použit místo příkazu obsaženého ve vysílači."
+                },
+                "device": {
+                    "name": "Zařízení",
+                    "description": "Zařízení, na které chcete příkaz odeslat. Toto je volitelné a je potřeba pouze v případě, že příkaz byl uložen s konkrétním zařízením."
+                }
+            }
+        }
+    },
     "entity": {
         "binary_sensor": {
             "direction": {
@@ -530,6 +550,9 @@
             },
             "top_temperature": {
                 "name": "Horní teplota"
+            },
+            "leakage_current": {
+                "name": "Unikající proud"
             }
         },
         "select": {
@@ -692,6 +715,8 @@
                 "state": {
                     "cancel": "Zrušit",
                     "continuous": "Nepřetržitý",
+                    "5s": "5 sekund",
+                    "10s": "10 sekund",
                     "15s": "15 sekund",
                     "20s": "20 sekund",
                     "30s": "30 sekund",
@@ -790,7 +815,8 @@
                     "medium": "Střední",
                     "high": "Vysoký",
                     "rapid_clean": "Rychlé čištění",
-                    "schedule": "Plán"
+                    "schedule": "Plán",
+                    "sleep": "Spát"
                 }
             },
             "activation_mode": {
@@ -1157,6 +1183,9 @@
             },
             "days_stored": {
                 "name": "Dny uloženy"
+            },
+            "leakage_current": {
+                "name": "Unikající proud"
             }
         },
         "switch": {

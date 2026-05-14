@@ -284,6 +284,7 @@ class AnkerSolixDateTime(CoordinatorEntity, DateTimeEntity):
         if self.coordinator and self.coordinator_context in self.coordinator.data:
             # Api device data
             data = self.coordinator.data.get(self.coordinator_context)
+            key = self.entity_description.json_key
             if self.entity_description.mqtt and (
                 mdev := self.coordinator.client.get_mqtt_device(
                     self.coordinator_context
@@ -294,7 +295,6 @@ class AnkerSolixDateTime(CoordinatorEntity, DateTimeEntity):
                     api_prio=not mdev.device.get(MQTT_OVERLAY),
                     fromFile=self.coordinator.client.testmode(),
                 )
-            key = self.entity_description.json_key
             with suppress(ValueError, TypeError):
                 self._native_value = self.entity_description.value_fn(data, key)
                 # get dynamic unit if defined
@@ -314,25 +314,25 @@ class AnkerSolixDateTime(CoordinatorEntity, DateTimeEntity):
             value (datetime): The value to set.
 
         """
-        if self.coordinator.client.testmode() and self._attribute_name not in [
-            "preset_manual_backup_start",
-            "preset_manual_backup_end",
-        ]:
-            # Raise alert to frontend
-            raise ServiceValidationError(
-                f"{self.entity_id} cannot be used while configuration is running in testmode",
-                translation_domain=DOMAIN,
-                translation_key="active_testmode",
-                translation_placeholders={
-                    "entity_id": self.entity_id,
-                },
-            )
         if (
             self.coordinator
             and self.coordinator_context in self.coordinator.data
             and self._native_value is not None
         ):
             data = self.coordinator.data.get(self.coordinator_context) or {}
+            if self.coordinator.client.testmode() and self._attribute_name not in [
+                "preset_manual_backup_start",
+                "preset_manual_backup_end",
+            ]:
+                # Raise alert to frontend
+                raise ServiceValidationError(
+                    f"{self.entity_id} cannot be used while configuration is running in testmode",
+                    translation_domain=DOMAIN,
+                    translation_key="active_testmode",
+                    translation_placeholders={
+                        "entity_id": self.entity_id,
+                    },
+                )
             # Skip Api calls if entity does not change
             if value == self._native_value:
                 return
@@ -345,7 +345,6 @@ class AnkerSolixDateTime(CoordinatorEntity, DateTimeEntity):
                     "preset_manual_backup_end",
                 ]
                 and isinstance(value, datetime)
-                and self._native_value != value
                 and (
                     data.get("type") == SolixDeviceType.COMBINER_BOX.value
                     or (data.get("generation") or 0) >= 2

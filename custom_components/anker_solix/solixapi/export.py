@@ -39,13 +39,14 @@ from .apitypes import (
     SolixPriceProvider,
     SolixVehicle,
 )
+from .helpers import get_solix_product_code
 from .mqtt import AnkerSolixMqttSession
 from .mqttcmdmap import COMMAND_LIST, COMMAND_NAME, SolixMqttCommands
 from .mqttmap import SOLIXMQTTMAP
 from .mqtttypes import DeviceHexData
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
-VERSION: str = "3.5.4.0"
+VERSION: str = "3.6.2.0"
 
 
 class AnkerSolixApiExport:
@@ -244,6 +245,7 @@ class AnkerSolixApiExport:
                     "Saved api %s original testfolder",
                     self.client.nickname,
                 )
+                self.api_power.clearCaches()
                 await self.api_power.update_sites(fromFile=True)
                 await self.api_power.update_device_details(fromFile=True)
                 await self.api_power.update_site_details(fromFile=True)
@@ -306,6 +308,7 @@ class AnkerSolixApiExport:
                 )
 
                 # restore real client cache data for re-use of sites and devices in other Api services
+                self.api_power.clearCaches()
                 self.api_power.account = old_account
                 self.api_power.sites = old_sites
                 self.api_power.devices = old_devices
@@ -690,6 +693,16 @@ class AnkerSolixApiExport:
                     "token": ((response or {}).get("data") or {}).get("token", "")
                 },
             )
+            self._logger.info("Exporting extender system OTA info...")
+            await self.query(
+                endpoint=API_ENDPOINTS["get_extender_system_pn_ota"],
+                filename=f"{API_FILEPREFIXES['get_extender_system_pn_ota']}.json",
+            )
+            self._logger.info("Exporting extender system list...")
+            await self.query(
+                endpoint=API_ENDPOINTS["get_extender_system_list"],
+                filename=f"{API_FILEPREFIXES['get_extender_system_list']}.json",
+            )
 
             # loop through all found sites
             for siteId, site in self.api_power.sites.items():
@@ -783,6 +796,12 @@ class AnkerSolixApiExport:
                     "20",
                     "23",
                     "26",
+                    "27",
+                    "28",
+                    "29",
+                    "30",
+                    "31",
+                    "33",
                 ]:
                     self._logger.info(
                         "Exporting device parameter type %s settings...", parmtype
@@ -802,6 +821,7 @@ class AnkerSolixApiExport:
                     "home_usage",
                     "grid",
                     "pps",
+                    "ev_charger",
                 ]:
                     self._logger.info(
                         "Exporting site energy data for %s...",
@@ -838,23 +858,36 @@ class AnkerSolixApiExport:
                         replace=[(siteId, "<siteId>")],
                     )
                 # exporting more energy stats depending on system type
-                if site.get("site_type") == api.SolixDeviceType.SOLARBANK_PPS.value:
-                    # export PPS device related data
-                    pps = [
-                        key
-                        for key, item in self.api_power.devices.items()
-                        if item.get("site_id") == siteId
-                        and item.get("type") == api.SolixDeviceType.SOLARBANK_PPS.value
-                    ]
-                    for stat_type in [
-                        "home_usage",
-                        "pps",
-                    ]:
+                # export device related data only for multi device systems
+                devs = [
+                    key
+                    for key, item in self.api_power.devices.items()
+                    if item.get("site_id") == siteId
+                    and (
+                        item.get("type") == api.SolixDeviceType.SOLARBANK_PPS.value
+                        # ignore SB1 since they are not tracked for device energy breakdown
+                        or (
+                            item.get("type") == api.SolixDeviceType.SOLARBANK.value
+                            and item.get("generation", 2) >= 2
+                        )
+                    )
+                ]
+                if len(devs) > 1:
+                    # query device breakdown for relevant energy types
+                    types = (
+                        ["solar_production"]
+                        if site.get("site_type") == api.SolixDeviceType.SOLARBANK.value
+                        else [
+                            "home_usage",
+                            "pps",
+                        ]
+                    )
+                    for stat_type in types:
                         self._logger.info(
                             "Exporting device energy data for %s...",
                             stat_type.upper(),
                         )
-                        for sn in pps:
+                        for sn in devs:
                             await self.query(
                                 endpoint=API_ENDPOINTS["energy_analysis"],
                                 filename=f"{API_FILEPREFIXES['energy_' + stat_type]}_{self._randomize(sn, 'device_sn')}_{self._randomize(siteId, 'site_id')}.json",
@@ -870,8 +903,8 @@ class AnkerSolixApiExport:
                                 },
                                 replace=[(siteId, "<siteId>"), (sn, "<deviceSn>")],
                             )
-                else:
-                    # export PV channel data
+                elif site.get("site_type") == api.SolixDeviceType.SOLARBANK.value:
+                    # try exporting PV channel data for Solarbanks
                     for ch in ["pv" + str(num) for num in range(1, 5)] + [
                         "microinverter"
                     ]:
@@ -1688,10 +1721,30 @@ class AnkerSolixApiExport:
         randomstr = self._randomdata.get(val, "")
         # generate new random string
         if not randomstr and val and key != "device_name":
-            if "_sn" in key or "Sn" in key or key == "sn":
-                randomstr = "".join(
-                    random.choices(string.ascii_uppercase + string.digits, k=len(val))
-                )
+            if "_sn" in key or "Sn" in key or key in ["sn", "err_msg"]:
+                # err_msg could be the real SN or empty
+                # avoid randomizing product code in SN
+                # 16-digit SN: characters 4-6 (index 3-5, 3 characters)
+                # 17-digit SN: characters 4-7 (index 3-6, 4 characters)
+                if code := get_solix_product_code(val):
+                    randomstr = "".join(
+                        [
+                            *random.choices(
+                                string.ascii_uppercase + string.digits, k=3
+                            ),
+                            code,
+                            *random.choices(
+                                string.ascii_uppercase + string.digits,
+                                k=len(val) - len(code) - 3,
+                            ),
+                        ],
+                    )
+                else:
+                    randomstr = "".join(
+                        random.choices(
+                            string.ascii_uppercase + string.digits, k=len(val)
+                        )
+                    )
             elif "bt_ble_" in key or "_mac" in key:
                 # Handle values with and without ':'
                 temp = val.replace(":", "")
@@ -1784,6 +1837,7 @@ class AnkerSolixApiExport:
                         "email",
                         "_password",
                         "_mac",
+                        "err_msg",
                     ]
                 )
                 or k == "sn"

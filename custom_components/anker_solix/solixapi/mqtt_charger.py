@@ -5,12 +5,13 @@ This module provides control features specific to the Anker Solix Solarbank devi
 
 from __future__ import annotations
 
+from datetime import time
 from typing import TYPE_CHECKING
 
-from .apitypes import SolixEvChargerMode, SolixEvChargerStatus
+from .apitypes import SolixEvChargerMode, SolixEvChargerStatus, SolixScheduleWeekendMode
 from .helpers import get_enum_name
 from .mqtt_device import SolixMqttDevice
-from .mqttcmdmap import SolixMqttCommands
+from .mqttcmdmap import VALUE_OPTIONS, SolixMqttCommands
 
 if TYPE_CHECKING:
     from .api import AnkerSolixApi
@@ -23,6 +24,7 @@ MODELS = {
     "A2687",  #  160W Prime Charger
     "A91B2",  #  240W Charging Station
     "A5191",  #  V1 EV Charger
+    "AS200",  #  Alternator Charger
 }
 
 # Define possible controls per Model
@@ -36,6 +38,8 @@ FEATURES = {
     SolixMqttCommands.usbc_3_port_switch: MODELS,
     SolixMqttCommands.usbc_4_port_switch: MODELS,
     SolixMqttCommands.usba_port_switch: MODELS,
+    SolixMqttCommands.ac_1_port_switch: MODELS,
+    SolixMqttCommands.ac_2_port_switch: MODELS,
     SolixMqttCommands.plug_lock_switch: MODELS,
     SolixMqttCommands.ev_auto_start_switch: MODELS,
     SolixMqttCommands.ev_auto_charge_restart_switch: MODELS,
@@ -54,6 +58,12 @@ FEATURES = {
     SolixMqttCommands.swipe_up_mode_select: MODELS,
     SolixMqttCommands.swipe_down_mode_select: MODELS,
     SolixMqttCommands.modbus_switch: MODELS,
+    SolixMqttCommands.modbus_switch: MODELS,
+    SolixMqttCommands.car_battery_type: MODELS,
+    SolixMqttCommands.battery_charge_limits: MODELS,
+    SolixMqttCommands.device_switch: MODELS,
+    SolixMqttCommands.device_timeout_minutes: MODELS,
+    SolixMqttCommands.temp_unit_switch: MODELS,
 }
 
 
@@ -65,6 +75,24 @@ class SolixMqttDeviceCharger(SolixMqttDevice):
         self.models = MODELS
         self.features = FEATURES
         super().__init__(api_instance=api_instance, device_sn=device_sn)
+        # remove controls or parameters that are not supported based on product code features
+        # Update EV Charger V1 devices
+        if self.pn == "A5191" and (
+            features := self.device.get("device_code_features", {})
+        ):
+            if features.get("phase") == "single":
+                # remove auto phase switching if three phase not supported
+                self.controls.get(SolixMqttCommands.ev_solar_charging, {}).get(
+                    "parameters", {}
+                ).get("set_auto_phase_switch", {}).update(
+                    {VALUE_OPTIONS: {}, "is_switch": False}
+                )
+            if features.get("delay_start") is False:
+                # remove random delay switch if not supported
+                self.controls.pop(SolixMqttCommands.ev_random_delay_switch, None)
+            if features.get("gunType") == "cable":
+                # Remove plug lock control for cabled versions
+                self.controls.pop(SolixMqttCommands.plug_lock_switch, None)
 
     def ev_charger_mode_state(self) -> str | None:
         """Get the EV charger operational mode based on its status."""
@@ -74,11 +102,17 @@ class SolixMqttDeviceCharger(SolixMqttDevice):
                 return SolixEvChargerMode.boost_charge.name
             # Get last command from status
             # Standby(0), Preparing(1), Charging(2), Charger_Paused(3), Vehicle_Paused(4), Completed (5), Reserving(6), Disabled(7), Error(8)
+            # Consider wait times for plug or start
             state = get_enum_name(
                 SolixEvChargerStatus, str(status), SolixEvChargerStatus.unknown.name
             )
+            if state == SolixEvChargerStatus.preparing.name:
+                if self.mqttdata.get("plug_countdown_seconds", 0) > 0:
+                    return SolixEvChargerMode.wait_plug.name
+                if self.mqttdata.get("start_countdown_seconds", 0) > 0:
+                    return SolixEvChargerMode.wait_start.name
+                return SolixEvChargerMode.start_charge.name
             if state in [
-                SolixEvChargerStatus.preparing.name,
                 SolixEvChargerStatus.charging.name,
                 SolixEvChargerStatus.charger_paused.name,
                 SolixEvChargerStatus.vehicle_paused.name,
@@ -97,18 +131,111 @@ class SolixMqttDeviceCharger(SolixMqttDevice):
         )
         if state := self.ev_charger_mode_state():
             options.add(state)
-            if state == SolixEvChargerMode.start_charge.name:
+            if state in [
+                SolixEvChargerMode.wait_plug.name,
+                SolixEvChargerMode.wait_start.name,
+                SolixEvChargerMode.start_charge.name,
+            ]:
                 options.add(SolixEvChargerMode.stop_charge.name)
-                # Allow skip option if random delay enabled or wait time > 0
-                if status == SolixEvChargerStatus.preparing.name and (
-                    self.mqttdata.get("plug_countdown_seconds", 0) > 0
-                    or self.mqttdata.get("random_delay_switch")
-                ):
+                # Allow skip option if waiting for start delay
+                if state == SolixEvChargerMode.wait_start.name:
                     options.add(SolixEvChargerMode.skip_delay.name)
-                else:
+                elif state == SolixEvChargerMode.start_charge.name:
                     options.add(SolixEvChargerMode.boost_charge.name)
             elif state == SolixEvChargerMode.boost_charge.name:
                 options.add(SolixEvChargerMode.stop_charge.name)
+            # Add start option only if status indicates start capability
             elif status == SolixEvChargerStatus.standby.name:
                 options.add(SolixEvChargerMode.start_charge.name)
         return list(options)
+
+    async def set_ev_charger_schedule(
+        self,
+        week_start_time: str | time | None = None,
+        week_end_time: str | time | None = None,
+        weekend_start_time: str | time | None = None,
+        weekend_end_time: str | time | None = None,
+        weekend_mode: str | None = None,
+        toFile: bool = False,
+    ) -> dict | None:
+        """Set the EV charger schedule times and weekend mode.
+
+        Args:
+            week_start_time: Weekday charge start time in "HH:MM" format
+            week_end_time: Weekday charge end time in "HH:MM" format
+            weekend_start_time: Weekend charge start time in "HH:MM" format
+            weekend_end_time: Weekend charge end time in "HH:MM" format
+            weekend_mode: Weekend mode - "same" or "different"
+            toFile: If True, save mock response (for testing compatibility)
+
+        Returns:
+            dict: Mocked state if successful, None otherwise
+
+        Example:
+            await mydevice.set_ev_charger_schedule(
+                week_start_time="22:00",
+                week_end_time="06:00",
+                weekend_mode="same"
+            )
+
+        """
+        # response and commands
+        resp = {}
+        cmd1 = SolixMqttCommands.ev_charger_schedule_times
+        # First convert parameters, ignore seconds if time objects are provided
+        if isinstance(week_start_time, time):
+            week_start_time = week_start_time.isoformat(timespec="minutes")
+        if isinstance(week_end_time, time):
+            week_end_time = week_end_time.isoformat(timespec="minutes")
+        if isinstance(weekend_start_time, time):
+            weekend_start_time = weekend_start_time.isoformat(timespec="minutes")
+        if isinstance(weekend_end_time, time):
+            weekend_end_time = weekend_end_time.isoformat(timespec="minutes")
+        # Get current state
+        current_week_start = self.mqttdata.get("week_start_time")
+        current_week_end = self.mqttdata.get("week_end_time")
+        current_weekend_mode = get_enum_name(
+            SolixScheduleWeekendMode, str(self.mqttdata.get("weekend_mode"))
+        )
+
+        # make weekend times same as week times if same mode is provided
+        if weekend_mode == SolixScheduleWeekendMode.same.name:
+            weekend_start_time = week_start_time or current_week_start
+            weekend_end_time = week_end_time or current_week_end
+        # make mode different if any weekend time provided
+        elif weekend_start_time is not None or weekend_end_time is not None:
+            weekend_mode = SolixScheduleWeekendMode.different.name
+        # make weekend times same as week times if mode is same and any week time provided
+        elif week_start_time is not None or week_end_time is not None:
+            if weekend_mode == SolixScheduleWeekendMode.same.name or (
+                not weekend_mode
+                and current_weekend_mode == SolixScheduleWeekendMode.same.name
+            ):
+                weekend_start_time = week_start_time or current_week_start
+                weekend_end_time = week_end_time or current_week_end
+
+        # Build parameter map for times
+        parm_map = {}
+        if week_start_time is not None:
+            parm_map["set_week_start_time"] = str(week_start_time)
+        if week_end_time is not None:
+            parm_map["set_week_end_time"] = str(week_end_time)
+        if weekend_start_time is not None:
+            parm_map["set_weekend_start_time"] = str(weekend_start_time)
+        if weekend_end_time is not None:
+            parm_map["set_weekend_end_time"] = str(weekend_end_time)
+        if weekend_mode is not None:
+            parm_map["set_weekend_mode"] = str(weekend_mode)
+
+        # Send command if any parameters to update
+        if parm_map:
+            if (
+                result := await self.run_command(
+                    cmd=cmd1,
+                    parm_map=parm_map,
+                    toFile=toFile,
+                )
+            ) is None:
+                return None
+            resp.update(result)
+        return resp or None

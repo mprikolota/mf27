@@ -6,6 +6,7 @@ from typing import Final
 from .apitypes import DeviceHexDataTypes
 
 # common mapping keys to be used for status and command descriptions
+EMBEDDED: Final[str] = "embedded"  # name of the json field that contains the embedded message hex data
 NAME: Final[str] = "name"  # name of the data field, also used for message descriptions
 TYPE: Final[str] = (
     "type"  # type the data field relevant for de/encoding, must be a byte as defined in DeviceHexDataTypes
@@ -26,18 +27,21 @@ LENGTH: Final[str] = (
 MASK: Final[str] = (
     "mask"  # Define a bit mask value to be used for decoding the data value. Required if a single byte may reflect multiple data fields/settings
 )
+OFFSET: Final[str] = (
+    "offset"  # Key word to indicate byte offset to use from beginning of field
+)
 COMMAND_NAME: Final[str] = (
     "command_name"  # name of the command, must be defined in dataclass SolixMqttCommands
 )
 COMMAND_LIST: Final[str] = (
     "command_list"  # specifies the nested commands to describe multiple commands per message type
 )
-COMMAND_ENCODING: Final[str] = "command_encoding" # encoding_type for command message
+COMMAND_ENCODING: Final[str] = "command_encoding"  # encoding_type for command message
 STATE_NAME: Final[str] = (
     "state_name"  # extracted value name that represents the current state of the control
 )
 STATE_CONVERTER: Final[str] = (
-    "state_converter"  # optional lambda function to convert the setting value into expected state and vice versa
+    "state_converter"  # optional lambda function (value, state, cache) to convert the setting value into expected state and vice versa
 )
 VALUE_MIN: Final[str] = "value_min"  # min value of a range
 VALUE_MAX: Final[str] = "value_max"  # max value of a range
@@ -57,6 +61,9 @@ VALUE_MIN_STATE: Final[str] = (
 )
 VALUE_MAX_STATE: Final[str] = (
     "value_max_state"  # Defines a state name that should be used to obtain the max value of a range if found
+)
+VALUE_OPTIONS_STATE: Final[str] = (
+    "value_options_state"  # Defines a state name that should be used to obtain the valid options for field if found
 )
 VALUE_DIVIDER: Final[str] = (
     "value_divider"  # Defines a divider for the applied value, should be same as FACTOR extracting the state value data field
@@ -93,6 +100,8 @@ class SolixMqttCommands:
     usbc_3_port_switch: str = "usbc_3_port_switch"
     usbc_4_port_switch: str = "usbc_4_port_switch"
     usba_port_switch: str = "usba_port_switch"
+    ac_1_port_switch: str = "ac_1_port_switch"
+    ac_2_port_switch: str = "ac_2_port_switch"
     soc_limits: str = "soc_limits"
     sb_status_check: str = "sb_status_check"
     sb_power_cutoff_select: str = "sb_power_cutoff_select"
@@ -112,6 +121,7 @@ class SolixMqttCommands:
     sb_ev_charger_switch: str = "sb_ev_charger_switch"  # Driven through cloud
     plug_schedule: str = "plug_schedule"
     plug_delayed_toggle: str = "plug_delayed_toggle"
+    device_switch: str = "device_switch"
     device_power_mode: str = "device_power_mode"
     plug_lock_switch: str = "plug_lock_switch"
     ev_charger_mode_select: str = "ev_charger_mode_select"
@@ -134,6 +144,9 @@ class SolixMqttCommands:
         "ev_load_balancing"  # complex command with switches and schedule
     )
     ev_solar_charging: str = "ev_solar_charging"  # complex command with switches
+    ac_dc_mode_select: str = "ac_dc_mode_select"
+    car_battery_type: str = "car_battery_type"
+    battery_charge_limits: str = "battery_charge_limits"
 
     def asdict(self) -> dict:
         """Return a dictionary representation of the class fields."""
@@ -237,6 +250,17 @@ CMD_TEMP_UNIT = CMD_COMMON | {
     # Command: Set temperature unit
     COMMAND_NAME: SolixMqttCommands.temp_unit_switch,
     "a2": {
+        NAME: "set_temp_unit_fahrenheit",  # Celsius (0) | Fahrenheit (1)
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "temp_unit_fahrenheit",
+        VALUE_OPTIONS: {"celsius": 0, "fahrenheit": 1},
+    },
+}
+
+CMD_TEMP_UNIT_V2 = CMD_COMMON_V2 | {
+    # Command: Set temperature unit
+    COMMAND_NAME: SolixMqttCommands.temp_unit_switch,
+    "b2": {
         NAME: "set_temp_unit_fahrenheit",  # Celsius (0) | Fahrenheit (1)
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "temp_unit_fahrenheit",
@@ -470,6 +494,23 @@ CMD_USB_PORT_SWITCH = CMD_COMMON | {
     },
 }
 
+CMD_AC_PORT_SWITCH = CMD_COMMON | {
+    # Command: Charger AC port switch setting
+    # COMMAND_NAME: Must be added depdning on which port is to be switched,
+    "a2": {
+        NAME: "set_ac_port_switch_select",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {
+            "ac_1_switch": 0,
+            "ac_2_switch": 1,
+        },
+    },
+    "a3": {
+        NAME: "set_ac_port_switch",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {"off": 0, "on": 1},
+    },
+}
 
 CMD_SOC_LIMITS_V2 = CMD_COMMON_V2 | {
     # Command: PPS soc limit settings
@@ -487,6 +528,17 @@ CMD_SOC_LIMITS_V2 = CMD_COMMON_V2 | {
         STATE_NAME: "power_cutoff",
         VALUE_OPTIONS: [1, 5, 10, 15, 20],
         VALUE_STATE: "power_cutoff",
+    },
+}
+
+CMD_DEVICE_SWITCH = CMD_COMMON_V2 | {
+    # Command: device power switch
+    COMMAND_NAME: SolixMqttCommands.device_switch,
+    "ac": {
+        NAME: "set_device_switch",
+        STATE_NAME: "device_switch",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {"off": 0, "on": 1},
     },
 }
 
@@ -880,40 +932,51 @@ CMD_SB_USAGE_MODE = (
     }
 )
 
-CMD_PLUG_SCHEDULE = CMD_COMMON | {
-    # Command: Smartplug schedule
-    COMMAND_NAME: SolixMqttCommands.plug_schedule,
-    "a2": {
-        NAME: "set_plug_schedule_action",  # 0=delete, 1=create, 2=modify
-        TYPE: DeviceHexDataTypes.ui.value,
-        VALUE_OPTIONS: {"delete": 0, "create": 1, "modify": 2}
-    },
-    "a3": {
-        NAME: "set_plug_schedule_slot",  # schedule slot index, 1-x
-        TYPE: DeviceHexDataTypes.ui.value,
-        VALUE_MIN: 1,
-        VALUE_MAX: 10,
-    },
-    "a4": {
-        NAME: "set_plug_schedule_enabled",  # 0=disabled, 1=enabled
-        TYPE: DeviceHexDataTypes.ui.value,
-        VALUE_DEFAULT: 1,
-    },
-    "a5": TIME_SILE
+CMD_PLUG_SCHEDULE = (
+    CMD_COMMON
     | {
-        NAME: "set_plug_schedule_time",  # min;hour as byte pair
-    },
-    "a6": {
-        NAME: "set_plug_schedule_switch",  # Off (0), On (1)
-        TYPE: DeviceHexDataTypes.ui.value,
-        VALUE_OPTIONS: {"off": 0, "on": 1},
-    },
-    "a7": {
-        NAME: "set_plug_schedule_weekdays",  # weekday selection as day numbers (1=Mon..7=Sun), length 1-7 (one byte per day)
-        TYPE: DeviceHexDataTypes.bin.value,
-        VALUE_OPTIONS: {"monday": 1, "tuesday": 2, "wednesday": 3, "thursday": 4, "friday": 5, "saturday": 6, "sunday": 7},
-    },
-}
+        # Command: Smartplug schedule
+        COMMAND_NAME: SolixMqttCommands.plug_schedule,
+        "a2": {
+            NAME: "set_plug_schedule_action",  # 0=delete, 1=create, 2=modify
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_OPTIONS: {"delete": 0, "create": 1, "modify": 2},
+        },
+        "a3": {
+            NAME: "set_plug_schedule_slot",  # schedule slot index, 1-x
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_MIN: 1,
+            VALUE_MAX: 10,
+        },
+        "a4": {
+            NAME: "set_plug_schedule_enabled",  # 0=disabled, 1=enabled
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_DEFAULT: 1,
+        },
+        "a5": TIME_SILE
+        | {
+            NAME: "set_plug_schedule_time",  # min;hour as byte pair
+        },
+        "a6": {
+            NAME: "set_plug_schedule_switch",  # Off (0), On (1)
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_OPTIONS: {"off": 0, "on": 1},
+        },
+        "a7": {
+            NAME: "set_plug_schedule_weekdays",  # weekday selection as day numbers (1=Mon..7=Sun), length 1-7 (one byte per day)
+            TYPE: DeviceHexDataTypes.bin.value,
+            VALUE_OPTIONS: {
+                "monday": 1,
+                "tuesday": 2,
+                "wednesday": 3,
+                "thursday": 4,
+                "friday": 5,
+                "saturday": 6,
+                "sunday": 7,
+            },
+        },
+    }
+)
 
 CMD_PLUG_DELAYED_TOGGLE = CMD_COMMON | {
     # Command: Smartplug delayed toggle
@@ -929,7 +992,7 @@ CMD_PLUG_DELAYED_TOGGLE = CMD_COMMON | {
         BYTES: {
             "00": TIME_VAR
             | {
-                NAME: "set_toggle_to_delay_time", # 3 bytes: Seconds:Minutes:Hours
+                NAME: "set_toggle_to_delay_time",  # 3 bytes: Seconds:Minutes:Hours
                 VALUE_DEFAULT: 0,
             },
         },
@@ -945,7 +1008,7 @@ CMD_PLUG_DELAYED_TOGGLE = CMD_COMMON | {
         BYTES: {
             "00": TIME_VAR
             | {
-                NAME: "set_toggle_back_delay_time", # 3 bytes: Seconds:Minutes:Hours
+                NAME: "set_toggle_back_delay_time",  # 3 bytes: Seconds:Minutes:Hours
                 VALUE_DEFAULT: 0,
             },
         },
@@ -955,7 +1018,7 @@ CMD_PLUG_DELAYED_TOGGLE = CMD_COMMON | {
 CMD_EV_CHARGER_MODE = CMD_COMMON | {
     # Command: EV Charger mode selection
     COMMAND_NAME: SolixMqttCommands.ev_charger_mode_select,
-    COMMAND_ENCODING: 2, # encoding_type 2 seems to be required for this command message
+    COMMAND_ENCODING: 2,  # encoding_type 2 seems to be required for this command message
     # Charger Status: Standby(0), Preparing(1), Charging(2), Charger_Paused(3), Vehicle_Paused(4), Completed (5), Reserving(6), Disabled(7), Error(8)
     "a2": {
         NAME: "set_ev_charger_mode",  # Start(1), Stop(2), Skip Delay (3), Boost(4)
@@ -972,7 +1035,7 @@ CMD_EV_CHARGER_MODE = CMD_COMMON | {
 CMD_DEVICE_POWER_MODE = CMD_COMMON | {
     # Command: EV Charger device power mode
     COMMAND_NAME: SolixMqttCommands.device_power_mode,
-    COMMAND_ENCODING: 2, # encoding_type 2 may be required for this command message
+    COMMAND_ENCODING: 2,  # encoding_type 2 may be required for this command message
     "a2": {
         NAME: "set_device_power_mode",  # Restart(5)
         TYPE: DeviceHexDataTypes.ui.value,
@@ -985,10 +1048,10 @@ CMD_PLUG_LOCK_SWITCH = CMD_COMMON | {
     # Command: EV Charger plug lock switch setting
     COMMAND_NAME: SolixMqttCommands.plug_lock_switch,
     "a3": {
-        NAME: "set_plug_lock_switch",  # Off (1), On (2) !
+        NAME: "set_plug_lock_switch",  # On (1), Off (2) !
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "plug_lock_switch",
-        VALUE_OPTIONS: {"off": 1, "on": 2},
+        VALUE_OPTIONS: {"on": 1, "off": 2},
     },
 }
 
@@ -1183,63 +1246,66 @@ CMD_EV_LOAD_BALANCING = CMD_COMMON | {
     },
 }
 
-CMD_EV_SOLAR_CHARGING = CMD_COMMON | {
-    # Command: EV Charger solar charge settings
-    COMMAND_NAME: SolixMqttCommands.ev_solar_charging,
-    "a2": {
-        NAME: "set_solar_evcharge_switch",  # Off (0), On (1)
-        TYPE: DeviceHexDataTypes.ui.value,
-        STATE_NAME: "solar_evcharge_switch",
-        VALUE_STATE: "solar_evcharge_switch",
-        VALUE_OPTIONS: {"off": 0, "on": 1},
-    },
-    "a3": {
-        NAME: "set_solar_evcharge_mode",  # solar & grid (0), solar only (1)
-        TYPE: DeviceHexDataTypes.ui.value,
-        STATE_NAME: "solar_evcharge_mode",
-        VALUE_STATE: "solar_evcharge_mode",
-        VALUE_OPTIONS: {"solar_grid": 0, "solar_only": 1},
-    },
-    "a4": {
-        NAME: "set_solar_evcharge_min_current",  # 6 - rated limit (32 A), step 1 A
-        TYPE: DeviceHexDataTypes.sile.value,
-        STATE_NAME: "solar_evcharge_min_current",
-        VALUE_STATE: "solar_evcharge_min_current",
-        VALUE_MIN: 6,
-        VALUE_MIN_STATE: "min_current_limit",
-        VALUE_MAX: 16,
-        VALUE_MAX_STATE: "max_current_limit",
-        VALUE_STEP: 1,
-    },
-    "a5": {
-        NAME: "set_phase_operating_mode?",  # one phase(1) / 3 phase(3) ?
-        TYPE: DeviceHexDataTypes.ui.value,
-        STATE_NAME: "phase_operating_mode",
-        VALUE_STATE: "phase_operating_mode",
-        VALUE_OPTIONS: {"one_phase": 1, "three_phase": 3},
-    },
-    "a6": {
-        NAME: "set_solar_evcharge_monitoring_mode",
-        TYPE: DeviceHexDataTypes.ui.value,
-        STATE_NAME: "solar_evcharge_monitoring_mode",
-        VALUE_STATE: "solar_evcharge_monitoring_mode",
-        VALUE_OPTIONS: {"off": 0, "on": 1},
-    },
-    "a7": {
-        NAME: "set_auto_phase_switch",  # Off (0), On (1)
-        TYPE: DeviceHexDataTypes.ui.value,
-        STATE_NAME: "auto_phase_switch",
-        VALUE_STATE: "auto_phase_switch",
-        VALUE_OPTIONS: {"off": 0, "on": 1},
-    },
-    "a8": {
-        NAME: "set_solar_evcharge_monitor_device",  # device SN
-        TYPE: DeviceHexDataTypes.str.value,
-        LENGTH: 16,
-        STATE_NAME: "solar_evcharge_monitor_device",
-        VALUE_STATE: "solar_evcharge_monitor_device",
-    },
-}
+CMD_EV_SOLAR_CHARGING = (
+    CMD_COMMON
+    | {
+        # Command: EV Charger solar charge settings
+        COMMAND_NAME: SolixMqttCommands.ev_solar_charging,
+        "a2": {
+            NAME: "set_solar_evcharge_switch",  # Off (0), On (1)
+            TYPE: DeviceHexDataTypes.ui.value,
+            STATE_NAME: "solar_evcharge_switch",
+            VALUE_STATE: "solar_evcharge_switch",
+            VALUE_OPTIONS: {"off": 0, "on": 1},
+        },
+        "a3": {
+            NAME: "set_solar_evcharge_mode",  # solar & grid (0), solar only (1)
+            TYPE: DeviceHexDataTypes.ui.value,
+            STATE_NAME: "solar_evcharge_mode",
+            VALUE_STATE: "solar_evcharge_mode",
+            VALUE_OPTIONS: {"solar_grid": 0, "solar_only": 1},
+        },
+        "a4": {
+            NAME: "set_solar_evcharge_min_current",  # 6 - rated limit (32 A), step 1 A
+            TYPE: DeviceHexDataTypes.sile.value,
+            STATE_NAME: "solar_evcharge_min_current",
+            VALUE_STATE: "solar_evcharge_min_current",
+            VALUE_MIN: 6,
+            VALUE_MIN_STATE: "min_current_limit",
+            VALUE_MAX: 16,
+            VALUE_MAX_STATE: "max_current_limit",
+            VALUE_STEP: 1,
+        },
+        "a5": {
+            NAME: "set_phase_operating_mode?",  # auto (0) / one phase(1) / 3 phase(3)- not seen yet ?
+            TYPE: DeviceHexDataTypes.ui.value,
+            STATE_NAME: "phase_operating_mode",
+            VALUE_STATE: "phase_operating_mode",
+            VALUE_OPTIONS: {"automatic": 0, "one_phase": 1},
+        },
+        "a6": {
+            NAME: "set_solar_evcharge_monitoring_mode",
+            TYPE: DeviceHexDataTypes.ui.value,
+            STATE_NAME: "solar_evcharge_monitoring_mode",
+            VALUE_STATE: "solar_evcharge_monitoring_mode",
+            VALUE_OPTIONS: {"off": 0, "on": 1},
+        },
+        "a7": {
+            NAME: "set_auto_phase_switch",  # Off (0), On (1)
+            TYPE: DeviceHexDataTypes.ui.value,
+            STATE_NAME: "auto_phase_switch",
+            VALUE_STATE: "auto_phase_switch",
+            VALUE_OPTIONS: {"off": 0, "on": 1},
+        },
+        "a8": {
+            NAME: "set_solar_evcharge_monitor_device",  # device SN
+            TYPE: DeviceHexDataTypes.str.value,
+            LENGTH: 16,
+            STATE_NAME: "solar_evcharge_monitor_device",
+            VALUE_STATE: "solar_evcharge_monitor_device",
+        },
+    }
+)
 
 CMD_EV_CHARGER_SCHEDULE_SETTINGS = CMD_COMMON | {
     COMMAND_NAME: SolixMqttCommands.ev_charger_schedule_settings,
@@ -1248,10 +1314,10 @@ CMD_EV_CHARGER_SCHEDULE_SETTINGS = CMD_COMMON | {
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "schedule_switch",
         VALUE_STATE: "schedule_switch",
-        VALUE_OPTIONS: {"off": 2, "on": 1},
+        VALUE_OPTIONS: {"on": 1, "off": 2},
     },
     "a8": {
-        NAME: "schedule_mode",  # normal (0), smart (1)
+        NAME: "set_schedule_mode",  # normal (0), smart (1)
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "schedule_mode",
         VALUE_STATE: "schedule_mode",
@@ -1293,6 +1359,48 @@ CMD_EV_CHARGER_SCHEDULE_TIMES = (
             STATE_NAME: "weekend_mode",
             VALUE_STATE: "weekend_mode",
             VALUE_OPTIONS: {"same": 1, "different": 2},
+        },
+    }
+)
+
+CMD_AC_DC_MODE = CMD_COMMON | {
+    # Command: EV charger light brightness setting
+    COMMAND_NAME: SolixMqttCommands.ac_dc_mode_select,
+    "a5": {
+        NAME: "set_ac_dc_mode",
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "ac_dc_mode",
+        VALUE_OPTIONS: {"dc": 1, "ac": 3},
+    },
+}
+
+CMD_BATTERY_CHARGE_LIMITS = (
+    CMD_COMMON_V2
+    | {
+        # Command: Alternator charger charging limits
+        COMMAND_NAME: SolixMqttCommands.battery_charge_limits,
+        "a5": {
+            NAME: "set_charge_power_limit",  # 300-800 W, step 100W
+            TYPE: DeviceHexDataTypes.sile.value,
+            STATE_NAME: "charge_power_limit",
+            VALUE_MIN: 500,
+            VALUE_MIN_STATE: "charge_power_limit_min",
+            VALUE_MAX: 800,
+            VALUE_MAX_STATE: "charge_power_limit_max",
+            VALUE_STEP: 100,
+            VALUE_STATE: "charge_power_limit",
+        },
+        "b4": {
+            NAME: "set_charge_voltage_limit",  # 12.0V to 13.8V in 0.1V step, depends on set type?
+            TYPE: DeviceHexDataTypes.sile.value,
+            STATE_NAME: "charge_voltage_limit",
+            VALUE_MIN: 12.0,
+            VALUE_MIN_STATE: "charge_voltage_limit_min",
+            VALUE_MAX: 13.8,
+            VALUE_MAX_STATE: "charge_voltage_limit_max",
+            VALUE_STEP: 0.1,
+            VALUE_DIVIDER: 0.1,
+            VALUE_STATE: "charge_voltage_limit",
         },
     }
 )

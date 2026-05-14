@@ -25,6 +25,7 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
     EntityCategory,
+    UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
@@ -90,10 +91,14 @@ from .solixapi.apitypes import (
     SolarbankUsageMode,
     SolixBatteryStatus,
     SolixChargerPortStatus,
+    SolixCpSignalStatus,
     SolixDeviceStatus,
     SolixDeviceType,
+    SolixEvChargerStatus,
     SolixGridStatus,
+    SolixOcppConnectionStatus,
     SolixParmType,
+    SolixPhaseMode,
     SolixPlantStatus,
     SolixPpsDcChargingStatus,
     SolixPpsPortStatus,
@@ -135,7 +140,7 @@ DEVICE_SENSORS = [
         attrib_fn=lambda d, _: {
             "status": d.get("status"),
         },
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s and not d.get("hes_data")),
         mqtt=True,
     ),
     AnkerSolixSensorDescription(
@@ -152,7 +157,7 @@ DEVICE_SENSORS = [
             "network": (d.get("hes_data") or {}).get("network_status_desc"),
             "network_code": (d.get("hes_data") or {}).get("network_status"),
         },
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s and d.get("hes_data")),
     ),
     AnkerSolixSensorDescription(
         # Balcony device charging status
@@ -199,11 +204,14 @@ DEVICE_SENSORS = [
         ),
         # track MPPT voltage here if no PV channel breakdown in data
         attrib_fn=lambda d, _: (
-            {}
-            if d.get("solar_power_1") or d.get("pv_1_power")
-            else (
-                ({"pv_1_voltage": v} if (v := d.get("pv_1_voltage")) else {})
-                | ({"pv_2_voltage": v} if (v := d.get("pv_2_voltage")) else {})
+            ({"voltage": v} if (v := d.get("pv_voltage")) else {})
+            | (
+                {}
+                if d.get("solar_power_1") or d.get("pv_1_power")
+                else (
+                    ({"pv_1_voltage": v} if (v := d.get("pv_1_voltage")) else {})
+                    | ({"pv_2_voltage": v} if (v := d.get("pv_2_voltage")) else {})
+                )
             )
         ),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
@@ -211,95 +219,53 @@ DEVICE_SENSORS = [
         mqtt=True,
     ),
     AnkerSolixSensorDescription(
-        key="solar_power_1",
-        translation_key="solar_power_1",
-        json_key="solar_power_1",
+        # Photovoltaik power of multiple device on power docks
+        key="solar_power_total",
+        translation_key="solar_power_total",
+        json_key="pv_power_total",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
-        value_fn=lambda d, jk, _: (
-            (d.get("pv_1_power") or d.get(jk))
-            if d.get(MQTT_OVERLAY)
-            else (d.get(jk) or d.get("pv_1_power"))
-        ),
-        attrib_fn=lambda d, _: (
-            {
-                "name": (d.get("pv_name") or {}).get("pv1_name") or "",
-            }
-            | ({"voltage": v} if (v := d.get("pv_1_voltage")) else {})
-        ),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        check_invalid=True,
         mqtt=True,
     ),
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"solar_power_{idx}",
+            translation_key=f"solar_power_{idx}",
+            json_key=f"solar_power_{idx}",
+            native_unit_of_measurement=UnitOfPower.WATT,
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            value_fn=lambda d, jk, _, idx=idx: (
+                (d.get(f"pv_{idx}_power") or d.get(jk))
+                if d.get(MQTT_OVERLAY)
+                else (d.get(jk) or d.get(f"pv_{idx}_power"))
+            ),
+            attrib_fn=lambda d, _, idx=idx: (
+                {
+                    "name": (d.get("pv_name") or {}).get(f"pv{idx}_name") or "",
+                }
+                | ({"voltage": v} if (v := d.get(f"pv_{idx}_voltage")) else {})
+            ),
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            check_invalid=True,
+            mqtt=True,
+        )
+        for idx in range(1, 5)
+    ],
     AnkerSolixSensorDescription(
-        key="solar_power_2",
-        translation_key="solar_power_2",
-        json_key="solar_power_2",
+        # third party PV as reported by devices
+        key="other_solar_power",
+        translation_key="other_solar_power",
+        json_key="pv_power_3rd_party",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
-        value_fn=lambda d, jk, _: (
-            (d.get("pv_2_power") or d.get(jk))
-            if d.get(MQTT_OVERLAY)
-            else (d.get(jk) or d.get("pv_2_power"))
-        ),
-        attrib_fn=lambda d, _: (
-            {
-                "name": (d.get("pv_name") or {}).get("pv2_name") or "",
-            }
-            | ({"voltage": v} if (v := d.get("pv_2_voltage")) else {})
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        check_invalid=True,
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="solar_power_3",
-        translation_key="solar_power_3",
-        json_key="solar_power_3",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        value_fn=lambda d, jk, _: (
-            (d.get("pv_3_power") or d.get(jk))
-            if d.get(MQTT_OVERLAY)
-            else (d.get(jk) or d.get("pv_3_power"))
-        ),
-        attrib_fn=lambda d, _: (
-            {
-                "name": (d.get("pv_name") or {}).get("pv3_name") or "",
-            }
-            | ({"voltage": v} if (v := d.get("pv_3_voltage")) else {})
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        check_invalid=True,
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="solar_power_4",
-        translation_key="solar_power_4",
-        json_key="solar_power_4",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        value_fn=lambda d, jk, _: (
-            (d.get("pv_4_power") or d.get(jk))
-            if d.get(MQTT_OVERLAY)
-            else (d.get(jk) or d.get("pv_4_power"))
-        ),
-        attrib_fn=lambda d, _: (
-            {
-                "name": (d.get("pv_name") or {}).get("pv4_name") or "",
-            }
-            | ({"voltage": v} if (v := d.get("pv_4_voltage")) else {})
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        check_invalid=True,
         mqtt=True,
     ),
     AnkerSolixSensorDescription(
@@ -366,6 +332,7 @@ DEVICE_SENSORS = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
+        attrib_fn=lambda d, _: {"voltage": v} if (v := d.get("output_voltage")) else {},
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         check_invalid=True,
         mqtt=True,
@@ -403,6 +370,9 @@ DEVICE_SENSORS = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
+        attrib_fn=lambda d, _: (
+            {"ac_frequency": v} if (v := d.get("ac_frequency")) else {}
+        ),
         exclude_fn=lambda s, d: (
             not (
                 {t := d.get("type")} - s
@@ -410,6 +380,7 @@ DEVICE_SENSORS = [
                 not in [
                     SolixDeviceType.SOLARBANK.value,
                     SolixDeviceType.SOLARBANK_PPS.value,
+                    SolixDeviceType.COMBINER_BOX.value,
                 ]
             )
         ),
@@ -427,9 +398,9 @@ DEVICE_SENSORS = [
         mqtt=True,
     ),
     AnkerSolixSensorDescription(
-        key="solarbank_ac_output_power_signed_total",
-        translation_key="solarbank_ac_output_power_signed_total",
-        json_key="solarbank_ac_output_power_signed_total",
+        key="device_output_power_signed_total",
+        translation_key="device_output_power_signed_total",
+        json_key="device_output_power_signed_total",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -437,78 +408,70 @@ DEVICE_SENSORS = [
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
     ),
-    AnkerSolixSensorDescription(
-        key="solarbank_1_ac_output_power_signed",
-        translation_key="solarbank_1_ac_output_power_signed",
-        json_key="solarbank_1_ac_output_power_signed",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            ({"device_sn": v} if (v := d.get("solarbank_1_sn")) else {})
-            | ({"state_of_charge": v} if (v := d.get("solarbank_1_soc")) else {})
-            | ({"expansions": v} if (v := d.get("solarbank_1_exp_packs")) else {})
-        ),
-        exclude_fn=lambda s, d: (
-            not (({d.get("type")} - s) and d.get("mqtt_data", {}).get("solarbank_1_sn"))
-        ),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="solarbank_2_ac_output_power_signed",
-        translation_key="solarbank_2_ac_output_power_signed",
-        json_key="solarbank_2_ac_output_power_signed",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            ({"device_sn": v} if (v := d.get("solarbank_2_sn")) else {})
-            | ({"state_of_charge": v} if (v := d.get("solarbank_2_soc")) else {})
-            | ({"expansions": v} if (v := d.get("solarbank_2_exp_packs")) else {})
-        ),
-        exclude_fn=lambda s, d: (
-            not (({d.get("type")} - s) and d.get("mqtt_data", {}).get("solarbank_2_sn"))
-        ),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="solarbank_3_ac_output_power_signed",
-        translation_key="solarbank_3_ac_output_power_signed",
-        json_key="solarbank_3_ac_output_power_signed",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            ({"device_sn": v} if (v := d.get("solarbank_3_sn")) else {})
-            | ({"state_of_charge": v} if (v := d.get("solarbank_3_soc")) else {})
-            | ({"expansions": v} if (v := d.get("solarbank_3_exp_packs")) else {})
-        ),
-        exclude_fn=lambda s, d: (
-            not (({d.get("type")} - s) and d.get("mqtt_data", {}).get("solarbank_3_sn"))
-        ),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="solarbank_4_ac_output_power_signed",
-        translation_key="solarbank_4_ac_output_power_signed",
-        json_key="solarbank_4_ac_output_power_signed",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            ({"device_sn": v} if (v := d.get("solarbank_4_sn")) else {})
-            | ({"state_of_charge": v} if (v := d.get("solarbank_4_soc")) else {})
-            | ({"expansions": v} if (v := d.get("solarbank_4_exp_packs")) else {})
-        ),
-        exclude_fn=lambda s, d: (
-            not (({d.get("type")} - s) and d.get("mqtt_data", {}).get("solarbank_4_sn"))
-        ),
-        mqtt=True,
-    ),
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"device_{idx}_ac_output_power_signed",
+            translation_key=f"device_{idx}_ac_output_power_signed",
+            json_key=f"device_{idx}_ac_output_power_signed",
+            native_unit_of_measurement=UnitOfPower.WATT,
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            attrib_fn=lambda d, _, idx=idx: (
+                ({"device_sn": v} if (v := d.get(f"device_{idx}_sn")) else {})
+                | ({"device_pn": v} if (v := d.get(f"device_{idx}_pn")) else {})
+                | ({"state_of_charge": v} if (v := d.get(f"device_{idx}_soc")) else {})
+                | ({"expansions": v} if (v := d.get(f"device_{idx}_exp_packs")) else {})
+            ),
+            exclude_fn=lambda s, d, idx=idx: (
+                not (
+                    ({d.get("type")} - s)
+                    and d.get("mqtt_data", {}).get(f"device_{idx}_sn")
+                )
+            ),
+            mqtt=True,
+        )
+        for idx in range(1, 7)
+    ],
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"device_{idx}_pv_power",
+            translation_key=f"device_{idx}_pv_power",
+            json_key=f"device_{idx}_pv_power",
+            native_unit_of_measurement=UnitOfPower.WATT,
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            attrib_fn=lambda d, _, idx=idx: (
+                ({"pv_1_power": v} if (v := d.get(f"device_{idx}_pv_1_power")) else {})
+                | (
+                    {"pv_2_power": v}
+                    if (v := d.get(f"device_{idx}_pv_2_power"))
+                    else {}
+                )
+                | (
+                    {"pv_3_power": v}
+                    if (v := d.get(f"device_{idx}_pv_3_power"))
+                    else {}
+                )
+                | (
+                    {"pv_4_power": v}
+                    if (v := d.get(f"device_{idx}_pv_4_power"))
+                    else {}
+                )
+            ),
+            exclude_fn=lambda s, d, idx=idx: (
+                not (
+                    ({d.get("type")} - s)
+                    and d.get("mqtt_data", {}).get(f"device_{idx}_sn")
+                )
+            ),
+            mqtt=True,
+        )
+        for idx in range(1, 7)
+    ],
     AnkerSolixSensorDescription(
         key="battery_power_signed",
         translation_key="battery_power_signed",
@@ -569,6 +532,7 @@ DEVICE_SENSORS = [
                 in [
                     SolixDeviceType.SOLARBANK.value,
                     SolixDeviceType.SOLARBANK_PPS.value,
+                    SolixDeviceType.COMBINER_BOX.value,
                 ]
             )
         ),
@@ -587,6 +551,21 @@ DEVICE_SENSORS = [
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
     ),
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"home_demand_circuit_{idx:02d}",
+            translation_key=f"home_demand_circuit_{idx:02d}",
+            json_key=f"home_demand_circuit_{idx:02d}",
+            native_unit_of_measurement=UnitOfPower.WATT,
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            mqtt=True,
+        )
+        for idx in range(1, 13)
+    ],
     AnkerSolixSensorDescription(
         key="ac_generate_power",
         translation_key="ac_generate_power",
@@ -803,12 +782,35 @@ DEVICE_SENSORS = [
         mqtt=True,
     ),
     AnkerSolixSensorDescription(
+        # general device overall state of charge
+        key="state_of_charge_total",
+        translation_key="state_of_charge_total",
+        json_key="battery_soc_total",
+        native_unit_of_measurement=PERCENTAGE,
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        check_invalid=True,
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
         key="remaining_time_hours",
         translation_key="remaining_time_hours",
         json_key="remaining_time_hours",
         value_fn=lambda d, jk, _: (
             None if (val := d.get(jk)) is None else timedelta(hours=val)
         ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="battery_voltage",
+        translation_key="battery_voltage",
+        json_key="battery_voltage",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
     ),
@@ -941,61 +943,21 @@ DEVICE_SENSORS = [
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
     ),
-    AnkerSolixSensorDescription(
-        key="exp_1_temperature",
-        translation_key="exp_1_temperature",
-        json_key="exp_1_temperature",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="exp_2_temperature",
-        translation_key="exp_2_temperature",
-        json_key="exp_2_temperature",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="exp_3_temperature",
-        translation_key="exp_3_temperature",
-        json_key="exp_3_temperature",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="exp_4_temperature",
-        translation_key="exp_4_temperature",
-        json_key="exp_4_temperature",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="exp_5_temperature",
-        translation_key="exp_5_temperature",
-        json_key="exp_5_temperature",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"exp_{idx}_temperature",
+            translation_key=f"exp_{idx}_temperature",
+            json_key=f"exp_{idx}_temperature",
+            native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+            device_class=SensorDeviceClass.TEMPERATURE,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            mqtt=True,
+        )
+        for idx in range(1, 6)
+    ],
     AnkerSolixSensorDescription(
         key="sw_version",
         translation_key="sw_version",
@@ -1105,141 +1067,59 @@ DEVICE_SENSORS = [
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
     ),
-    AnkerSolixSensorDescription(
-        key="grid_power_signed_l1",
-        translation_key="grid_power_signed_l1",
-        json_key="grid_power_signed_l1",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("voltage_l1"))
-                else {}
-            )
-            | (
-                {
-                    "current": val,
-                }
-                if (val := d.get("current_l1"))
-                else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="grid_power_signed_l2",
-        translation_key="grid_power_signed_l2",
-        json_key="grid_power_signed_l2",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("voltage_l2"))
-                else {}
-            )
-            | (
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"grid_power_signed_{idx}",
+            translation_key=f"grid_power_signed_{idx}",
+            json_key=f"grid_power_signed_{idx}",
+            native_unit_of_measurement=UnitOfPower.WATT,
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            attrib_fn=lambda d, _, idx=idx: (
+                (
+                    {
+                        "voltage": val,
+                    }
+                    if (val := d.get(f"voltage_{idx}"))
+                    else {}
+                )
+                | (
+                    {
+                        "current": val,
+                    }
+                    if (val := d.get(f"current_{idx}"))
+                    else {}
+                )
+            ),
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            mqtt=True,
+        )
+        for idx in ["l1", "l2", "l3"]
+    ],
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"system_output_power_signed_{idx}",
+            translation_key=f"system_output_power_signed_{idx}",
+            json_key=f"system_output_power_signed_{idx}",
+            native_unit_of_measurement=UnitOfPower.WATT,
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            attrib_fn=lambda d, _, idx=idx: (
                 {
                     "current": val,
                 }
-                if (val := d.get("current_l2"))
+                if (val := d.get(f"system_output_current_{idx}"))
                 else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="grid_power_signed_l3",
-        translation_key="grid_power_signed_l3",
-        json_key="grid_power_signed_l3",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("voltage_l3"))
-                else {}
-            )
-            | (
-                {
-                    "current": val,
-                }
-                if (val := d.get("current_l3"))
-                else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="system_output_power_signed_l1",
-        translation_key="system_output_power_signed_l1",
-        json_key="system_output_power_signed_l1",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            {
-                "current": val,
-            }
-            if (val := d.get("system_output_current_l1"))
-            else {}
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="system_output_power_signed_l2",
-        translation_key="system_output_power_signed_l2",
-        json_key="system_output_power_signed_l2",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            {
-                "current": val,
-            }
-            if (val := d.get("system_output_current_l2"))
-            else {}
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="system_output_power_signed_l3",
-        translation_key="system_output_power_signed_l3",
-        json_key="system_output_power_signed_l3",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            {
-                "current": val,
-            }
-            if (val := d.get("system_output_current_l3"))
-            else {}
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
+            ),
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            mqtt=True,
+        )
+        for idx in ["l1", "l2", "l3"]
+    ],
     AnkerSolixSensorDescription(
         key="photovoltaic_to_grid_power",
         translation_key="photovoltaic_to_grid_power",
@@ -1298,6 +1178,39 @@ DEVICE_SENSORS = [
         key="pv_to_battery_power",
         translation_key="pv_to_battery_power",
         json_key="pv_to_battery_power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="generator_power",
+        translation_key="generator_power",
+        json_key="generator_power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="generator_to_battery_power",
+        translation_key="generator_to_battery_power",
+        json_key="generator_to_battery_power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="generator_to_home_power",
+        translation_key="generator_to_home_power",
+        json_key="generator_to_home_power",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -1428,11 +1341,7 @@ DEVICE_SENSORS = [
         key="discharge_power_avg",
         translation_key="discharge_power_avg",
         json_key="discharge_power_avg",
-        unit_fn=lambda d, _: (
-            str((d.get("average_power") or {}).get("power_unit") or "")
-            .lower()
-            .replace("w", "W")
-        ),
+        unit_fn=lambda d, _: d.get("average_power", {}).get("power_unit"),
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
@@ -1451,11 +1360,7 @@ DEVICE_SENSORS = [
         key="charge_power_avg",
         translation_key="charge_power_avg",
         json_key="charge_power_avg",
-        unit_fn=lambda d, _: (
-            str((d.get("average_power") or {}).get("power_unit") or "")
-            .lower()
-            .replace("w", "W")
-        ),
+        unit_fn=lambda d, _: d.get("average_power", {}).get("power_unit"),
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
@@ -1474,11 +1379,7 @@ DEVICE_SENSORS = [
         key="solar_power_avg",
         translation_key="input_power_avg",
         json_key="solar_power_avg",
-        unit_fn=lambda d, _: (
-            str((d.get("average_power") or {}).get("power_unit") or "")
-            .lower()
-            .replace("w", "W")
-        ),
+        unit_fn=lambda d, _: d.get("average_power", {}).get("power_unit"),
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
@@ -1497,11 +1398,26 @@ DEVICE_SENSORS = [
         key="home_usage_avg",
         translation_key="home_load_power_avg",
         json_key="home_usage_avg",
-        unit_fn=lambda d, _: (
-            str((d.get("average_power") or {}).get("power_unit") or "")
-            .lower()
-            .replace("w", "W")
+        unit_fn=lambda d, _: d.get("average_power", {}).get("power_unit"),
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=lambda d, jk, _: (
+            None if not (avg := d.get("average_power")) else avg.get(jk)
         ),
+        exclude_fn=lambda s, _: (
+            not (
+                {SolixDeviceType.POWERPANEL.value, SolixDeviceType.HES.value} - s
+                and {ApiCategories.powerpanel_avg_power, ApiCategories.hes_avg_power}
+                - s
+            )
+        ),
+    ),
+    AnkerSolixSensorDescription(
+        key="ev_charge_power_avg",
+        translation_key="ev_charge_power_avg",
+        json_key="ev_charge_power_avg",
+        unit_fn=lambda d, _: d.get("average_power", {}).get("power_unit"),
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
@@ -1520,11 +1436,7 @@ DEVICE_SENSORS = [
         key="grid_import_avg",
         translation_key="grid_to_home_power_avg",
         json_key="grid_import_avg",
-        unit_fn=lambda d, _: (
-            str((d.get("average_power") or {}).get("power_unit") or "")
-            .lower()
-            .replace("w", "W")
-        ),
+        unit_fn=lambda d, _: d.get("average_power", {}).get("power_unit"),
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
@@ -1543,11 +1455,7 @@ DEVICE_SENSORS = [
         key="grid_export_avg",
         translation_key="photovoltaic_to_grid_power_avg",
         json_key="grid_export_avg",
-        unit_fn=lambda d, _: (
-            str((d.get("average_power") or {}).get("power_unit") or "")
-            .lower()
-            .replace("w", "W")
-        ),
+        unit_fn=lambda d, _: d.get("average_power", {}).get("power_unit"),
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
@@ -1881,6 +1789,29 @@ DEVICE_SENSORS = [
         ),
     ),
     AnkerSolixSensorDescription(
+        key="daily_ev_charge",
+        translation_key="daily_ev_charge",
+        json_key="ev_charge",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        suggested_display_precision=2,
+        value_fn=lambda d, jk, _: (
+            None
+            if not (items := d.get("energy_details", {}).get("today", {}))
+            else items.get(jk)
+        ),
+        attrib_fn=lambda d, _: {
+            "date": d.get("energy_details", {}).get("today", {}).get("date"),
+            "last_period": d.get("energy_details", {})
+            .get("last_period", {})
+            .get("ev_charge"),
+        },
+        exclude_fn=lambda s, d: (
+            not ({d.get("type")} - s and {ApiCategories.charger_energy} - s)
+        ),
+    ),
+    AnkerSolixSensorDescription(
         # timestamp of last MQTT message with any update
         key="mqtt_timestamp",
         translation_key="mqtt_timestamp",
@@ -1894,326 +1825,59 @@ DEVICE_SENSORS = [
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
     ),
-    AnkerSolixSensorDescription(
-        key="usbc_1_power",
-        translation_key="usbc_1_power",
-        json_key="usbc_1_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "port_status": get_enum_name(
-                        SolixChargerPortStatus
-                        if d.get("type") == SolixDeviceType.CHARGER.value
-                        else SolixPpsPortStatus,
-                        str(d.get("usbc_1_status")),
-                        default=SolixPpsPortStatus.unknown.name,
-                    ),
-                }
-                if "usbc_1_status" in d
-                else {}
-            )
-            | (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("usbc_1_voltage"))
-                else {}
-            )
-            | (
-                {
-                    "current": val,
-                }
-                if (val := d.get("usbc_1_current"))
-                else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="usbc_2_power",
-        translation_key="usbc_2_power",
-        json_key="usbc_2_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "port_status": get_enum_name(
-                        SolixChargerPortStatus
-                        if d.get("type") == SolixDeviceType.CHARGER.value
-                        else SolixPpsPortStatus,
-                        str(d.get("usbc_2_status")),
-                        default=SolixPpsPortStatus.unknown.name,
-                    ),
-                }
-                if "usbc_2_status" in d
-                else {}
-            )
-            | (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("usbc_2_voltage"))
-                else {}
-            )
-            | (
-                {
-                    "current": val,
-                }
-                if (val := d.get("usbc_2_current"))
-                else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="usbc_3_power",
-        translation_key="usbc_3_power",
-        json_key="usbc_3_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "port_status": get_enum_name(
-                        SolixChargerPortStatus
-                        if d.get("type") == SolixDeviceType.CHARGER.value
-                        else SolixPpsPortStatus,
-                        str(d.get("usbc_3_status")),
-                        default=SolixPpsPortStatus.unknown.name,
-                    ),
-                }
-                if "usbc_3_status" in d
-                else {}
-            )
-            | (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("usbc_3_voltage"))
-                else {}
-            )
-            | (
-                {
-                    "current": val,
-                }
-                if (val := d.get("usbc_3_current"))
-                else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="usbc_4_power",
-        translation_key="usbc_4_power",
-        json_key="usbc_4_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "port_status": get_enum_name(
-                        SolixChargerPortStatus
-                        if d.get("type") == SolixDeviceType.CHARGER.value
-                        else SolixPpsPortStatus,
-                        str(d.get("usbc_4_status")),
-                        default=SolixPpsPortStatus.unknown.name,
-                    ),
-                }
-                if "usbc_4_status" in d
-                else {}
-            )
-            | (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("usbc_4_voltage"))
-                else {}
-            )
-            | (
-                {
-                    "current": val,
-                }
-                if (val := d.get("usbc_4_current"))
-                else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="usba_1_power",
-        translation_key="usba_1_power",
-        json_key="usba_1_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "port_status": get_enum_name(
-                        SolixChargerPortStatus
-                        if d.get("type") == SolixDeviceType.CHARGER.value
-                        else SolixPpsPortStatus,
-                        str(d.get("usba_1_status")),
-                        default=SolixPpsPortStatus.unknown.name,
-                    ),
-                }
-                if "usba_1_status" in d
-                else {}
-            )
-            | (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("usba_1_voltage"))
-                else {}
-            )
-            | (
-                {
-                    "current": val,
-                }
-                if (val := d.get("usba_1_current"))
-                else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="usba_2_power",
-        translation_key="usba_2_power",
-        json_key="usba_2_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "port_status": get_enum_name(
-                        SolixChargerPortStatus
-                        if d.get("type") == SolixDeviceType.CHARGER.value
-                        else SolixPpsPortStatus,
-                        str(d.get("usba_2_status")),
-                        default=SolixPpsPortStatus.unknown.name,
-                    ),
-                }
-                if "usba_2_status" in d
-                else {}
-            )
-            | (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("usba_2_voltage"))
-                else {}
-            )
-            | (
-                {
-                    "current": val,
-                }
-                if (val := d.get("usba_2_current"))
-                else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="dc_12v_1_power",
-        translation_key="dc_12v_1_power",
-        json_key="dc_12v_1_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "port_status": get_enum_name(
-                        SolixChargerPortStatus
-                        if d.get("type") == SolixDeviceType.CHARGER.value
-                        else SolixPpsPortStatus,
-                        str(d.get("dc_12v_1_status")),
-                        default=SolixPpsPortStatus.unknown.name,
-                    ),
-                }
-                if "dc_12v_1_status" in d
-                else {}
-            )
-            | (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("dc_12v_1_voltage"))
-                else {}
-            )
-            | (
-                {
-                    "current": val,
-                }
-                if (val := d.get("dc_12v_1_current"))
-                else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="dc_12v_2_power",
-        translation_key="dc_12v_2_power",
-        json_key="dc_12v_2_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "port_status": get_enum_name(
-                        SolixChargerPortStatus
-                        if d.get("type") == SolixDeviceType.CHARGER.value
-                        else SolixPpsPortStatus,
-                        str(d.get("dc_12v_2_status")),
-                        default=SolixPpsPortStatus.unknown.name,
-                    ),
-                }
-                if "dc_12v_2_status" in d
-                else {}
-            )
-            | (
-                {
-                    "voltage": val,
-                }
-                if (val := d.get("dc_12v_2_voltage"))
-                else {}
-            )
-            | (
-                {
-                    "current": val,
-                }
-                if (val := d.get("dc_12v_2_current"))
-                else {}
-            )
-        ),
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        mqtt=True,
-    ),
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"{idx}_power",
+            translation_key=f"{idx}_power",
+            json_key=f"{idx}_power",
+            native_unit_of_measurement=UnitOfPower.WATT,
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            attrib_fn=lambda d, _, idx=idx: (
+                (
+                    {
+                        "port_status": get_enum_name(
+                            SolixChargerPortStatus
+                            if d.get("type") == SolixDeviceType.CHARGER.value
+                            else SolixPpsPortStatus,
+                            str(d.get(f"{idx}_status")),
+                            default=SolixPpsPortStatus.unknown.name,
+                        ),
+                    }
+                    if f"{idx}_status" in d
+                    else {}
+                )
+                | (
+                    {
+                        "voltage": val,
+                    }
+                    if (val := d.get(f"{idx}_voltage"))
+                    else {}
+                )
+                | (
+                    {
+                        "current": val,
+                    }
+                    if (val := d.get(f"{idx}_current"))
+                    else {}
+                )
+            ),
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            mqtt=True,
+        )
+        for idx in [
+            "usbc_1",
+            "usbc_2",
+            "usbc_3",
+            "usbc_4",
+            "usba_1",
+            "usba_2",
+            "dc_12v_1",
+            "dc_12v_2",
+        ]
+    ],
     AnkerSolixSensorDescription(
         key="dc_charging_status",
         translation_key="dc_charging_status",
@@ -2254,181 +1918,45 @@ DEVICE_SENSORS = [
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
     ),
-    AnkerSolixSensorDescription(
-        key="exp_1_soc",
-        translation_key="exp_1_soc",
-        json_key="exp_1_soc",
-        native_unit_of_measurement=PERCENTAGE,
-        device_class=SensorDeviceClass.BATTERY,
-        state_class=SensorStateClass.MEASUREMENT,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "state_of_health": v,
-                }
-                if (v := d.get("exp_1_soh"))
-                else {}
-            )
-            | (
-                {
-                    "serialnumber": v,
-                }
-                if (v := d.get("exp_1_sn"))
-                else {}
-            )
-            | (
-                {
-                    "type": v,
-                }
-                if (v := d.get("exp_1_type"))
-                else {}
-            )
-        ),
-        suggested_display_precision=0,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        check_invalid=True,
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="exp_2_soc",
-        translation_key="exp_2_soc",
-        json_key="exp_2_soc",
-        native_unit_of_measurement=PERCENTAGE,
-        device_class=SensorDeviceClass.BATTERY,
-        state_class=SensorStateClass.MEASUREMENT,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "state_of_health": v,
-                }
-                if (v := d.get("exp_2_soh"))
-                else {}
-            )
-            | (
-                {
-                    "serialnumber": v,
-                }
-                if (v := d.get("exp_2_sn"))
-                else {}
-            )
-            | (
-                {
-                    "type": v,
-                }
-                if (v := d.get("exp_2_type"))
-                else {}
-            )
-        ),
-        suggested_display_precision=0,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        check_invalid=True,
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="exp_3_soc",
-        translation_key="exp_3_soc",
-        json_key="exp_3_soc",
-        native_unit_of_measurement=PERCENTAGE,
-        device_class=SensorDeviceClass.BATTERY,
-        state_class=SensorStateClass.MEASUREMENT,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "state_of_health": v,
-                }
-                if (v := d.get("exp_3_soh"))
-                else {}
-            )
-            | (
-                {
-                    "serialnumber": v,
-                }
-                if (v := d.get("exp_3_sn"))
-                else {}
-            )
-            | (
-                {
-                    "type": v,
-                }
-                if (v := d.get("exp_3_type"))
-                else {}
-            )
-        ),
-        suggested_display_precision=0,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        check_invalid=True,
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="exp_4_soc",
-        translation_key="exp_4_soc",
-        json_key="exp_4_soc",
-        native_unit_of_measurement=PERCENTAGE,
-        device_class=SensorDeviceClass.BATTERY,
-        state_class=SensorStateClass.MEASUREMENT,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "state_of_health": v,
-                }
-                if (v := d.get("exp_4_soh"))
-                else {}
-            )
-            | (
-                {
-                    "serialnumber": v,
-                }
-                if (v := d.get("exp_4_sn"))
-                else {}
-            )
-            | (
-                {
-                    "type": v,
-                }
-                if (v := d.get("exp_4_type"))
-                else {}
-            )
-        ),
-        suggested_display_precision=0,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        check_invalid=True,
-        mqtt=True,
-    ),
-    AnkerSolixSensorDescription(
-        key="exp_5_soc",
-        translation_key="exp_5_soc",
-        json_key="exp_5_soc",
-        native_unit_of_measurement=PERCENTAGE,
-        device_class=SensorDeviceClass.BATTERY,
-        state_class=SensorStateClass.MEASUREMENT,
-        attrib_fn=lambda d, _: (
-            (
-                {
-                    "state_of_health": v,
-                }
-                if (v := d.get("exp_5_soh"))
-                else {}
-            )
-            | (
-                {
-                    "serialnumber": v,
-                }
-                if (v := d.get("exp_5_sn"))
-                else {}
-            )
-            | (
-                {
-                    "type": v,
-                }
-                if (v := d.get("exp_5_type"))
-                else {}
-            )
-        ),
-        suggested_display_precision=0,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        check_invalid=True,
-        mqtt=True,
-    ),
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"exp_{idx}_soc",
+            translation_key=f"exp_{idx}_soc",
+            json_key=f"exp_{idx}_soc",
+            native_unit_of_measurement=PERCENTAGE,
+            device_class=SensorDeviceClass.BATTERY,
+            state_class=SensorStateClass.MEASUREMENT,
+            attrib_fn=lambda d, _, idx=idx: (
+                (
+                    {
+                        "state_of_health": v,
+                    }
+                    if (v := d.get(f"exp_{idx}_soh"))
+                    else {}
+                )
+                | (
+                    {
+                        "serialnumber": v,
+                    }
+                    if (v := d.get(f"exp_{idx}_sn"))
+                    else {}
+                )
+                | (
+                    {
+                        "type": v,
+                    }
+                    if (v := d.get(f"exp_{idx}_type"))
+                    else {}
+                )
+            ),
+            suggested_display_precision=0,
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            check_invalid=True,
+            mqtt=True,
+        )
+        for idx in range(1, 6)
+    ],
     AnkerSolixSensorDescription(
         # HES battery count
         key="battery_count",
@@ -2446,9 +1974,23 @@ DEVICE_SENSORS = [
         device_class=SensorDeviceClass.ENUM,
         options=[status.name for status in SolixBatteryStatus],
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda d, jk, _: get_enum_name(SolixBatteryStatus, d.get(jk)),
+        value_fn=lambda d, jk, _: get_enum_name(SolixBatteryStatus, str(d.get(jk, ""))),
         attrib_fn=lambda d, _: {"status": d.get("battery_status")},
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="charging_status",
+        translation_key="battery_status",
+        json_key="charging_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=[status.name for status in SolixPpsPortStatus],
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d, jk, _: get_enum_name(SolixPpsPortStatus, str(d.get(jk, ""))),
+        attrib_fn=lambda d, _: {"status": d.get("charging_status")},
+        exclude_fn=lambda s, d: (
+            not ({d.get("type")} - s and "charging_status_desc" not in d)
+        ),
         mqtt=True,
     ),
     AnkerSolixSensorDescription(
@@ -2458,7 +2000,7 @@ DEVICE_SENSORS = [
         device_class=SensorDeviceClass.ENUM,
         options=[status.name for status in SolixPlantStatus],
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda d, jk, _: get_enum_name(SolixPlantStatus, d.get(jk)),
+        value_fn=lambda d, jk, _: get_enum_name(SolixPlantStatus, str(d.get(jk, ""))),
         attrib_fn=lambda d, _: {"status": d.get("plant_status")},
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -2470,10 +2012,271 @@ DEVICE_SENSORS = [
         device_class=SensorDeviceClass.ENUM,
         options=[status.name for status in SolixWorkingStatus],
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda d, jk, _: get_enum_name(SolixWorkingStatus, d.get(jk)),
+        value_fn=lambda d, jk, _: get_enum_name(SolixWorkingStatus, str(d.get(jk, ""))),
         attrib_fn=lambda d, _: {"status": d.get("working_status")},
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="ip_address",
+        translation_key="ip_address",
+        json_key="ip_address",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        attrib_fn=lambda d, _: (
+            (
+                {
+                    "tcp_port": v,
+                }
+                if (v := d.get("tcp_port"))
+                else {}
+            )
+            | (
+                {
+                    "tcp_timeout_seconds": v,
+                }
+                if (v := d.get("tcp_timeout_seconds"))
+                else {}
+            )
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="phase_operating_mode",
+        translation_key="phase_operating_mode",
+        json_key="phase_operating_mode",
+        device_class=SensorDeviceClass.ENUM,
+        options=[status.name for status in SolixPhaseMode],
+        value_fn=lambda d, jk, _: get_enum_name(SolixPhaseMode, str(d.get(jk, ""))),
+        attrib_fn=lambda d, _: (
+            {"status": d.get("phase_operating_mode")}
+            | (
+                {
+                    "max_ampere": v,
+                }
+                if (v := d.get("max_current_limit"))
+                else {}
+            )
+            | (
+                {
+                    "min_ampere": v,
+                }
+                if (v := d.get("min_current_limit"))
+                else {}
+            )
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="ocpp_connect_status",
+        translation_key="ocpp_connect_status",
+        json_key="ocpp_connect_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=[status.name for status in SolixOcppConnectionStatus],
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d, jk, _: get_enum_name(
+            SolixOcppConnectionStatus, str(d.get(jk, ""))
+        ),
+        attrib_fn=lambda d, _: {"status": d.get("ocpp_connect_status")},
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="cp_signal_status",
+        translation_key="cp_signal_status",
+        json_key="cp_signal_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=[status.name for status in SolixCpSignalStatus],
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d, jk, _: get_enum_name(
+            SolixCpSignalStatus, str(d.get(jk, ""))
+        ),
+        attrib_fn=lambda d, _: {"status": d.get("cp_signal_status")},
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="ev_charger_status",
+        translation_key="ev_charger_status",
+        json_key="ev_charger_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=[status.name for status in SolixEvChargerStatus],
+        value_fn=lambda d, jk, _: get_enum_name(
+            SolixEvChargerStatus, str(d.get(jk, ""))
+        ),
+        attrib_fn=lambda d, _: (
+            {"status": d.get("ev_charger_status")}
+            | (
+                {
+                    "rated_kw": val,
+                }
+                if (val := str(d.get("device_code_features", {}).get("ratedPower", "")))
+                else {}
+            )
+            | (
+                {
+                    "rated_a": val,
+                }
+                if (
+                    val := str(
+                        d.get("device_code_features", {}).get("ratedCurrent", "")
+                    )
+                )
+                else {}
+            )
+            | (
+                {
+                    "standard": val,
+                }
+                if (
+                    val := str(
+                        d.get("device_code_features", {}).get("standard", "")
+                    ).upper()
+                )
+                else {}
+            )
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"power_{idx}",
+            translation_key=f"power_{idx}",
+            json_key=f"power_{idx}",
+            native_unit_of_measurement=UnitOfPower.WATT,
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            attrib_fn=lambda d, _, idx=idx: (
+                (
+                    {
+                        "voltage": val,
+                    }
+                    if (val := d.get(f"voltage_{idx}"))
+                    else {}
+                )
+                | (
+                    {
+                        "current": val,
+                    }
+                    if (val := d.get(f"current_{idx}"))
+                    else {}
+                )
+            ),
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            mqtt=True,
+        )
+        for idx in ["l1", "l2", "l3"]
+    ],
+    AnkerSolixSensorDescription(
+        key="charging_start_timestamp",
+        translation_key="charging_start_timestamp",
+        json_key="charging_start_timestamp",
+        value_fn=lambda d, jk, _: (
+            None
+            if not str(val := d.get(jk, ""))
+            else datetime.fromtimestamp(val).isoformat(sep=" ")
+        ),
+        attrib_fn=lambda d, _: (
+            {
+                "duration": str(timedelta(seconds=int(val))),
+            }
+            if str(val := d.get("charging_duration_seconds", ""))
+            else {}
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="charging_energy",
+        translation_key="charging_energy",
+        json_key="charging_energy",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        suggested_display_precision=3,
+        attrib_fn=lambda d, _: (
+            (
+                {
+                    "energy_l1": val,
+                }
+                if (val := d.get("charging_energy_l1"))
+                else {}
+            )
+            | (
+                {
+                    "energy_l2": val,
+                }
+                if (val := d.get("charging_energy_l2"))
+                else {}
+            )
+            | (
+                {
+                    "energy_l3": val,
+                }
+                if (val := d.get("charging_energy_l3"))
+                else {}
+            )
+        ),
+        exclude_fn=lambda s, d: (
+            not ({d.get("type")} - s and {ApiCategories.charger_energy} - s)
+        ),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="total_ev_charge",
+        translation_key="total_ev_charge",
+        json_key="charge_total",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        unit_fn=lambda d, _: (
+            str(d.get("total_stats", {}).get("charge_unit", ""))
+            .lower()
+            .replace("w", "W")
+        ),
+        device_class=SensorDeviceClass.ENERGY,
+        suggested_display_precision=2,
+        value_fn=lambda d, jk, _: (
+            None if not (val := d.get("total_stats", {}).get(jk, "")) else val
+        ),
+        attrib_fn=lambda d, _: {
+            "charge_count": d.get("total_stats", {}).get("charge_count"),
+            "total_duration": str(timedelta(seconds=int(val)))
+            if str(val := d.get("total_stats", {}).get("charge_time", ""))
+            else None,
+        },
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+    ),
+    AnkerSolixSensorDescription(
+        key="total_charge_cost",
+        translation_key="total_charge_cost",
+        json_key="cost",
+        unit_fn=lambda d, _: d.get("total_stats", {}).get("cost_unit"),
+        suggested_display_precision=2,
+        value_fn=lambda d, jk, _: (
+            None if not (val := d.get("total_stats", {}).get(jk, "")) else val
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+    ),
+    AnkerSolixSensorDescription(
+        key="total_saving",
+        translation_key="total_saving",
+        json_key="cost_saving",
+        unit_fn=lambda d, _: d.get("total_stats", {}).get("cost_unit"),
+        suggested_display_precision=2,
+        value_fn=lambda d, jk, _: (
+            None if not (val := d.get("total_stats", {}).get(jk, "")) else val
+        ),
+        attrib_fn=lambda d, _: {
+            "co2_saving": (
+                None
+                if not (val := d.get("total_stats", {}).get("co2_saving", ""))
+                else f"{val} {d.get('total_stats', {}).get('co2_saving_unit', '')}"
+            ),
+            "total_km": d.get("total_stats", {}).get("mile_age"),
+        },
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
     ),
 ]
 
@@ -3665,6 +3468,29 @@ SITE_SENSORS = [
         ),
     ),
     AnkerSolixSensorDescription(
+        key="daily_ev_charge",
+        translation_key="daily_ev_charge",
+        json_key="ev_charge",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        suggested_display_precision=2,
+        value_fn=lambda d, jk, _: (
+            None
+            if not (items := d.get("energy_details", {}).get("today", {}))
+            else items.get(jk)
+        ),
+        attrib_fn=lambda d, _: {
+            "date": d.get("energy_details", {}).get("today", {}).get("date"),
+            "last_period": d.get("energy_details", {})
+            .get("last_period", {})
+            .get("ev_charge"),
+        },
+        exclude_fn=lambda s, d: (
+            not ({d.get("site_type")} - s and {ApiCategories.charger_energy} - s)
+        ),
+    ),
+    AnkerSolixSensorDescription(
         key="daily_solar_share",
         translation_key="daily_solar_share",
         json_key="solar_percentage",
@@ -3829,7 +3655,9 @@ VEHICLE_SENSORS = [
         json_key="update_time",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d, jk, _: (
-            datetime.fromtimestamp(int(d.get(jk))) if str(d.get(jk)).isdigit() else None
+            datetime.fromtimestamp(int(d.get(jk))).isoformat(sep=" ")
+            if str(d.get(jk)).isdigit()
+            else None
         ),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
     ),
@@ -3976,6 +3804,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
     _unrecorded_attributes = frozenset(
         {
             "advantage",
+            "ac_frequency",
             "avg_today",
             "avg_tomorrow",
             "branch_ct_number",
@@ -3983,12 +3812,17 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
             "bytes_received",
             "bytes_sent",
             "current",
+            "charge_count",
+            "co2_saving",
             "device_sn",
             "device_name",
             "device_pn",
+            "duration",
             "energy_ah",
-            "expansions"
-            "fittings",
+            "energy_l1",
+            "energy_l2",
+            "energy_l3",
+            "expansionsfittings",
             "forecast",
             "forecast_24h",
             "forecast_hourly",
@@ -3998,8 +3832,10 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
             "inverter_info",
             "main_ct_number",
             "main_branch_check_status",
+            "max_ampere",
             "message",
             "messages",
+            "min_ampere",
             "mode",
             "mode_type",
             "name",
@@ -4015,6 +3851,14 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
             "produced_hourly",
             "pv_1_voltage",
             "pv_2_voltage",
+            "pv_3_voltage",
+            "pv_4_voltage",
+            "pv_1_power",
+            "pv_2_power",
+            "pv_3_power",
+            "pv_4_power",
+            "rated_kw",
+            "rated_a",
             "rank",
             "remain_today",
             "role_status",
@@ -4022,6 +3866,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
             "runtime_seconds",
             "schedule",
             "serialnumber",
+            "standard",
             "start_time",
             "state_of_charge",
             "state_of_health",
@@ -4032,6 +3877,10 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
             "solar_model",
             "solar_sn",
             "sw_version",
+            "tcp_port",
+            "tcp_timeout_seconds",
+            "total_duration",
+            "total_km",
             "trees",
             "tz_offset_sec",
             "voltage",

@@ -31,6 +31,7 @@
                 "vehicle": "Fahrzeuge",
                 "ev_charger": "EV Ladestationen",
                 "charger": "Power Ladestationen",
+                "charger_energy": "Ladestation Energiestatistik",
                 "generator": "Generator",
                 "home_backup": "Heimsicherung"
             }
@@ -279,6 +280,12 @@
             },
             "mqtt_status_request": {
                 "name": "MQTT Statusabfrage"
+            },
+            "restart_device": {
+                "name": "Geräteneustart"
+            },
+            "shutdown_device": {
+                "name": "Gerät herunterfahren"
             }
         },
         "binary_sensor": {
@@ -485,6 +492,20 @@
                     "on": "Verbunden",
                     "off": "Getrennt"
                 }
+            },
+            "plug_status": {
+                "name": "Ladekabelstatus",
+                "state": {
+                    "on": "Eingesteckt",
+                    "off": "Getrennt"
+                }
+            },
+            "generator_plug_status": {
+                "name": "Generatorstatus",
+                "state": {
+                    "on": "Eingesteckt",
+                    "off": "Getrennt"
+                }
             }
         },
         "datetime": {
@@ -558,6 +579,21 @@
             },
             "dc_output_timeout": {
                 "name": "Zeitüberschreitung DC"
+            },
+            "main_breaker_limit": {
+                "name": "Hauptsicherungslimit"
+            },
+            "max_evcharge_current": {
+                "name": "Max EV Ladestrom"
+            },
+            "solar_evcharge_min_current": {
+                "name": "Min EV Solar Ladestrom"
+            },
+            "device_timeout": {
+                "name": "Gerätezeitüberschreitung"
+            },
+            "charge_voltage_limit": {
+                "name": "Ladespannungslimit"
             }
         },
         "select": {
@@ -658,6 +694,9 @@
             "max_soc": {
                 "name": "SOC Maximum"
             },
+            "backup_soc": {
+                "name": "SOC Backup"
+            },
             "temp_unit": {
                 "name": "Temperatureinheit",
                 "state": {
@@ -666,7 +705,7 @@
                 }
             },
             "light_mode": {
-                "name": "Licht Modus",
+                "name": "LED Modus",
                 "state": {
                     "normal": "Normal",
                     "mood": "Stimmungslicht",
@@ -702,6 +741,106 @@
                     "normal": "Normal",
                     "smart": "Smart"
                 }
+            },
+            "max_evcharge_current": {
+                "name": "Max EV Ladestrom"
+            },
+            "solar_evcharge_min_current": {
+                "name": "Min EV Solar Ladestrom"
+            },
+            "light_brightness": {
+                "name": "LED Helligkeit"
+            },
+            "wipe_up_mode": {
+                "name": "Wischgeste hoch",
+                "state": {
+                    "off": "Aus",
+                    "start_charge": "Start",
+                    "stop_charge": "Stop",
+                    "boost_charge": "Schnellladen",
+                    "unknown": "Unbekannt"
+                }
+            },
+            "wipe_down_mode": {
+                "name": "Wischgeste runter",
+                "state": {
+                    "off": "Aus",
+                    "start_charge": "Start",
+                    "stop_charge": "Stop",
+                    "boost_charge": "Schnellladen",
+                    "unknown": "Unbekannt"
+                }
+            },
+            "smart_touch_mode": {
+                "name": "Smart-Touch Modus",
+                "state": {
+                    "simple": "Einfach",
+                    "anti_mistouch": "Anti-Fehler",
+                    "unknown": "Unbekannt"
+                }
+            },
+            "ev_charger_mode": {
+                "name": "Ladestation Modus",
+                "state": {
+                    "start_charge": "Starte Ladevorgang",
+                    "wait_start": "Warte auf Start",
+                    "wait_plug": "Warte auf Stecker",
+                    "stop_charge": "Stop",
+                    "skip_delay": "Überspringe Verzögerung",
+                    "boost_charge": "Schnellladen",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "plug_countdown": {
+                        "name": "Stecker Wartezeit"
+                    },
+                    "start_countdown": {
+                        "name": "Startverzögerung"
+                    }
+                }
+            },
+            "solar_evcharge_mode": {
+                "name": "Solar Lademodus",
+                "state": {
+                    "solar_grid": "Solar + Netz",
+                    "solar_only": "Nur Solar",
+                    "unknown": "Unbekannt"
+                }
+            },
+            "schedule_mode": {
+                "name": "Ladezeitplanmodus",
+                "state": {
+                    "normal": "Normal",
+                    "smart": "Smart",
+                    "unknown": "Unbekannt"
+                }
+            },
+            "weekend_mode": {
+                "name": "Ladezeitplan Wochenenden",
+                "state": {
+                    "same": "Gleich",
+                    "different": "Unterschiedlich",
+                    "unknown": "Unbekannt"
+                }
+            },
+            "car_battery_type": {
+                "name": "Batterietyp",
+                "state": {
+                    "li_fe_po": "LFP",
+                    "lead_acid": "Bleisäure",
+                    "unknown": "Unbekannt"
+                }
+            },
+            "car_battery_voltage_type": {
+                "name": "Batteriespannung",
+                "state": {
+                    "12_v": "12 V",
+                    "24_v": "24 V",
+                    "unknown": "Unbekannt"
+                }
+            },
+            "charge_power_limit": {
+                "name": "Ladeleistungsgrenze"
             },
             "vehicle_brand": {
                 "name": "1. Marke"
@@ -792,9 +931,15 @@
             "other_solar_power": {
                 "name": "Solar Drittanbieter"
             },
+            "solar_power_total": {
+                "name": "Solarleistung gesamt"
+            },
             "input_power": {
                 "name": "Solarleistung",
                 "state_attributes": {
+                    "pv_voltage": {
+                        "name": "Volt"
+                    },
                     "pv_1_voltage": {
                         "name": "PV 1 Volt"
                     },
@@ -855,6 +1000,108 @@
                     }
                 }
             },
+            "device_1_pv_power": {
+                "name": "Gerät 1 Solarleistung",
+                "state_attributes": {
+                    "pv_1_power": {
+                        "name": "PV 1 Leistung"
+                    },
+                    "pv_2_power": {
+                        "name": "PV 2 Leistung"
+                    },
+                    "pv_3_power": {
+                        "name": "PV 3 Leistung"
+                    },
+                    "pv_4_power": {
+                        "name": "PV 4 Leistung"
+                    }
+                }
+            },
+            "device_2_pv_power": {
+                "name": "Gerät 2 Solarleistung",
+                "state_attributes": {
+                    "pv_1_power": {
+                        "name": "PV 1 Leistung"
+                    },
+                    "pv_2_power": {
+                        "name": "PV 2 Leistung"
+                    },
+                    "pv_3_power": {
+                        "name": "PV 3 Leistung"
+                    },
+                    "pv_4_power": {
+                        "name": "PV 4 Leistung"
+                    }
+                }
+            },
+            "device_3_pv_power": {
+                "name": "Gerät 3 Solarleistung",
+                "state_attributes": {
+                    "pv_1_power": {
+                        "name": "PV 1 Leistung"
+                    },
+                    "pv_2_power": {
+                        "name": "PV 2 Leistung"
+                    },
+                    "pv_3_power": {
+                        "name": "PV 3 Leistung"
+                    },
+                    "pv_4_power": {
+                        "name": "PV 4 Leistung"
+                    }
+                }
+            },
+            "device_4_pv_power": {
+                "name": "Gerät 4 Solarleistung",
+                "state_attributes": {
+                    "pv_1_power": {
+                        "name": "PV 1 Leistung"
+                    },
+                    "pv_2_power": {
+                        "name": "PV 2 Leistung"
+                    },
+                    "pv_3_power": {
+                        "name": "PV 3 Leistung"
+                    },
+                    "pv_4_power": {
+                        "name": "PV 4 Leistung"
+                    }
+                }
+            },
+            "device_5_pv_power": {
+                "name": "Gerät 5 Solarleistung",
+                "state_attributes": {
+                    "pv_1_power": {
+                        "name": "PV 1 Leistung"
+                    },
+                    "pv_2_power": {
+                        "name": "PV 2 Leistung"
+                    },
+                    "pv_3_power": {
+                        "name": "PV 3 Leistung"
+                    },
+                    "pv_4_power": {
+                        "name": "PV 4 Leistung"
+                    }
+                }
+            },
+            "device_6_pv_power": {
+                "name": "Gerät 6 Solarleistung",
+                "state_attributes": {
+                    "pv_1_power": {
+                        "name": "PV 1 Leistung"
+                    },
+                    "pv_2_power": {
+                        "name": "PV 2 Leistung"
+                    },
+                    "pv_3_power": {
+                        "name": "PV 3 Leistung"
+                    },
+                    "pv_4_power": {
+                        "name": "PV 4 Leistung"
+                    }
+                }
+            },
             "dc_input_power": {
                 "name": "DC Eingangsleistung"
             },
@@ -868,7 +1115,12 @@
                 "name": "AC Eingangsleistung gesamt"
             },
             "dc_output_power": {
-                "name": "DC Ausgangsleistung"
+                "name": "DC Ausgangsleistung",
+                "state_attributes": {
+                    "voltage": {
+                        "name": "Volt"
+                    }
+                }
             },
             "dc_output_power_total": {
                 "name": "DC Ausgangsleistung gesamt"
@@ -877,22 +1129,27 @@
                 "name": "Ausgangsleistung gesamt"
             },
             "ac_output_power": {
-                "name": "AC Ausgangsleistung"
+                "name": "AC Ausgangsleistung",
+                "state_attributes": {
+                    "ac_frequency": {
+                        "name": "AC Frequenz"
+                    }
+                }
             },
             "ac_output_power_total": {
                 "name": "AC Ausgangsleistung gesamt"
             },
-            "ac_output_power_signed_total": {
-                "name": "AC Ausgangsleistung gesamt"
+            "device_output_power_signed_total": {
+                "name": "Geräteleistung gesamt"
             },
-            "solarbank_ac_output_power_signed_total": {
-                "name": "SB Ausgangsleistung gesamt"
-            },
-            "solarbank_1_ac_output_power_signed": {
-                "name": "SB 1 AC Leistung",
+            "device_1_ac_output_power_signed": {
+                "name": "Gerät 1 AC Leistung",
                 "state_attributes": {
                     "device_sn": {
                         "name": "Seriennummer"
+                    },
+                    "device_pn": {
+                        "name": "Modell"
                     },
                     "state_of_charge": {
                         "name": "SOC %"
@@ -902,11 +1159,14 @@
                     }
                 }
             },
-            "solarbank_2_ac_output_power_signed": {
-                "name": "SB 2 AC Leistung",
+            "device_2_ac_output_power_signed": {
+                "name": "Gerät 2 AC Leistung",
                 "state_attributes": {
                     "device_sn": {
                         "name": "Seriennummer"
+                    },
+                    "device_pn": {
+                        "name": "Modell"
                     },
                     "state_of_charge": {
                         "name": "SOC %"
@@ -916,11 +1176,14 @@
                     }
                 }
             },
-            "solarbank_3_ac_output_power_signed": {
-                "name": "SB 3 AC Leistung",
+            "device_3_ac_output_power_signed": {
+                "name": "Gerät 3 AC Leistung",
                 "state_attributes": {
                     "device_sn": {
                         "name": "Seriennummer"
+                    },
+                    "device_pn": {
+                        "name": "Modell"
                     },
                     "state_of_charge": {
                         "name": "SOC %"
@@ -930,11 +1193,48 @@
                     }
                 }
             },
-            "solarbank_4_ac_output_power_signed": {
-                "name": "SB 4 AC Leistung",
+            "device_4_ac_output_power_signed": {
+                "name": "Gerät 4 AC Leistung",
                 "state_attributes": {
                     "device_sn": {
                         "name": "Seriennummer"
+                    },
+                    "device_pn": {
+                        "name": "Modell"
+                    },
+                    "state_of_charge": {
+                        "name": "SOC %"
+                    },
+                    "expansions": {
+                        "name": "Erweiterungen"
+                    }
+                }
+            },
+            "device_5_ac_output_power_signed": {
+                "name": "Gerät 5 AC Leistung",
+                "state_attributes": {
+                    "device_sn": {
+                        "name": "Seriennummer"
+                    },
+                    "device_pn": {
+                        "name": "Modell"
+                    },
+                    "state_of_charge": {
+                        "name": "SOC %"
+                    },
+                    "expansions": {
+                        "name": "Erweiterungen"
+                    }
+                }
+            },
+            "device_6_ac_output_power_signed": {
+                "name": "Gerät 6 AC Leistung",
+                "state_attributes": {
+                    "device_sn": {
+                        "name": "Seriennummer"
+                    },
+                    "device_pn": {
+                        "name": "Modell"
                     },
                     "state_of_charge": {
                         "name": "SOC %"
@@ -953,6 +1253,42 @@
             "home_load_power": {
                 "name": "Hausbedarf"
             },
+            "home_demand_circuit_01": {
+                "name": "Stromkreis 1"
+            },
+            "home_demand_circuit_02": {
+                "name": "Stromkreis 2"
+            },
+            "home_demand_circuit_03": {
+                "name": "Stromkreis 3"
+            },
+            "home_demand_circuit_04": {
+                "name": "Stromkreis 4"
+            },
+            "home_demand_circuit_05": {
+                "name": "Stromkreis 5"
+            },
+            "home_demand_circuit_06": {
+                "name": "Stromkreis 6"
+            },
+            "home_demand_circuit_07": {
+                "name": "Stromkreis 7"
+            },
+            "home_demand_circuit_08": {
+                "name": "Stromkreis 8"
+            },
+            "home_demand_circuit_09": {
+                "name": "Stromkreis 9"
+            },
+            "home_demand_circuit_10": {
+                "name": "Stromkreis 10"
+            },
+            "home_demand_circuit_11": {
+                "name": "Stromkreis 11"
+            },
+            "home_demand_circuit_12": {
+                "name": "Stromkreis 12"
+            },
             "ac_generate_power": {
                 "name": "AC Leistung"
             },
@@ -961,6 +1297,15 @@
             },
             "grid_to_battery_power": {
                 "name": "Netzaufladung"
+            },
+            "generator_power": {
+                "name": "Generatorleistung"
+            },
+            "generator_to_home_power": {
+                "name": "Generierte Hausleistung"
+            },
+            "generator_to_battery_power": {
+                "name": "Generierte Batterieleistung"
             },
             "micro_inverter_power_limit": {
                 "name": "MWR Limit"
@@ -994,6 +1339,9 @@
                         "name": "Modus"
                     }
                 }
+            },
+            "state_of_charge_total": {
+                "name": "Gesamtladestand"
             },
             "state_of_charge": {
                 "name": "Ladestand",
@@ -1071,6 +1419,7 @@
                 "name": "Batteriezustand",
                 "state": {
                     "standby": "Bereitschaft",
+                    "inactive": "Inaktiv",
                     "charging": "Aufladung",
                     "discharging": "Entladung",
                     "sleep": "Schlafend",
@@ -1087,6 +1436,7 @@
                 "state": {
                     "inactive": "Inaktiv",
                     "charging": "Aufladung",
+                    "discharging": "Entladung",
                     "unknown": "Unbekannt"
                 },
                 "state_attributes": {
@@ -1462,6 +1812,9 @@
             "home_load_power_avg": {
                 "name": "Hausbedarf ⌀"
             },
+            "ev_charge_power_avg": {
+                "name": "Fahrzeug Ladeleistung ⌀"
+            },
             "grid_to_home_power_avg": {
                 "name": "Netzbezug ⌀"
             },
@@ -1730,6 +2083,17 @@
                     },
                     "last_period": {
                         "name": "Letzte Periode"
+                    }
+                }
+            },
+            "daily_ev_charge": {
+                "name": "Tägliche Fahrzeugladung",
+                "state_attributes": {
+                    "date": {
+                        "name": "Date"
+                    },
+                    "last_period": {
+                        "name": "Last period"
                     }
                 }
             },
@@ -2082,6 +2446,178 @@
             },
             "exp_5_temperature": {
                 "name": "Erw. 5 Temperatur"
+            },
+            "ip_address": {
+                "name": "IP Adresse",
+                "state_attributes": {
+                    "tcp_port": {
+                        "name": "TCP Port"
+                    },
+                    "tcp_timeout_seconds": {
+                        "name": "TCP Zeitüberschreitung Sek"
+                    }
+                }
+            },
+            "phase_operating_mode": {
+                "name": "Phasenbetriebsmodus",
+                "state": {
+                    "automatic": "Automatisch",
+                    "one_phase": "Einphasig",
+                    "three_phase": "Dreiphasig"
+                },
+                "state_attributes": {
+                    "max_ampere": {
+                        "name": "Max Ampere"
+                    },
+                    "min_ampere": {
+                        "name": "Min Ampere"
+                    }
+                }
+            },
+            "ocpp_connect_status": {
+                "name": "OCPP Verbindung",
+                "state": {
+                    "disconnected": "Getrennt",
+                    "connecting": "Verbinden",
+                    "connected": "Verbunden",
+                    "unknown": "Unbekannt"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Status Code"
+                    }
+                }
+            },
+            "cp_signal_status": {
+                "name": "CP Signal",
+                "state": {
+                    "a_12v": "A 12V",
+                    "b1_9v": "B1 9V",
+                    "b2_9v": "B2 9V",
+                    "c1_6v": "C1 6V",
+                    "c2_6v": "C2 6V",
+                    "error": "Fehler",
+                    "d1_3v": "D1 3V",
+                    "d2_3v": "D2 3V",
+                    "e_0v": "E 0V",
+                    "f_minus_12v": "F -12V"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Status Code"
+                    }
+                }
+            },
+            "ev_charger_status": {
+                "name": "EV-Ladestation Zustand",
+                "state": {
+                    "standby": "Bereitschaft",
+                    "preparing": "Vorbereitung",
+                    "charging": "Aufladung",
+                    "charger_paused": "Pausiert Ladestation",
+                    "vehicle_paused": "Pausiert Fahrzeug",
+                    "completed": "Abgeschlossen",
+                    "reserving": "Reservierung",
+                    "disabled": "Deaktiviert",
+                    "error": "Fehler"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Status Code"
+                    },
+                    "rated_kw": {
+                        "name": "Nennleistung kW"
+                    },
+                    "rated_a": {
+                        "name": "Nennstrom A"
+                    },
+                    "standard": {
+                        "name": "Standard"
+                    }
+                }
+            },
+            "power_l1": {
+                "name": "Leistung L1",
+                "state_attributes": {
+                    "current": {
+                        "name": "Ampere"
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    }
+                }
+            },
+            "power_l2": {
+                "name": "Leistung L2",
+                "state_attributes": {
+                    "current": {
+                        "name": "Ampere"
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    }
+                }
+            },
+            "power_l3": {
+                "name": "Leistung L3",
+                "state_attributes": {
+                    "current": {
+                        "name": "Ampere"
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    }
+                }
+            },
+            "charging_start_timestamp": {
+                "name": "Aufladestart",
+                "state_attributes": {
+                    "duration": {
+                        "name": "Dauer"
+                    }
+                }
+            },
+            "charging_energy": {
+                "name": "Aufladeenergie",
+                "state_attributes": {
+                    "energy_l1": {
+                        "name": "Energie L1"
+                    },
+                    "energy_l2": {
+                        "name": "Energie L2"
+                    },
+                    "energy_l3": {
+                        "name": "Energie L3"
+                    }
+                }
+            },
+            "total_ev_charge": {
+                "name": "Gesamtladung",
+                "state_attributes": {
+                    "charge_count": {
+                        "name": "Gesamtanzahl"
+                    },
+                    "total_duration": {
+                        "name": "Gesamtdauer"
+                    }
+                }
+            },
+            "total_charge_cost": {
+                "name": "Gesamtkosten"
+            },
+            "total_saving": {
+                "name": "Gesamte Einsparung",
+                "state_attributes": {
+                    "co2_saving": {
+                        "name": "CO2 Einsparung"
+                    },
+                    "total_km": {
+                        "name": "Gesamtdistanz km"
+                    }
+                }
+            },
+            "battery_voltage": {
+                "name": "Batteriespannung"
             }
         },
         "switch": {
@@ -2147,6 +2683,42 @@
             "usba_switch": {
                 "name": "USB-A Ports"
             },
+            "ac_1_switch": {
+                "name": "Steckdose 1"
+            },
+            "ac_2_switch": {
+                "name": "Steckdose 2"
+            },
+            "plug_lock_switch": {
+                "name": "Steckerverriegelung"
+            },
+            "auto_start_switch": {
+                "name": "Automatischer Ladestart"
+            },
+            "auto_charge_restart_switch": {
+                "name": "Automatischer Ladeneustart"
+            },
+            "random_delay_switch": {
+                "name": "Verzögerter Ladestart"
+            },
+            "modbus_switch": {
+                "name": "Modbus TCP"
+            },
+            "light_off_schedule_switch": {
+                "name": "LED Abschaltzeitplan"
+            },
+            "load_balance_switch": {
+                "name": "Lastausgleich"
+            },
+            "solar_evcharge_switch": {
+                "name": "Solarladung"
+            },
+            "auto_phase_switch": {
+                "name": "Auto Phasenumschaltung"
+            },
+            "charge_schedule_switch": {
+                "name": "Ladezeitplan"
+            },
             "allow_refresh": {
                 "name": "Api Nutzung",
                 "state_attributes": {
@@ -2158,8 +2730,34 @@
                     }
                 }
             },
+            "device_switch": {
+                "name": "Geräteschalter"
+            },
+            "device_timeout_switch": {
+                "name": "Zeitüberschreitung aktivieren"
+            },
             "default_vehicle": {
                 "name": "Standardfahrzeug"
+            }
+        },
+        "time":{
+            "light_off_start_time": {
+                "name": "LED Abschaltung Start"
+            },
+            "light_off_end_time": {
+                "name": "LED Abschaltung Ende"
+            },
+            "week_start_time": {
+                "name": "Ladezeitplan Start"
+            },
+            "week_end_time": {
+                "name": "Ladezeitplan Ende"
+            },
+            "weekend_start_time": {
+                "name": "Ladezeitplan WE Start"
+            },
+            "weekend_end_time": {
+                "name": "Ladezeitplan WE Ende"
             }
         }
     },

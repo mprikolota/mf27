@@ -5,16 +5,20 @@ from typing import Final
 from .apitypes import DeviceHexDataTypes
 from .mqttcmdmap import (
     BYTES,
-    # CMD_AC_CHARGE_LIMIT,
+    CMD_AC_CHARGE_LIMIT,
+    CMD_AC_DC_MODE,
     CMD_AC_FAST_CHARGE_SWITCH,
     CMD_AC_OUTPUT_MODE,
     CMD_AC_OUTPUT_SWITCH,
+    CMD_AC_PORT_SWITCH,
+    CMD_BATTERY_CHARGE_LIMITS,
     CMD_COMMON_V2,
     CMD_DC_12V_OUTPUT_MODE,
     CMD_DC_OUTPUT_SWITCH,
     CMD_DC_OUTPUT_TIMEOUT_SEC,
-    CMD_DEVICE_MAX_LOAD,
+    # CMD_DEVICE_MAX_LOAD,
     CMD_DEVICE_POWER_MODE,
+    CMD_DEVICE_SWITCH,
     CMD_DEVICE_TIMEOUT_MIN,
     CMD_DISPLAY_MODE,
     CMD_DISPLAY_SWITCH,
@@ -59,23 +63,31 @@ from .mqttcmdmap import (
     CMD_SWIPE_DOWN_MODE,
     CMD_SWIPE_UP_MODE,
     CMD_TEMP_UNIT,
+    CMD_TEMP_UNIT_V2,
     CMD_TIMER_REQUEST,
     CMD_USB_PORT_SWITCH,
     COMMAND_LIST,
     COMMAND_NAME,
+    EMBEDDED,
     FACTOR,
     LENGTH,
     MASK,
     NAME,
+    OFFSET,
     SIGNED,
+    STATE_CONVERTER,
     STATE_NAME,
     # TIMESTAMP_FE_NOTYPE,
     TOPIC,
     TYPE,
     VALUE_DEFAULT,
+    VALUE_FOLLOWS,
     VALUE_MAX,
+    VALUE_MAX_STATE,
     VALUE_MIN,
     VALUE_OPTIONS,
+    VALUE_OPTIONS_STATE,
+    VALUE_STATE,
     VALUE_STEP,
     SolixMqttCommands,
 )
@@ -131,7 +143,7 @@ _A1722_0405 = {
     "aa": {NAME: "usba_1_power"},  # USB-A port 1 output power
     "ac": {NAME: "dc_input_power_total"},  # DC input power (solar/car charging)
     "ad": {NAME: "ac_input_power_total"},  # Total AC Input in W (int)
-    "ae": {NAME: "ac_output_power_total"},  # Total AOutput in W (int)
+    "ae": {NAME: "ac_output_power_total"},  # Total AC Output in W (int)
     "b7": {
         NAME: "ac_output_power_switch"
     },  # AC output switch: Disabled (0) or Enabled (1)
@@ -144,9 +156,68 @@ _A1722_0405 = {
         NAME: "dc_output_power_switch"
     },  # DC output switch: Disabled (0) or Enabled (1)
     "c5": {NAME: "device_sn"},  # Device serial number
+    "c6": {NAME: "ac_input_limit"},  # Recharge limit
     "cf": {
         NAME: "display_mode"
     },  # Display brightness: Off (0), Low (1), Medium (2), High (3)
+    "fe": {NAME: "msg_timestamp"},  # Message timestamp
+}
+
+_A1725_0401 = {
+    # C200 DC param info (A1725/A1727/A1729) - settings
+    TOPIC: "param_info",
+    "a1": {NAME: "device_pn"},  # Device PN identifier
+    "a4": {NAME: "display_switch"},  # Off (0) or On (1)
+}
+
+_A1725_0405 = {
+    # C200 DC param info (A1725/A1727)
+    TOPIC: "param_info",
+    "a1": {NAME: "device_pn"},  # Device PN identifier
+    "a3": {
+        NAME: "remaining_time_hours",
+        FACTOR: 0.1,
+        SIGNED: False,
+    },  # Remaining runtime
+    "a4": {NAME: "usbc_1_power"},  # USB-C top output power
+    "a5": {NAME: "usbc_2_power"},  # USB-C middle output power
+    "a6": {NAME: "usbc_3_power"},  # USB-C bottom input/output power
+    "a8": {NAME: "usba_1_power"},  # USB-A top output power
+    "a9": {NAME: "usba_2_power"},  # USB-A bottom output power
+    "ab": {NAME: "photovoltaic_power"},  # Solar input power (W)
+    "ac": {
+        NAME: "dc_input_power_total"
+    },  # Total input power (solar + C3 input when charging)
+    "ad": {NAME: "dc_output_power_total"},  # Total USB output power
+    "af": {NAME: "battery_soc_ah", FACTOR: 0.001},  # Battery SOC (Ah)
+    "b5": {NAME: "temperature", SIGNED: True},  # In Celsius
+    "b6": {NAME: "charging_status"},  # Power state: 0=idle, 1=discharge, 2=charge
+    "b7": {NAME: "battery_soc"},  # Battery state of charge (%)
+    "b8": {NAME: "battery_soh"},  # Battery health
+    "b9": {NAME: "usbc_1_status"},  # USB-C1 top status: Inactive (0), Discharging (1)
+    "ba": {
+        NAME: "usbc_2_status"
+    },  # USB-C2 middle status: Inactive (0), Discharging (1)
+    "bb": {
+        NAME: "usbc_3_status"
+    },  # USB-C3 bottom status: Inactive (0), Discharging (1), Charging (2)
+    "bd": {NAME: "usba_1_status"},  # USB-A1 top status: Inactive (0), Discharging (1)
+    "be": {
+        NAME: "usba_2_status"
+    },  # USB-A2 bottom status: Inactive (0), Discharging (1)
+    "c3": {NAME: "device_sn"},
+    "c4": {
+        NAME: "device_timeout_minutes"
+    },  # Device timeout: never, 30, 60, 120, 240, 360, 720, 1440 minutes
+    "c5": {
+        NAME: "display_timeout_seconds"
+    },  # Display timeout: 20, 30, 60, 300, 1800 seconds
+    "c7": {NAME: "display_mode"},  # Brightness: Low (1), Medium (2), High (3)
+    "c9": {
+        NAME: "temp_unit_fahrenheit"
+    },  # Temperature unit: Celsius (0), Fahrenheit (1)
+    "ca": {NAME: "display_switch"},  # Off (0) or On (1)
+    "cd": {NAME: "charging_status"},  # Inactive (0), Solar (1)
     "fe": {NAME: "msg_timestamp"},  # Message timestamp
 }
 
@@ -238,6 +309,14 @@ _A1728_0405 = {
     "fe": {NAME: "msg_timestamp"},  # Message timestamp
 }
 
+_A1729_0405 = _A1725_0405 | {
+    # C200X DC param info (A1729)
+    # A1729 matches the C200 DC telemetry layout, but cd is only the solar input
+    # status. Keep b6 as the overall charging_status because C3 charging reports
+    # b6=2 while cd remains 0.
+    "cd": {NAME: "solar_input_status"},  # Inactive (0), Solar (1)
+}
+
 _A1761_0405 = {
     # PPS C1000(X) parm info
     TOPIC: "param_info",
@@ -246,7 +325,7 @@ _A1761_0405 = {
         FACTOR: 0.1,
         SIGNED: False,
     },  # In hours (value * factor)
-    "a5": {NAME: "grid_to_battery_power"},  # AC charging power to battery
+    "a5": {NAME: "ac_input_power"},  # AC charging power to battery
     "a6": {NAME: "ac_output_power"},  # Individual AC outlet power
     "a7": {NAME: "usbc_1_power"},  # USB-C port 1 output power
     "a8": {NAME: "usbc_2_power"},  # USB-C port 2 output power
@@ -270,13 +349,14 @@ _A1761_0405 = {
     "c4": {NAME: "exp_1_soh"},  # Expansion battery 1 state of health (%)
     "c5": {NAME: "expansion_packs"},  # number of expansion batteries
     "d0": {NAME: "device_sn"},  # Device serial number
-    "d1": {NAME: "max_load"},  # Maximum load setting (W)
+    "d1": {NAME: "ac_input_limit"},  # Max AC charge setting (W)
     "d2": {
         NAME: "device_timeout_minutes"
     },  # Device auto-off timeout (minutes): 0 (Never), 30, 60, 120, 240, 360, 720, 1440
     "d3": {NAME: "display_timeout_seconds"},  # Options: 20, 30, 60, 300, 1800 seconds
     "d8": {NAME: "dc_output_power_switch"},  # Disabled (0) or Enabled (1)
     "d9": {NAME: "display_mode"},  # Brightness: Off (0), Low (1), Medium (2), High (3)
+    "da": {NAME: "ac_frequency"},  # 60 / 50 Hz
     "dc": {
         NAME: "light_mode"
     },  # LED light mode: Off (0), Low (1), Medium (2), High (3), Blinking (4)
@@ -331,6 +411,10 @@ _A1763_0421 = {
                 NAME: "ac_input_limit",  # AC charge limit: 100-1200 W, step: 100
                 TYPE: DeviceHexDataTypes.sile.value,
             },
+            "06": {
+                NAME: "ac_frequency",  # 60 / 50 Hz
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
             "07": {
                 NAME: "ac_output_mode",  # Normal (0), Smart (1) - auto-off below 14W
                 TYPE: DeviceHexDataTypes.ui.value,
@@ -354,6 +438,10 @@ _A1763_0421 = {
             },
             "17": {
                 NAME: "display_mode",  # Low (1), Medium (2), High (3)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "19": {
+                NAME: "temp_unit_fahrenheit",  # Celsius (0) or Fahrenheit (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "20": {
@@ -487,6 +575,31 @@ _A1763_0421 = {
             },
         }
     },
+    "c0": {
+        BYTES: [
+            # Field has flexible byte offsets, depending on SN length
+            {
+                NAME: "exp_1_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            {
+                NAME: "exp_1_temperature",
+                TYPE: DeviceHexDataTypes.ui.value,
+                SIGNED: True,
+                OFFSET: 5,
+            },
+            {
+                NAME: "exp_1_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+                OFFSET: 1,
+            },
+            {
+                NAME: "exp_1_type",
+                TYPE: DeviceHexDataTypes.str.value,
+                OFFSET: 6,
+            },
+        ]
+    },
     "d9": {
         BYTES: {
             "03": {
@@ -531,11 +644,11 @@ _A1783_0421 = {
     "a3": {
         BYTES: {
             "00": {
-                NAME: "charging_status_a3_0?", # (0-3): Inactive (0), Solar (1), AC Input (2), Both (3)?
+                NAME: "charging_status_a3_0?",  # (0-3): Inactive (0), Solar (1), AC Input (2), Both (3)?
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "04": {
-                NAME: "ac_input_limit_max?",  # Max supported charge limit, seems fix
+                NAME: "ac_input_limit_max",  # Max supported charge limit, seems fix
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -543,7 +656,7 @@ _A1783_0421 = {
     "a4": {
         BYTES: {
             "00": {
-                NAME: "ac_output_timeout_seconds?",  # disable (0), min:0, max: 86400, step 300
+                NAME: "ac_output_timeout_seconds",  # disable (0), min:0, max: 86400, step 300
                 TYPE: DeviceHexDataTypes.var.value,
                 LENGTH: 4,
             },
@@ -551,41 +664,49 @@ _A1783_0421 = {
                 NAME: "ac_input_limit",  # AC charge limit: 100-2400 W, step: 100
                 TYPE: DeviceHexDataTypes.sile.value,
             },
+            "06": {
+                NAME: "ac_frequency",  # 60 / 50 Hz
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
             "07": {
-                NAME: "ac_output_mode?",  # Normal (0), Smart (1) - auto-off below 14W
+                NAME: "ac_output_mode",  # Normal (0), Smart (1) - auto-off below 14W
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "08": {
-                NAME: "dc_output_timeout_seconds?",  # disable (0), min:0, max: 86400, step 300
+                NAME: "dc_output_timeout_seconds",  # disable (0), min:0, max: 86400, step 300
                 TYPE: DeviceHexDataTypes.var.value,
                 LENGTH: 4,
             },
             "12": {
-                NAME: "dc_12v_output_mode?",  # Normal (0), Smart (1) - auto-off below 3W
+                NAME: "dc_12v_output_mode",  # Normal (0), Smart (1) - auto-off below 3W
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "13": {
-                NAME: "device_timeout_minutes?",  # 0 (Never), 30, 60, 120, 240, 360, 720, 1440
+                NAME: "device_timeout_minutes",  # 0 (Never), 30, 60, 120, 240, 360, 720, 1440
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "15": {
-                NAME: "display_timeout_seconds?",  # 0 (Never), 10, 30, 60, 300, 1800
+                NAME: "display_timeout_seconds",  # 0 (Never), 10, 30, 60, 300, 1800
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "17": {
-                NAME: "display_mode?",  # Low (1), Medium (2), High (3)
+                NAME: "display_mode",  # Low (1), Medium (2), High (3)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "19": {
+                NAME: "temp_unit_fahrenheit",  # Celsius (0) or Fahrenheit (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "20": {
-                NAME: "ac_fast_charge_switch?",  # Ultrafast Charge switch: Disabled (0) or Enabled (1)
+                NAME: "ac_fast_charge_switch",  # Ultrafast Charge switch: Disabled (0) or Enabled (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "21": {
-                NAME: "display_switch?",  # Off (0), On (1)
+                NAME: "display_switch",  # Off (0), On (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "22": {
-                NAME: "port_memory_switch?",  # Output Port Memory switch: Disabled (0) or Enabled (1)
+                NAME: "port_memory_switch",  # Output Port Memory switch: Disabled (0) or Enabled (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         }
@@ -598,7 +719,7 @@ _A1783_0421 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "charging_status_a5_1?", # (0-3): Inactive (0), Solar (1), AC Input (2), Both (3)
+                NAME: "charging_status_a5_1?",  # (0-3): Inactive (0), Solar (1), AC Input (2), Both (3)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "02": {
@@ -634,11 +755,11 @@ _A1783_0421 = {
     "a7": {
         BYTES: {
             "00": {
-                NAME: "ac_output_power_switch?",  # Off (0), On (1)
+                NAME: "ac_output_power_switch",  # Off (0), On (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "ac_output_power?",  # AC Output power
+                NAME: "ac_output_power",  # AC Output power
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "03": {
@@ -651,26 +772,14 @@ _A1783_0421 = {
             },
         }
     },
-    "a8": {
-        BYTES: {
-            "00": {
-                NAME: "usbc_1_status?",  # USB-C 1 status: Inactive (0), Discharging (1), Charging (2)
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "01": {
-                NAME: "usbc_1_power?",
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-        }
-    },
     "aa": {
         BYTES: {
             "00": {
-                NAME: "usbc_2_status?",  # USB-C 2 status: Inactive (0), Discharging (1), Charging (2)
+                NAME: "usbc_1_status",  # USB-C 1 status: Inactive (0), Discharging (1), Charging (2)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "usbc_2_power?",
+                NAME: "usbc_1_power",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -678,11 +787,11 @@ _A1783_0421 = {
     "ab": {
         BYTES: {
             "00": {
-                NAME: "usbc_3_status?",  # USB-C 3 status: Inactive (0), Discharging (1), Charging (2)
+                NAME: "usbc_2_status",  # USB-C 2 status: Inactive (0), Discharging (1), Charging (2)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "usbc_3_power?",
+                NAME: "usbc_2_power",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -690,11 +799,11 @@ _A1783_0421 = {
     "ac": {
         BYTES: {
             "00": {
-                NAME: "usba_1_status?",  # USB-A 1 status: Inactive (0), Discharging (1), Charging (2)
+                NAME: "usbc_3_status",  # USB-C 3 status: Inactive (0), Discharging (1), Charging (2)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "usba_1_power?",
+                NAME: "usbc_3_power",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -702,11 +811,11 @@ _A1783_0421 = {
     "ae": {
         BYTES: {
             "00": {
-                NAME: "dc_12v_1_status?",  # 12V Car port status: Inactive (0), Discharging (1), Charging (2)
+                NAME: "usba_1_status",  # USB-A 1 status: Inactive (0), Discharging (1), Charging (2)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "dc_12v_1__power?",
+                NAME: "usba_1_power",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -714,23 +823,48 @@ _A1783_0421 = {
     "b2": {
         BYTES: {
             "00": {
-                NAME: "dc_output_power_switch?",  # Off (0), On (1)
+                NAME: "dc_output_power_switch",  # Off (0), On (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "dc_output_power_total?",  # Total Watt DC
+                NAME: "dc_output_power_total",  # Total Watt DC
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
     },
+    "c0": {
+        BYTES: [
+            # Field has flexible byte offsets, depending on SN length
+            {
+                NAME: "exp_1_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            {
+                NAME: "exp_1_temperature",
+                TYPE: DeviceHexDataTypes.ui.value,
+                SIGNED: True,
+                OFFSET: 5,
+            },
+            {
+                NAME: "exp_1_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+                OFFSET: 1,
+            },
+            {
+                NAME: "exp_1_type",
+                TYPE: DeviceHexDataTypes.str.value,
+                OFFSET: 6,
+            },
+        ]
+    },
     "d9": {
         BYTES: {
             "03": {
-                NAME: "max_soc?",  # max_soc: 80, 85, 90, 95, 100 %
+                NAME: "max_soc",  # max_soc: 80, 85, 90, 95, 100 %
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "04": {
-                NAME: "min_soc?",  # min_soc: 1, 5, 10, 15, 20 %
+                NAME: "min_soc",  # min_soc: 1, 5, 10, 15, 20 %
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         }
@@ -755,8 +889,8 @@ _A1780_0405 = {
     # F2000(P) param info
     TOPIC: "param_info",
     "a4": {NAME: "remaining_time_hours", FACTOR: 0.1, SIGNED: False},  # In hours
-    "a5": {NAME: "grid_to_battery_power"},  # AC charging power to battery
-    "a6": {NAME: "ac_socket_power"},  # Individual AC outlet power
+    "a5": {NAME: "ac_input_power"},  # AC charging power to battery
+    "a6": {NAME: "ac_output_power"},  # AC outlet power
     "a7": {NAME: "usbc_1_power"},  # USB-C port 1 output power
     "a8": {NAME: "usbc_2_power"},  # USB-C port 2 output power
     "a9": {NAME: "usbc_3_power"},  # USB-C port 3 output power
@@ -765,8 +899,8 @@ _A1780_0405 = {
     "ac": {NAME: "dc_12v_1_power"},  # 12V port 1 output power
     "ad": {NAME: "dc_12v_2_power"},  # 12V port 2 output power
     "ae": {NAME: "dc_input_power"},  # DC input power (solar/car charging)
-    "af": {NAME: "ac_input_power"},  # AC input power (230V)
-    "b0": {NAME: "ac_output_power_total"},  # Total output power
+    "af": {NAME: "photovoltaic_power"},  # Solar input
+    "b0": {NAME: "output_power_total"},  # Combined AC DC output power
     "b3": {NAME: "sw_version", "values": 1},  # Main firmware version
     "b9": {NAME: "sw_expansion", "values": 1},  # Expansion firmware version
     "ba": {NAME: "sw_controller", "values": 1},  # Controller firmware version
@@ -775,23 +909,23 @@ _A1780_0405 = {
         NAME: "exp_1_temperature",
         SIGNED: True,
     },  # Expansion battery 1 temperature (°C)
-    "c0": {NAME: "expansion_packs_a?"},
     "c1": {NAME: "main_battery_soc"},  # Main battery state of charge (%)
     "c2": {NAME: "exp_1_soc"},  # Expansion battery 1 state of charge (%)
     "c3": {NAME: "battery_soh"},  # Main battery state of health (%)
     "c4": {NAME: "exp_1_soh"},  # Expansion battery 1 state of health (%)
-    "c5": {NAME: "expansion_packs_b?"},
+    "c5": {NAME: "expansion_packs"},
     "d0": {NAME: "device_sn"},
-    "d1": {NAME: "max_load"},  # Maximum load setting (W)
-    "d3": {
+    "d1": {NAME: "ac_input_limit"},  # Maximum charge setting (W)
+    "d2": {
         NAME: "device_timeout_minutes"
     },  # Device auto-off timeout (minutes): 0 (Never), 30, 60, 120, 240, 360, 720, 1440
-    "d4": {
+    "d3": {
         NAME: "display_timeout_seconds"
     },  # Display timeout: 20, 30, 60, 300, 1800 seconds
     "d7": {NAME: "ac_output_power_switch"},  # Disabled (0) or Enabled (1)
     "d8": {NAME: "dc_output_power_switch"},  # Disabled (0) or Enabled (1)
     "d9": {NAME: "display_mode"},  # Brightness: Off (0), Low (1), Medium (2), High (3)
+    "da": {NAME: "ac_frequency"},  # 60 / 50 Hz
     "db": {NAME: "energy_saving_mode"},  # Disabled (0) or Enabled (1)
     "dc": {NAME: "light_mode"},  # Off (0), Low (1), Medium (2), High (3), Blinking (4)
     "dd": {NAME: "temp_unit_fahrenheit"},  # Celsius (0) or Fahrenheit (1)
@@ -817,8 +951,8 @@ _A1780_0408 = {
     # F2000(P) state info
     TOPIC: "state_info",
     "a3": {NAME: "device_sn"},
-    "a4": {NAME: "local_timestamp?"},
-    "a5": {NAME: "utc_timestamp?"},
+    "a4": {NAME: "local_timestamp"},
+    "a5": {NAME: "utc_timestamp"},
     "a6": {NAME: "discharged_energy?", FACTOR: 0.001},  # in kWh
     "a7": {NAME: "charged_energy?", FACTOR: 0.001},  # in kWh
     "ac": {NAME: "main_battery_soc"},  # in %
@@ -845,34 +979,38 @@ _A1782_0421 = {
                 NAME: "ac_input_limit_max",  # Max supported charge limit, seems fix
                 TYPE: DeviceHexDataTypes.sile.value,
             },
+            "07": {
+                NAME: "battery_soh?",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
         }
     },
     "a4": {
         BYTES: {
             "00": {
-                NAME: "ac_output_timeout_seconds?",  # disable (0), min:0, max: 86400, step 300
+                NAME: "ac_output_timeout_seconds",  # disable (0), min:0, max: 86400, step 300
                 TYPE: DeviceHexDataTypes.var.value,
                 LENGTH: 4,
             },
             "04": {
-                NAME: "ac_input_limit",  # AC charge limit: 100-1200 W, step: 100
+                NAME: "ac_input_limit",  # AC charge limit: 200-1800 W, step: 100
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "07": {
-                NAME: "ac_output_mode?",  # Normal (0), Smart (1) - auto-off below 14W
+                NAME: "ac_output_mode",  # Normal (0), Smart (1) - auto-off below 14W
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "08": {
-                NAME: "dc_output_timeout_seconds?",  # disable (0), min:0, max: 86400, step 300
+                NAME: "dc_output_timeout_seconds",  # disable (0), min:0, max: 86400, step 300
                 TYPE: DeviceHexDataTypes.var.value,
                 LENGTH: 4,
             },
             "12": {
-                NAME: "dc_12v_output_mode?",  # Normal (0), Smart (1) - auto-off below 3W
+                NAME: "dc_12v_output_mode",  # Normal (0), Smart (1) - auto-off below 3W
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "13": {
-                NAME: "device_timeout_minutes?",  # 0 (Never), 30, 60, 120, 240, 360, 720, 1440
+                NAME: "device_timeout_minutes",  # 0 (Never), 30, 60, 120, 240, 360, 720, 1440
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "15": {
@@ -880,21 +1018,25 @@ _A1782_0421 = {
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "17": {
-                NAME: "display_mode?",  # Low (1), Medium (2), High (3)
+                NAME: "display_mode",  # Low (1), Medium (2), High (3)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "18": {
+                NAME: "light_mode",  # Off (0), Low (1), Mid (2), Bright (3)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "20": {
                 NAME: "ac_fast_charge_switch?",  # Ultrafast Charge switch: Disabled (0) or Enabled (1)
-                TYPE: DeviceHexDataTypes.ui.value,
             },
             "21": {
-                NAME: "display_switch?",  # Off (0), On (1)
+                NAME: "display_switch",  # Off (0), On (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "22": {
                 NAME: "port_memory_switch",  # Output Port Memory switch: Disabled (0) or Enabled (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "26": {NAME: "region", TYPE: DeviceHexDataTypes.str.value, LENGTH: 2},
         }
     },
     "a5": {
@@ -917,7 +1059,7 @@ _A1782_0421 = {
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "02": {
-                NAME: "ac_input_power?",  # Input power total charge
+                NAME: "ac_input_power",  # Input power total charge
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         },
@@ -929,7 +1071,7 @@ _A1782_0421 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "ac_output_power?",  # AC Output power
+                NAME: "ac_output_power",  # AC Output power
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -937,11 +1079,11 @@ _A1782_0421 = {
     "a8": {
         BYTES: {
             "00": {
-                NAME: "dc_output_power_switch?",  # Car Charger Output: Off (0), On (1)
+                NAME: "dc_input_power_status?",  # ?  Seems to have a value of 1 when the next field has a non-zero value
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "dc_output_power?",  # DC 12V output power when enabled
+                NAME: "dc_input_power?",  # Don't know what this is; seems to be power-input-adjacent.
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -949,11 +1091,11 @@ _A1782_0421 = {
     "aa": {
         BYTES: {
             "00": {
-                NAME: "usbc_1_status?",  # USB-C 1 status: Inactive (0), Discharging (1), Charging (2)
+                NAME: "usbc_1_status",  # USB-C 1 status: Inactive (0), Discharging (1), Charging (2)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "usbc_1_power?",
+                NAME: "usbc_1_power",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -961,35 +1103,11 @@ _A1782_0421 = {
     "ab": {
         BYTES: {
             "00": {
-                NAME: "usbc_2_status?",  # USB-C 2 status: Inactive (0), Discharging (1), Charging (2)
+                NAME: "usbc_2_status",  # USB-C 2 status: Inactive (0), Discharging (1), Charging (2)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "usbc_2_power?",
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-        }
-    },
-    "ac": {
-        BYTES: {
-            "00": {
-                NAME: "usbc_3_status?",  # USB-C 3 status: Inactive (0), Discharging (1), Charging (2)
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "01": {
-                NAME: "usbc_3_power?",
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-        }
-    },
-    "ad": {
-        BYTES: {
-            "00": {
-                NAME: "usbc_4_status?",  # USB-C 3 status: Inactive (0), Discharging (1), Charging (2)
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "01": {
-                NAME: "usbc_4_power?",
+                NAME: "usbc_2_power",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -997,11 +1115,11 @@ _A1782_0421 = {
     "ae": {
         BYTES: {
             "00": {
-                NAME: "usba_1_status?",  # USB-A 1 status: Inactive (0), Discharging (1), Charging (2)
+                NAME: "usba_1_status",  # USB-A 1 status: Inactive (0), Discharging (1), Charging (2)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "usba_1_power?",
+                NAME: "usba_1_power",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -1009,23 +1127,101 @@ _A1782_0421 = {
     "af": {
         BYTES: {
             "00": {
-                NAME: "usba_2_status?",  # USB-A 1 status: Inactive (0), Discharging (1), Charging (2)
+                NAME: "usba_2_status",  # USB-A 2 status: Inactive (0), Discharging (1), Charging (2)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "usba_2_power?",
+                NAME: "usba_2_power",
                 TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "b2": {
+        BYTES: {
+            "00": {
+                NAME: "dc_output_power_switch",  # Car Charger Output: Off (0), On (1)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                NAME: "dc_output_power",  # DC 12V output power when enabled
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "c0": {
+        BYTES: {
+            # Expansion battery 1
+            "00": {
+                NAME: "exp_1_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "23": {
+                NAME: "exp_1_temperature",  # Temperature in °C (signed)
+                TYPE: DeviceHexDataTypes.ui.value,
+                SIGNED: True,
+            },
+            "25": {
+                NAME: "exp_1_soc",  # State of charge 0-100%
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "32": {
+                NAME: "exp_1_type",  # type identifier
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+        }
+    },
+    "c1": {
+        BYTES: {
+            # Expansion battery 2
+            "00": {
+                NAME: "exp_2_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "23": {
+                NAME: "exp_2_temperature",  # Temperature in °C (signed)
+                TYPE: DeviceHexDataTypes.ui.value,
+                SIGNED: True,
+            },
+            "25": {
+                NAME: "exp_2_soc",  # State of charge 0-100%
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "32": {
+                NAME: "exp_2_type",  # type identifier
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+        }
+    },
+    "c2": {
+        BYTES: {
+            # Expansion battery 3
+            "00": {
+                NAME: "exp_3_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "23": {
+                NAME: "exp_3_temperature",  # Temperature in °C (signed)
+                TYPE: DeviceHexDataTypes.ui.value,
+                SIGNED: True,
+            },
+            "25": {
+                NAME: "exp_3_soc",  # State of charge 0-100%
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "32": {
+                NAME: "exp_3_type",  # type identifier
+                TYPE: DeviceHexDataTypes.str.value,
             },
         }
     },
     "d9": {
         BYTES: {
             "03": {
-                NAME: "max_soc?",  # max_soc: 80, 85, 90, 95, 100 % ?
+                NAME: "max_soc",  # max_soc: 80, 85, 90, 95, 100 % ?
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "04": {
-                NAME: "min_soc?",  # min_soc: 1, 5, 10, 15, 20 % ?
+                NAME: "min_soc",  # min_soc: 1, 5, 10, 15, 20 % ?
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         }
@@ -1283,10 +1479,11 @@ _A1790_0405 = {
     "af": {NAME: "pv_1_power"},
     "b0": {NAME: "pv_2_power"},
     "b1": {NAME: "bat_charge_power"},  # Total charging (AC + Solar)
-    "b2": {NAME: "output_power"},
+    "b2": {NAME: "output_power_total"},  # Combined AC DC output power
     "b4": {NAME: "bat_discharge_power?"},
-    "b5": {NAME: "sw_version?", "values": 1},  # Main firmware version
-    "ba": {NAME: "sw_expansion?", "values": 1},  # Expansion firmware version
+    "b5": {NAME: "sw_version"},  # Main firmware version
+    "ba": {NAME: "sw_expansion"},  # Expansion firmware version
+    "bb": {NAME: "sw_controller"},
     "bc": {
         NAME: "ac_output_power_switch"
     },  # AC output switch: Disabled (0) or Enabled (1)
@@ -1296,9 +1493,7 @@ _A1790_0405 = {
     "be": {NAME: "temperature", SIGNED: True},  # In Celsius
     "bf": {NAME: "display_status"},  # Asleep (0), Manual Off (1), On (2)
     "c0": {NAME: "battery_soc"},  # Total SOC of main + Exp batteries?
-    "c1": {
-        NAME: "max_soc"
-    },  # User Setting (Max SoC %) TODO: What is the command to define SOC max limit?
+    "c1": {NAME: "battery_soh"},
     # TODO: What does USB status mean, is that a toggle setting? If port is used, this should be indicated by power as well
     "c2": {NAME: "usbc_1_status"},
     "c3": {NAME: "usbc_2_status"},
@@ -1309,20 +1504,34 @@ _A1790_0405 = {
         NAME: "dc_output_power_switch"
     },  # 12V DC output switch: Disabled (0) or Enabled (1)
     "cc": {NAME: "device_sn"},
-    "cd": {NAME: "ac_input_limit"},  # User Setting (AC Charge Watts)
+    "cd": {NAME: "ac_input_limit"},  # AC charge limit: 200-1800 W, step: 100
+    "ce": {
+        NAME: "device_timeout_minutes"
+    },  # Device auto-off timeout (minutes): 0 (Never), 30, 60, 120, 240, 360, 720, 1440
     "cf": {NAME: "display_timeout_seconds"},  # User Setting (in seconds)
     "d3": {NAME: "ac_output_power_switch_dup?"},  # Duplicate of bc?
     "d4": {NAME: "dc_output_power_switch_dup?"},  # Duplicate of c7?
     "d5": {
         NAME: "display_mode"
     },  # Display brightness: Off (0), Low (1), Medium (2), High (3)
+    "d6": {NAME: "ac_frequency"},  # 60 / 50 Hz
     "d8": {
         NAME: "temp_unit_fahrenheit"
     },  # Temperature unit: Celsius (0) or Fahrenheit (1)
     "d9": {
         NAME: "light_mode"
     },  # LED light mode: Off (0), Low (1), Medium (2), High (3), Blinking (4)
-    "f6": {NAME: "region?"},  # Value 21333 ("US")
+    "e6": {NAME: "ac_input_limit_max"},  # Maximum value for control
+    "f6": {
+        # sile type that contains 2 chars
+        BYTES: {
+            "00": {
+                NAME: "region",
+                TYPE: DeviceHexDataTypes.str.value,
+                LENGTH: 2,
+            },  # Value 21333 ("US")
+        }
+    },
     "f7": {
         NAME: "port_memory_switch"
     },  # Port Memory switch: Disabled (0) or Enabled (1)
@@ -1515,23 +1724,41 @@ _A1790_0410 = {
     "a3": {
         BYTES: {
             "00": {
-                NAME: "pps_1_sn?",
+                NAME: "device_1_sn?",
                 LENGTH: 16,
                 TYPE: DeviceHexDataTypes.str.value,
+            },
+            "19": {
+                NAME: "device_1_soc?",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "20": {
+                NAME: "device_1_temperature?",
+                SIGNED: True,
+                TYPE: DeviceHexDataTypes.ui.value,
             },
         }
     },
     "a4": {
         BYTES: {
             "00": {
-                NAME: "pps_2_sn?",
+                NAME: "device_2_sn?",
                 LENGTH: 16,
                 TYPE: DeviceHexDataTypes.str.value,
             },
+            "19": {
+                NAME: "device_2_soc?",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "20": {
+                NAME: "device_2_temperature?",
+                SIGNED: True,
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
         }
     },
-    "a5": {NAME: "pps_1_model?"},
-    "a6": {NAME: "pps_2_model?"},
+    "a5": {NAME: "device_1_pn?"},
+    "a6": {NAME: "device_2_pn?"},
     "fe": {NAME: "msg_timestamp"},
 }
 
@@ -1546,6 +1773,11 @@ _0407 = {
     "a2": {NAME: "device_sn"},
     "a3": {NAME: "wifi_name"},
     "a4": {NAME: "wifi_signal"},
+}
+
+_PPS_0407 = _0407 | {
+    # PPS network message
+    "a6": {NAME: "ac_input_limit"},
 }
 
 _A17C0_0407 = _0407 | {
@@ -1947,8 +2179,8 @@ _A17C5_0405 = {
     "bc": {NAME: "grid_to_battery_power"},
     "bd": {NAME: "max_load"},
     "be": {NAME: "max_load_legal"},
-    "bf": {NAME: "timestamp_backup_start"},
-    "c0": {NAME: "timestamp_backup_end"},
+    "bf": {NAME: "backup_start_timestamp"},
+    "c0": {NAME: "backup_end_timestamp"},
     "c2": {NAME: "photovoltaic_power?"},
     "c4": {NAME: "grid_power_signed"},
     "c5": {NAME: "home_demand"},
@@ -2025,7 +2257,7 @@ _A17E1_040a = {
     # Home Backup System E10 Expansion data
     TOPIC: "param_info",
     "a2": {NAME: "expansion_packs"},
-    "a3": {NAME: "main_battery_soc"},  # main battery SOC
+    "a3": {NAME: "battery_soc"},  # battery SOC
     "a4": {
         BYTES: {
             "00": {
@@ -2179,8 +2411,8 @@ _A17E1_040a = {
     "fe": {NAME: "msg_timestamp"},
 }
 
-# AX170 Power dock for home backup systems A17E1
 _AX170_0405 = {
+    # AX170 Power dock for home backup systems A17E1
     TOPIC: "param_info",
     "a2": {NAME: "device_sn"},
     "a6": {NAME: "battery_soc_total"},  # Average SOC of all devices in system
@@ -2188,12 +2420,12 @@ _AX170_0405 = {
         NAME: "pv_power_total"
     },  # Total PV power from all devices in system? Only verified with 1 E10 Module
     "ac": {
-        NAME: "battery_power"
+        NAME: "battery_power_signed_total"
     },  # Power draw from battery. Negative is charging, positive is discharging.
     "b5": {
-        NAME: "backup_soc_limit"
-    },  # Preset setting for Self Consumption reserve power. Battery will stay charged to this level unless discharged from grid fault. PV will charge battery.
-    "b7": {NAME: "max_soc_limit?"},  # Maybe battery health??
+        NAME: "backup_soc"
+    },  # Minimum Self Consumption reserve %, Not overall reserve. Battery will stay above this level, unless grid fault.
+    "b7": {NAME: "max_soc?"},  # Maybe battery health??
     "b9": {
         NAME: "main_breaker_limit?"
     },  # It's 200 on tests, so its a good chance its the 200AMP?
@@ -2203,25 +2435,27 @@ _AX170_0405 = {
         NAME: "use_time_band?"
     },  # use_time_band: 1=peak, 2=mid-peak, 3=off-peak, 4=super-off-peak
     "c4": {NAME: "grid_power_signed"},  # positive=import, negative=export
-    "c5": {NAME: "home_load?"},
+    "c5": {NAME: "ac_output_power?"},
     "cc": {
         BYTES: {
             "00": {
-                NAME: "power_dock_state_code?",
+                NAME: "powerdock_state_code_1",
                 TYPE: DeviceHexDataTypes.ui.value,
             },  # Not very reliable, not sure what the setting is exactly.
             "01": {
-                NAME: "power_dock_state_code_2?",
+                NAME: "powerdock_charging_status",
                 TYPE: DeviceHexDataTypes.ui.value,
-            },  # 64 == discharging, 48 == charging, 32 charged -- more reliable..
+            },  # 32 idle, 48 = charging, 64 = discharging, Is this only a upper half byte usage?
         }
     },
-    "cd": {NAME: "home_demand_total?"},
-    "ce": {NAME: "dc_generator_plugged_in"},
+    "cd": {NAME: "home_demand_total"},
+    "ce": {NAME: "generator_plug_status"},
     "d4": {NAME: "pv_power_3rd_party"},  # Power from external solar to home?
-    "d6": {NAME: "dc_generator_input_power"},
+    "d6": {NAME: "generator_power"},  # Power from external DC generator
     "dd": {NAME: "display_timeout_seconds"},
-    "de": {NAME: "max_load_limit_total?"}, # shows 4800 in monitoring. Not sure what this is.
+    "de": {
+        NAME: "max_load_limit_total?"
+    },  # shows 4800 in monitoring. Not sure what this is.
     "e4": {
         BYTES: {
             "00": {
@@ -2297,7 +2531,7 @@ _AX170_0405 = {
                 TYPE: DeviceHexDataTypes.sfle.value,
             },
             "57": {
-                NAME: "device_1_battery_power",
+                NAME: "device_1_ac_output_power_signed",
                 TYPE: DeviceHexDataTypes.sfle.value,
             },
         }
@@ -2325,7 +2559,7 @@ _AX170_0405 = {
                 TYPE: DeviceHexDataTypes.sfle.value,
             },
             "57": {
-                NAME: "device_2_battery_power",
+                NAME: "device_2_ac_output_power_signed",
                 TYPE: DeviceHexDataTypes.sfle.value,
             },
         }
@@ -2353,7 +2587,7 @@ _AX170_0405 = {
                 TYPE: DeviceHexDataTypes.sfle.value,
             },
             "57": {
-                NAME: "device_3_battery_power",
+                NAME: "device_3_ac_output_power_signed",
                 TYPE: DeviceHexDataTypes.sfle.value,
             },
         }
@@ -2381,7 +2615,7 @@ _AX170_0405 = {
                 TYPE: DeviceHexDataTypes.sfle.value,
             },
             "57": {
-                NAME: "device_4_battery_power",
+                NAME: "device_4_ac_output_power_signed",
                 TYPE: DeviceHexDataTypes.sfle.value,
             },
         }
@@ -2409,7 +2643,7 @@ _AX170_0405 = {
                 TYPE: DeviceHexDataTypes.sfle.value,
             },
             "57": {
-                NAME: "device_5_battery_power",
+                NAME: "device_5_ac_output_power_signed",
                 TYPE: DeviceHexDataTypes.sfle.value,
             },
         }
@@ -2424,13 +2658,209 @@ _AX170_0405 = {
                 NAME: "device_6_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
+            "41": {
+                NAME: "device_6_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "42": {
+                NAME: "device_6_pv_1_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "45": {
+                NAME: "device_6_pv_2_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "57": {
+                NAME: "device_6_ac_output_power_signed",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
         }
     },
     "fe": {NAME: "msg_timestamp"},
 }
 
-# 250W Prime Charger
+_A7320_0405 = {
+    # SOLIX Smart Generator 5500 runtime message.
+    TOPIC: "param_info",
+    "a2": {NAME: "device_sn"},
+    "a3": {NAME: "paired_device_sn"},  # paired E10 (A17E1) SN
+    "a4": {NAME: "tbd_0405_a4?"},
+    "a5": {
+        BYTES: {
+            "00": {
+                NAME: "tbd_0405_a5_u16_01?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "02": {
+                NAME: "ac_dc_mode",  # 3 = AC, 1 = DC
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "04": {
+                NAME: "tbd_0405_a5_u16_03?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "a7": {NAME: "sw_version?", "values": 4},
+    "aa": {
+        BYTES: {
+            "00": {
+                NAME: "tbd_0405_aa_u32_01?",
+                TYPE: DeviceHexDataTypes.var.value,
+            },
+            "04": {
+                NAME: "tbd_0405_aa_u32_02?",
+                TYPE: DeviceHexDataTypes.var.value,
+            },
+            "08": {
+                NAME: "tbd_0405_aa_u32_03?",
+                TYPE: DeviceHexDataTypes.var.value,
+            },
+            "12": {
+                NAME: "tbd_0405_aa_u32_04?",
+                TYPE: DeviceHexDataTypes.var.value,
+            },
+            "16": {
+                NAME: "tbd_0405_aa_u16_05?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "18": {
+                NAME: "tbd_0405_aa_u16_06?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "ac": {
+        BYTES: {
+            "40": {
+                NAME: "tbd_0405_ac_u32_01?",
+                TYPE: DeviceHexDataTypes.var.value,
+            },
+            "44": {
+                NAME: "lpg_remaining_percent",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "48": {
+                NAME: "tbd_0405_ac_u32_03?",
+                TYPE: DeviceHexDataTypes.var.value,
+            },
+            "52": {
+                NAME: "lpg_remaining_lb",
+                TYPE: DeviceHexDataTypes.sile.value,
+                FACTOR: 0.1,  # lb
+            },
+            "56": {
+                NAME: "lpg_full_lb",
+                TYPE: DeviceHexDataTypes.sile.value,
+                FACTOR: 0.1,  # 100 % lb
+            },
+        }
+    },
+    "ae": {
+        BYTES: {
+            "00": {
+                NAME: "tbd_0405_ae_u16_01?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "02": {
+                NAME: "tbd_0405_ae_u16_02?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "04": {
+                NAME: "tbd_0405_ae_u16_03?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "06": {
+                NAME: "tbd_0405_ae_u16_04?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "af": {NAME: "tbd_0405_af?"},
+    "b0": {NAME: "tbd_0405_b0?"},
+    "b2": {NAME: "tbd_0405_b2?"},
+    "b3": {NAME: "tbd_0405_b3?"},
+    "b4": {NAME: "tbd_0405_b4?"},
+    "b5": {NAME: "temperature?"},
+    "b6": {NAME: "tbd_0405_b6?"},
+    "b7": {NAME: "tbd_0405_b7?"},
+    "b8": {NAME: "tbd_0405_b8?"},
+    "b9": {NAME: "tbd_0405_b9?"},
+    "ba": {NAME: "tbd_0405_ba?"},
+    "bb": {NAME: "tbd_0405_bb?"},
+    "bc": {NAME: "generator_mode"},  # 0 = quiet, 1 = eco, 2 = turbo
+    "bd": {NAME: "runtime_hours?"},
+    "be": {NAME: "tbd_0405_be?"},
+    "bf": {NAME: "tbd_0405_bf?"},
+    "c0": {NAME: "tbd_0405_c0?"},
+    "c1": {NAME: "tbd_0405_c1?"},
+    "c2": {NAME: "tbd_0405_c2?"},
+    "c3": {NAME: "tbd_0405_c3?"},
+    "c4": {NAME: "tbd_0405_c4?"},
+    "c5": {NAME: "tbd_0405_c5?"},
+    "c6": {NAME: "tbd_0405_c6?"},
+    "ca": {NAME: "tbd_0405_ca?"},
+    "cb": {NAME: "tbd_0405_cb?"},
+    "fd": {NAME: "tbd_0405_fd?"},
+    "fe": {NAME: "msg_timestamp"},
+}
+
+_A7320_0408 = {
+    # SOLIX Smart Generator 5500 extended status message.
+    TOPIC: "param_info",
+    "a2": {NAME: "device_sn"},
+    "a3": {NAME: "paired_device_sn"},
+    "a4": {NAME: "tbd_0408_a4?"},
+    "a5": {
+        BYTES: {
+            "00": {
+                NAME: "tbd_0408_a5_u16_01?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "02": {
+                NAME: "ac_dc_mode",  # 3 = AC, 1 = DC
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "04": {
+                NAME: "tbd_0408_a5_u16_03?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "ae": {
+        BYTES: {
+            "00": {
+                NAME: "tbd_0408_ae_u16_01?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "02": {
+                NAME: "tbd_0408_ae_u16_02?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "04": {
+                NAME: "tbd_0408_ae_u16_03?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "06": {
+                NAME: "tbd_0408_ae_u16_04?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "af": {NAME: "tbd_0408_af?"},
+    "b0": {NAME: "tbd_0408_b0?"},
+    "b2": {NAME: "tbd_0408_b2?"},
+    "b3": {NAME: "tbd_0408_b3?"},
+    "b4": {NAME: "tbd_0408_b4?"},
+    "b5": {NAME: "tbd_0408_b5?"},
+    "b6": {NAME: "tbd_0408_b6?"},
+    "b7": {NAME: "tbd_0408_b7?"},
+    "fd": {NAME: "tbd_0408_fd?"},
+    "fe": {NAME: "msg_timestamp"},
+}
+
 _A2345_0303 = {
+    # 250W Prime Charger
     TOPIC: "state_info",
     "a2": {
         BYTES: {
@@ -2756,6 +3186,142 @@ _A2345_0a00 = {
     "fe": {NAME: "msg_timestamp"},
 }
 
+_AS200_0421 = {
+    "a2": {
+        BYTES: {
+            "01": {
+                NAME: "device_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "20": {
+                NAME: "device_pn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+        }
+    },
+    "a3": {
+        BYTES: {
+            "04": {
+                NAME: "bat_charge_power",  # car battery charging power
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            # "08": {
+            #     NAME: "output_power",  # reverse charging power?
+            #     TYPE: DeviceHexDataTypes.sile.value,
+            # },
+        }
+    },
+    "a4": {
+        BYTES: {
+            "00": {NAME: "device_switch", TYPE: DeviceHexDataTypes.ui.value},
+            "02": {
+                NAME: "car_battery_type",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },  # 0=LiFePO4, 1=Lead Acid
+            "03": {
+                NAME: "car_battery_voltage_type",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },  # 0=12V, 1=24V
+            "05": {
+                NAME: "charge_voltage_limit",
+                TYPE: DeviceHexDataTypes.sile.value,
+                FACTOR: 0.1,
+            },
+            "07": {
+                NAME: "charge_power_limit",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "09": {
+                NAME: "output_power_limit",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "11": {
+                NAME: "active_device_timeout_minutes",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            # active device auto-off timeout (minutes): 0 (Never), 720–1440 min in 30 min steps
+            "13": {
+                NAME: "temp_unit_fahrenheit",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },  # Celsius (0) or Fahrenheit (1)
+            "14": {
+                NAME: "device_timeout_switch",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },  # Timeout (0) or Off (1)
+            "16": {
+                NAME: "device_timeout_minutes",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },  # Device auto-off timeout control (minutes): 720–1440 min in 30 min steps
+        }
+    },
+    "a6": {
+        BYTES: {
+            "02": {
+                NAME: "temperature",
+                TYPE: DeviceHexDataTypes.ui.value,
+                SIGNED: True,
+            },
+            "06": {
+                NAME: "charge_power_limit_min",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "08": {
+                NAME: "charge_power_limit_max",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "10": {
+                NAME: "output_power_limit_min",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "12": {
+                NAME: "output_power_limit_max",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "14": {
+                NAME: "charge_voltage_limit_min",
+                TYPE: DeviceHexDataTypes.sile.value,
+                FACTOR: 0.1,
+            },
+            "16": {
+                NAME: "charge_voltage_limit_max",
+                TYPE: DeviceHexDataTypes.sile.value,
+                FACTOR: 0.1,
+            },
+            "18": {
+                NAME: "battery_voltage",
+                TYPE: DeviceHexDataTypes.sile.value,
+                FACTOR: 0.1,
+            },
+        }
+    },
+    "a7": {
+        BYTES: {
+            "11": {
+                NAME: "pps_sn?",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+        }
+    },
+    "fd": {
+        BYTES: {
+            "00": {
+                NAME: "utc_timestamp",
+                TYPE: DeviceHexDataTypes.str.value,
+                LENGTH: 13,
+            },
+        }
+    },
+    "fe": {
+        BYTES: {
+            "00": {
+                NAME: "message_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+        }
+    },
+}
+
 _PLUG_TIMER_STATUS = {
     BYTES: {
         "00": {
@@ -2784,64 +3350,87 @@ _DOCK_0405 = {
     TOPIC: "param_info",
     "a2": {NAME: "device_sn"},
     "a3": {NAME: "sw_version", "values": 4},
-    "a5": {NAME: "ac_output_power_total"},
+    "a5": {NAME: "ac_output_power_signed"},
     "a6": {
-        NAME: "solarbank_ac_output_power_signed_total",
+        NAME: "device_output_power_signed_total",
         FACTOR: -1,
     },  # All SB outputs (negative is SB output)
+    "a7": {NAME: "usage_mode"},  # SB2 usage mode
+    "a8": {NAME: "unknown_0405_a8?"},
     "b3": {NAME: "utc_timestamp"},
     "b6": {
-        BYTES: {
-            "00": {
-                NAME: "solarbank_1_sn",
+        BYTES: [
+            # Field has flexible offset, depending on SN length
+            {
+                NAME: "device_1_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
-            "19": {
-                NAME: "solarbank_1_soc",
+            {
+                NAME: "device_1_type",  # 01 = A17C1, 05 = A17C5 ?
                 TYPE: DeviceHexDataTypes.ui.value,
             },
-        }
+            {
+                NAME: "device_1_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+                OFFSET: 0,  # Example for Byte offset from previous field in case of description gap
+            },
+        ]
     },
-    "b7": {NAME: "solarbank_1_ac_output_power_signed", FACTOR: -1},
+    "b7": {NAME: "device_1_ac_output_power_signed", FACTOR: -1},
     "b8": {
-        BYTES: {
-            "00": {
-                NAME: "solarbank_2_sn",
+        BYTES: [
+            # Field has flexible offset, depending on SN length
+            {
+                NAME: "device_2_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
-            "19": {
-                NAME: "solarbank_2_soc",
+            {
+                NAME: "device_2_type",  # 01 = A17C1, 05 = A17C5 ?
                 TYPE: DeviceHexDataTypes.ui.value,
             },
-        }
+            {
+                NAME: "device_2_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        ]
     },
-    "b9": {NAME: "solarbank_2_ac_output_power_signed", FACTOR: -1},
+    "b9": {NAME: "device_2_ac_output_power_signed", FACTOR: -1},
     "ba": {
-        BYTES: {
-            "00": {
-                NAME: "solarbank_3_sn",
+        BYTES: [
+            # Field has flexible offset, depending on SN length
+            {
+                NAME: "device_3_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
-            "19": {
-                NAME: "solarbank_3_soc",
+            {
+                NAME: "device_3_type",  # 01 = A17C1, 05 = A17C5 ?
                 TYPE: DeviceHexDataTypes.ui.value,
             },
-        }
+            {
+                NAME: "device_3_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        ]
     },
-    "bb": {NAME: "solarbank_3_ac_output_power_signed", FACTOR: -1},
+    "bb": {NAME: "device_3_ac_output_power_signed", FACTOR: -1},
     "bc": {
-        BYTES: {
-            "00": {
-                NAME: "solarbank_4_sn",
+        BYTES: [
+            # Field has flexible offset, depending on SN length
+            {
+                NAME: "device_4_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
-            "19": {
-                NAME: "solarbank_4_soc",
+            {
+                NAME: "device_4_type",  # 01 = A17C1, 05 = A17C5 ?
                 TYPE: DeviceHexDataTypes.ui.value,
             },
-        }
+            {
+                NAME: "device_4_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        ]
     },
-    "bd": {NAME: "solarbank_4_ac_output_power_signed", FACTOR: -1},
+    "bd": {NAME: "device_4_ac_output_power_signed", FACTOR: -1},
 }
 
 _DOCK_0420 = {
@@ -2852,94 +3441,206 @@ _DOCK_0420 = {
     "a4": {NAME: "utc_timestamp"},
     "a7": {NAME: "battery_soc_total"},  # Average SOC of all solarbank devices in system
     "a8": {NAME: "0420_unknown_1?"},
-    "a9": {NAME: "0420_unknown_2?"},
+    "a9": {NAME: "usage_mode"},  # SB usage modes
     "ab": {NAME: "grid_power_signed"},
-    "ac": {NAME: "ac_output_power_signed_total"},  # Combined output power
-    "ae": {NAME: "output_power_signed_total"},  # Combined output power
+    "ac": {NAME: "device_output_power_signed_total"},  # Combined device output power
+    "ae": {NAME: "ac_output_power"},  # Dock output power to home
     "af": {NAME: "home_demand_total"},  # Total across all devices in system
     "b0": {NAME: "pv_power_total"},  # Total across all devices in system
-    "b1": {
-        NAME: "solarbank_ac_output_power_signed_total",
-        FACTOR: -1,
-    },  # All SB outputs (negative is SB output)
+    "b1": {NAME: "battery_power_signed_total"},
     "b3": {
         BYTES: {
             "00": {
-                NAME: "solarbank_1_sn",
+                NAME: "device_1_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
+            "18": {
+                NAME: "device_1_battery_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
             "22": {
-                NAME: "solarbank_1_soc",
+                NAME: "device_1_soc",
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "23": {
+                NAME: "device_1_pv_1_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "27": {
+                NAME: "device_1_pv_2_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "31": {
+                NAME: "device_1_pv_3_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "35": {
+                NAME: "device_1_pv_4_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "39": {
+                NAME: "device_1_pv_other_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
             "43": {
-                NAME: "solarbank_1_exp_packs?",
+                NAME: "device_1_exp_packs",
                 TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "44": {
+                NAME: "device_1_pv_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
             },
         }
     },
     "b4": {
         BYTES: {
             "00": {
-                NAME: "solarbank_2_sn",
+                NAME: "device_2_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
+            "18": {
+                NAME: "device_2_battery_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
             "22": {
-                NAME: "solarbank_2_soc",
+                NAME: "device_2_soc",
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "23": {
+                NAME: "device_2_pv_1_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "27": {
+                NAME: "device_2_pv_2_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "31": {
+                NAME: "device_2_pv_3_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "35": {
+                NAME: "device_2_pv_4_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "39": {
+                NAME: "device_2_pv_other_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
             "43": {
-                NAME: "solarbank_2_exp_packs?",
+                NAME: "device_2_exp_packs",
                 TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "44": {
+                NAME: "device_2_pv_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
             },
         }
     },
     "b5": {
         BYTES: {
             "00": {
-                NAME: "solarbank_3_sn",
+                NAME: "device_3_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
+            "18": {
+                NAME: "device_3_battery_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
             "22": {
-                NAME: "solarbank_3_soc",
+                NAME: "device_3_soc",
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "23": {
+                NAME: "device_3_pv_1_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "27": {
+                NAME: "device_3_pv_2_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "31": {
+                NAME: "device_3_pv_3_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "35": {
+                NAME: "device_3_pv_4_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "39": {
+                NAME: "device_3_pv_other_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
             "43": {
-                NAME: "solarbank_3_exp_packs?",
+                NAME: "device_3_exp_packs",
                 TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "44": {
+                NAME: "device_3_pv_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
             },
         }
     },
     "b6": {
         BYTES: {
             "00": {
-                NAME: "solarbank_4_sn",
+                NAME: "device_4_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
+            "18": {
+                NAME: "device_4_battery_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
             "22": {
-                NAME: "solarbank_4_soc",
+                NAME: "device_4_soc",
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "23": {
+                NAME: "device_4_pv_1_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "27": {
+                NAME: "device_4_pv_2_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "31": {
+                NAME: "device_4_pv_3_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "35": {
+                NAME: "device_4_pv_4_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "39": {
+                NAME: "device_4_pv_other_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
             "43": {
-                NAME: "solarbank_4_exp_packs?",
+                NAME: "device_4_exp_packs",
                 TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "44": {
+                NAME: "device_4_pv_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
             },
         }
     },
     "c1": {NAME: "main_device_sn?"},
-    "c2": {NAME: "pv_power_3rd_party?"},
-    "c3": {NAME: "0420_timestamp_c3?"},
-    "c4": {NAME: "0420_timestamp_c4?"},
+    "c2": {NAME: "pv_power_3rd_party"},
+    "c3": {NAME: "backup_start_timestamp"},
+    "c4": {NAME: "backup_end_timestamp"},
 }
 
 _DOCK_0421 = {
     # multisystem message
     TOPIC: "state_info",
-    "a4": {NAME: "max_load_total"},
+    "a4": {NAME: "max_load_total"},  # user applied max load limit across all devices
     "a5": {NAME: "ac_input_limit_total"},
-    "a6": {NAME: "max_load_limit_total"},
+    "a6": {
+        NAME: "max_load_limit_total"
+    },  # system defined limit based on given installation
     "a7": {NAME: "battery_soc_total"},  # Average SOC of all solarbank devices in system
     "ac": {NAME: "max_soc?"},
+    "ae": {NAME: "usage_mode"},  # SB usage modes
     "fc": {NAME: "device_sn"},
     "fd": {NAME: "local_timestamp"},
     "fe": {NAME: "utc_timestamp"},
@@ -2952,14 +3653,145 @@ _DOCK_0428 = {
     "a3": {NAME: "local_timestamp"},
     "a4": {NAME: "utc_timestamp"},
     "a5": {NAME: "battery_soc_total"},  # Average SOC of all solarbanks
-    "a6": {NAME: "0428_unknown_a6?"},
-    "ac": {NAME: "pv_power_total"},
+    "a6": {NAME: "usage_mode"},  # SB usage modes
+    "a7": {NAME: "home_load_default"},  # default home load
+    "ab": {NAME: "pv_power_total"},
+    "b1": {NAME: "device_output_power_signed_total"},
     "b5": {NAME: "battery_power_signed_total"},
     "bc": {NAME: "0428_unknown_bc?"},
+    "bf": {
+        BYTES: {
+            "00": {
+                NAME: "device_1_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "18": {
+                NAME: "device_1_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "19": {
+                NAME: "device_1_pv_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "23": {
+                NAME: "device_1_pv_1_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "27": {
+                NAME: "device_1_pv_2_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "31": {
+                NAME: "device_1_pv_3_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "35": {
+                NAME: "device_1_pv_4_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+        },
+    },
+    "c0": {
+        BYTES: {
+            "00": {
+                NAME: "device_2_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "18": {
+                NAME: "device_2_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "19": {
+                NAME: "device_2_pv_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "23": {
+                NAME: "device_2_pv_1_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "27": {
+                NAME: "device_2_pv_2_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "31": {
+                NAME: "device_2_pv_3_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "35": {
+                NAME: "device_2_pv_4_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+        },
+    },
+    "c1": {
+        BYTES: {
+            "00": {
+                NAME: "device_3_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "18": {
+                NAME: "device_3_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "19": {
+                NAME: "device_3_pv_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "23": {
+                NAME: "device_3_pv_1_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "27": {
+                NAME: "device_3_pv_2_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "31": {
+                NAME: "device_3_pv_3_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "35": {
+                NAME: "device_3_pv_4_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+        },
+    },
+    "c2": {
+        BYTES: {
+            "00": {
+                NAME: "device_4_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "18": {
+                NAME: "device_4_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "19": {
+                NAME: "device_4_pv_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "23": {
+                NAME: "device_4_pv_1_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "27": {
+                NAME: "device_4_pv_2_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "31": {
+                NAME: "device_4_pv_3_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+            "35": {
+                NAME: "device_4_pv_4_power",
+                TYPE: DeviceHexDataTypes.sfle.value,
+            },
+        },
+    },
+    "c9": {NAME: "home_demand_total"},  # Total across all devices in system
     "d9": {
         BYTES: {
             "00": {
-                NAME: "solarbank_1_sn",
+                NAME: "device_1_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
         }
@@ -2967,7 +3799,7 @@ _DOCK_0428 = {
     "da": {
         BYTES: {
             "00": {
-                NAME: "solarbank_2_sn",
+                NAME: "device_2_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
         }
@@ -2975,7 +3807,7 @@ _DOCK_0428 = {
     "db": {
         BYTES: {
             "00": {
-                NAME: "solarbank_3_sn",
+                NAME: "device_3_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
         }
@@ -2983,7 +3815,7 @@ _DOCK_0428 = {
     "dc": {
         BYTES: {
             "00": {
-                NAME: "solarbank_4_sn",
+                NAME: "device_4_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
         }
@@ -3009,7 +3841,7 @@ _EV_CHARGER_0405 = {
     TOPIC: "param_info",
     "a2": {NAME: "unknown_limit?"},
     # "a3": {NAME: "ocpp_connect_status?"},  # disconnected(0), connecting(1), connected(2)
-    "a3": {NAME: "plug_lock_switch"},  # Off(1), On(2)
+    "a3": {NAME: "plug_lock_switch"},  # On (1), Off (2) !
     "a4": {NAME: "auto_start_switch"},  # Off (0), On (1)
     "a8": {
         NAME: "max_evcharge_current",
@@ -3053,7 +3885,7 @@ _EV_CHARGER_0405 = {
     "e2": {NAME: "plug_status"},  # Disconnected (0), Connected (1)
     "e3": {NAME: "ev_charger_status"},
     # Standby(0), Preparing(1), Charging(2), Charger_Paused(3), Vehicle_Paused(4), Completed (5), Reserving(6), Disabled(7), Error(8)
-    "e6": {NAME: "schedule_switch"},  # on (1), off (2)
+    "e6": {NAME: "schedule_switch"},  # on (1), off (2) !
     "e7": {NAME: "week_start_time", SIGNED: False},  # sile: hour * 256 + sec
     "e8": {NAME: "week_end_time", SIGNED: False},  # sile: hour * 256 + sec
     "e9": {NAME: "weekend_start_time", SIGNED: False},  # sile: hour * 256 + sec
@@ -3126,7 +3958,7 @@ _X1_JSON = {
         "gp": {NAME: "grid_power_signed"},  # 0 W
         "g2bp": {NAME: "grid_to_battery_power"},  # 0 W
         "g2lp": {NAME: "grid_to_home_power"},  # 0 W
-        "lp": {NAME: "home_load"},  # 650 W
+        "lp": {NAME: "ac_output_power"},  # 650 W
         "d2bp": {NAME: "generator_to_battery_power"},
         "d2lp": {NAME: "generator_to_home_power"},
         "dp": {NAME: "generator_power"},
@@ -3141,8 +3973,8 @@ _X1_JSON = {
         "b2ge": {NAME: "grid_discharged_today", FACTOR: 0.001},  # 40.09 Wh
         "g2be": {NAME: "grid_charged_today", FACTOR: 0.001},  # 0 Wh
         "g2le": {NAME: "grid_consumption_today", FACTOR: 0.001},  # 54 Wh
-        "fge": {NAME: "grid_export_today", FACTOR: 0.001},
-        "tge": {NAME: "grid_import_today", FACTOR: 0.001},
+        "fge": {NAME: "grid_import_today", FACTOR: 0.001},
+        "tge": {NAME: "grid_export_today", FACTOR: 0.001},
         "le": {NAME: "home_consumption_today", FACTOR: 0.001},  # 13241.26 Wh
         "de": {NAME: "generator_energy_today", FACTOR: 0.001},
         "d2be": {NAME: "generator_charged_today", FACTOR: 0.001},
@@ -3176,10 +4008,28 @@ _X1_JSON = {
 _PP_JSON = {
     "localtime": {NAME: "local_datetime"},
     "data": {
+        "sn": {NAME: "device_sn"},
+        "b1sn": {NAME: "device_sn"},
+        "wf": {NAME: "wifi_name"},
+        "mv": {NAME: "sw_version"},  # v1.5.7
+        "mdv": {NAME: "hw_version"},  # v0.2.3.1
+        "90asn": {NAME: "device_1_sn"},
+        "ppsapn": {NAME: "device_1_pn"},
+        "90av": {NAME: "device_1_sw_version"},  # "v3.5.6"
+        "90as": {NAME: "device_1_status"},  # 2
+        "90asoc": {NAME: "device_1_soc"},  # 15
+        "90bsn": {NAME: "device_2_sn"},
+        "ppsbpn": {NAME: "device_2_pn"},
+        "90bv": {NAME: "device_2_sw_version"},  # "v3.5.6"
+        "90bs": {NAME: "device_2_status"},  # 2
+        "90bsoc": {NAME: "device_2_soc"},  # 16
         # power values
+        "mcp": {NAME: "max_charge_power"},  # 8000 W
         "b2lp": {NAME: "battery_to_home_power"},  # 0 W
         "b2gp": {NAME: "battery_to_grid_power"},  # 0 W
         "bp": {NAME: "battery_power_signed", FACTOR: -1},  # -2296 W = charging
+        "bcp": {NAME: "bat_charge_power", FACTOR: -1},  # -226 W = charging
+        "bdcp": {NAME: "bat_discharge_power"},  # 111 W
         "pp": {NAME: "photovoltaic_power"},  # 0 W
         "p2lp": {NAME: "pv_to_home_power"},  # 0 W
         "p2bp": {NAME: "pv_to_battery_power"},  # 0 W
@@ -3187,12 +4037,19 @@ _PP_JSON = {
         "gp": {NAME: "grid_power_signed"},  # 3705 W
         "g2bp": {NAME: "grid_to_battery_power"},  # 2296 W
         "g2lp": {NAME: "grid_to_home_power"},  # 1409 W
-        "lp": {NAME: "home_demand"},  # 1409 W
+        "lp": {NAME: "ac_output_power"},  # 1409 W
         "mpp": {NAME: "micro_inverter_power"},  # 0 W
+        "op": {NAME: "other_power"},  # 0 W
+        "o2lp": {NAME: "other_to_home_power"},  # 0 W
+        "o2pp": {NAME: "other_to_pv_power?"},  # 0 W
+        "gmp": {NAME: "max_load_power?"},  # 4800 W
+        # disaster protection
+        "dpp": {NAME: "disaster_protection_plan_{x}"},  # list with mappings
+        "dps": {NAME: "disaster_protection_status?"},  # 0
         # status
-        "ws": {NAME: "working_status"},  # 0 = standby, 1 = running
+        "ws": {NAME: "working_status?"},  # 0 = standby, 1 = running
         "m": {NAME: "mode"},  # (0 = off, 1 = on, 2 = auto)
-        "gs": {NAME: "grid_status"},  # (0 = offline, 1 = online)
+        "gs": {NAME: "grid_status?"},  # (0 = offline, 1 = online)
         "bs": {  # 0: Standby; 1: Charging; 2: Discharging
             NAME: "battery_status"
         },
@@ -3201,17 +4058,42 @@ _PP_JSON = {
         },
         "soc": {NAME: "battery_soc"},  # 62 %
         "b1t": {NAME: "battery_1_temperature"},
-        "bc": {NAME: "pps_count"},  # 2
+        "bc": {NAME: "pps_count?"},  # 2
+        "90s": {NAME: "pps_count"},  # 2
         "bds": {
-            NAME: "pps_{x}_data"
+            NAME: "device_{x}_data"
         },  # list with PPS data dict, eg {"sn": <pps_sn>,"soc":61,"power":-1148,"error":0}
-        "cp": {NAME: "charge_target_soc?"},  # %
+        "cp": {NAME: "battery_soc_total?"},  # %
         "pu": {NAME: "power_usage_mode?"},
         "mps": {NAME: "micro_power_setting?"},
-        "tu": {NAME: "msg_timestamp?"},
-        "tgp": {NAME: "grid_power_signed?"},
-        "tlp": {NAME: "home_demand?"},
-        "tpp": {NAME: "pv_power?"},
+        "tpp": {NAME: "pv_power_total?"},  # 3045970
+        "tgp": {NAME: "grid_power_signed_total?"},  # 3045970
+        "tlp": {NAME: "home_load_total?"},  # 50620729
+        "tsp": {NAME: "battery_power_total?"},  # 50620729
+        # daily energies in Wh?
+        "pe": {NAME: "pv_yield_today", FACTOR: 0.001},  # 6293 Wh
+        "p2le": {NAME: "pv_consumption_today", FACTOR: 0.001},  # 4771 Wh
+        "p2be": {NAME: "pv_charge_today", FACTOR: 0.001},  # 1522 Wh
+        "p2ge": {NAME: "pv_export_today", FACTOR: 0.001},  # 24.98 Wh
+        "bdce": {NAME: "charged_energy_today", FACTOR: 0.001},  # 2853 Wh
+        "bdde": {NAME: "discharged_energy_today", FACTOR: 0.001},  # 11794 Wh
+        "b2le": {NAME: "battery_consumption_today", FACTOR: 0.001},  # 11794 Wh
+        "b2ge": {NAME: "grid_discharged_today", FACTOR: 0.001},  # 40.09 Wh
+        "g2be": {NAME: "grid_charged_today", FACTOR: 0.001},  # 1331 Wh
+        "g2le": {NAME: "grid_consumption_today", FACTOR: 0.001},  # 87889 Wh
+        "fge": {NAME: "grid_import_today", FACTOR: 0.001},  # 89220 Wh
+        "tge": {NAME: "grid_export_today", FACTOR: 0.001},  # 3 Wh
+        "le": {NAME: "home_consumption_today", FACTOR: 0.001},  # 104452 Wh
+        "de": {NAME: "generator_energy_today", FACTOR: 0.001},
+        "d2be": {NAME: "generator_charged_today", FACTOR: 0.001},
+        "d2le": {NAME: "generator_consumed_today", FACTOR: 0.001},
+        "o2le": {NAME: "other_consumption_today", FACTOR: 0.001},
+        "o2pe": {NAME: "other_pv_yield_today", FACTOR: 0.001},
+        "oe": {NAME: "other_energy_today", FACTOR: 0.001},
+        # aggregated energies in Wh?
+        "pae": {NAME: "pv_yield", FACTOR: 0.001},  # 3045970 Wh
+        "bac": {NAME: "charged_energy", FACTOR: 0.001},  # 12286143 Wh
+        "bad": {NAME: "discharged_energy", FACTOR: 0.001},  # 8033557 Wh
     },
 }
 
@@ -3220,6 +4102,14 @@ _PP_JSON = {
 SOLIXMQTTMAP: Final[dict] = {
     # PPS C300 AC
     "A1722": {
+        "0044": CMD_AC_CHARGE_LIMIT  # AC Recharge Limit: 100, 200, 300, 330 W
+        | {
+            "a2": {
+                **CMD_AC_CHARGE_LIMIT["a2"],
+                VALUE_OPTIONS: [100, 200, 300, 330],
+            }
+        },
+        "004a": CMD_AC_OUTPUT_SWITCH,  # AC output switch: Disabled (0) or Enabled (1)
         "004b": CMD_DC_OUTPUT_SWITCH,  # DC output switch: Disabled (0) or Enabled (1)
         "004f": CMD_LIGHT_MODE  # LED mode: Off (0), Low (1), Medium (2), High (3)
         | {
@@ -3237,6 +4127,14 @@ SOLIXMQTTMAP: Final[dict] = {
     },
     # PPS C300X AC
     "A1723": {
+        "0044": CMD_AC_CHARGE_LIMIT  # AC Recharge Limit: 100, 200, 300, 330 W
+        | {
+            "a2": {
+                **CMD_AC_CHARGE_LIMIT["a2"],
+                VALUE_OPTIONS: [100, 200, 300, 330],
+            }
+        },
+        "004a": CMD_AC_OUTPUT_SWITCH,  # AC output switch: Disabled (0) or Enabled (1)
         "004b": CMD_DC_OUTPUT_SWITCH,  # DC output switch: Disabled (0) or Enabled (1)
         "004f": CMD_LIGHT_MODE  # LED mode: Off (0), Low (1), Medium (2), High (3)
         | {
@@ -3251,6 +4149,17 @@ SOLIXMQTTMAP: Final[dict] = {
         "0405": _A1722_0405,
         # Interval: Irregular, triggered on app actions, no fixed interval
         "0830": _PPS_VERSIONS_0830,
+    },
+    # SOLIX C200(X) A1725
+    "A1725": {
+        "0045": CMD_DEVICE_TIMEOUT_MIN,  # Device timeout: 0 (Never), 30, 60, 120, 240, 360, 720, 1440 minutes
+        "0046": CMD_DISPLAY_TIMEOUT_SEC,  # Options in seconds: 20, 30, 60, 300, 1800 seconds
+        "004c": CMD_DISPLAY_MODE,  # Display brightness: Low (1), Medium (2), High (3)
+        "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
+        "0052": CMD_DISPLAY_SWITCH,  # Display switch: Disabled (0) or Enabled (1)
+        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
+        "0401": _A1725_0401,  # Interval: Irregular, triggered on app/device actions
+        "0405": _A1725_0405,  # Interval: ~3-5 seconds, but only with realtime trigger
     },
     # PPS C300 DC
     "A1726": {
@@ -3269,12 +4178,24 @@ SOLIXMQTTMAP: Final[dict] = {
                 VALUE_OPTIONS: {"off": 0, "low": 1, "medium": 2, "high": 3},
             },
         },
+        "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
         "0052": CMD_DISPLAY_SWITCH,  # Display switch: Disabled (0) or Enabled (1)
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
         "0401": _A1728_0401,  # Interval: Irregular, triggered on app/device actions, no fixed interval
         "0404": _A1728_0404,  # Interval: Irregular, triggered on app action, no fixed interval
         "0405": _A1728_0405,  # Interval: ~3-5 seconds, but only with realtime trigger
         "0830": _PPS_VERSIONS_0830,  # Interval: Irregular, triggered on app actions, no fixed interval
+    },
+    # SOLIX C200 DC A1727
+    "A1727": {
+        "0045": CMD_DEVICE_TIMEOUT_MIN,  # Device timeout: 0 (Never), 30, 60, 120, 240, 360, 720, 1440 minutes
+        "0046": CMD_DISPLAY_TIMEOUT_SEC,  # Options in seconds: 20, 30, 60, 300, 1800 seconds
+        "004c": CMD_DISPLAY_MODE,  # Display brightness: Low (1), Medium (2), High (3)
+        "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
+        "0052": CMD_DISPLAY_SWITCH,  # Display switch: Disabled (0) or Enabled (1)
+        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
+        "0401": _A1725_0401,  # Interval: Irregular, triggered on app/device actions
+        "0405": _A1725_0405,  # Interval: ~3-5 seconds, but only with realtime trigger
     },
     # PPS C300X DC
     "A1728": {
@@ -3293,6 +4214,7 @@ SOLIXMQTTMAP: Final[dict] = {
                 VALUE_OPTIONS: {"off": 0, "low": 1, "medium": 2, "high": 3},
             },
         },
+        "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
         "0052": CMD_DISPLAY_SWITCH,  # Display switch: Disabled (0) or Enabled (1)
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
         "0401": _A1728_0401,  # Interval: Irregular, triggered on app/device actions, no fixed interval
@@ -3300,14 +4222,26 @@ SOLIXMQTTMAP: Final[dict] = {
         "0405": _A1728_0405,  # Interval: ~3-5 seconds, but only with realtime trigger
         "0830": _PPS_VERSIONS_0830,  # Interval: Irregular, triggered on app actions, no fixed interval
     },
+    # SOLIX C200X DC A1729
+    "A1729": {
+        "0045": CMD_DEVICE_TIMEOUT_MIN,  # Device timeout: 0 (Never), 30, 60, 120, 240, 360, 720, 1440 minutes
+        "0046": CMD_DISPLAY_TIMEOUT_SEC,  # Options in seconds: 20, 30, 60, 300, 1800 seconds
+        "004c": CMD_DISPLAY_MODE,  # Display brightness: Low (1), Medium (2), High (3)
+        "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
+        "0052": CMD_DISPLAY_SWITCH,  # Display switch: Disabled (0) or Enabled (1)
+        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
+        "0401": _A1725_0401,  # Interval: Irregular, triggered on app/device actions
+        "0405": _A1729_0405,  # Interval: ~3-5 seconds, but only with realtime trigger
+        "0830": _PPS_VERSIONS_0830,  # Interval: Irregular, triggered on app actions, no fixed interval
+    },
     # PPS C1000(X) + B1000 Extension
     "A1761": {
-        "0044": CMD_DEVICE_MAX_LOAD  # TODO: Range to be confirmed: Range: 100-2000 W, Step: 100 W
+        "0044": CMD_AC_CHARGE_LIMIT
         | {
             "a2": {
-                **CMD_DEVICE_MAX_LOAD["a2"],
+                **CMD_AC_CHARGE_LIMIT["a2"],
                 VALUE_MIN: 100,
-                VALUE_MAX: 2000,
+                VALUE_MAX: 1000,
                 VALUE_STEP: 100,
             }
         },
@@ -3450,7 +4384,7 @@ SOLIXMQTTMAP: Final[dict] = {
             },
             SolixMqttCommands.display_timeout_seconds: CMD_COMMON_V2
             | {
-                "a4": {  # TODO: Find correct status field in message group
+                "a4": {
                     NAME: "set_display_timeout_sec",  # 0 (Never), 10, 20, 30, 60, 300, 1800
                     TYPE: DeviceHexDataTypes.sile.value,
                     STATE_NAME: "display_timeout_seconds",
@@ -3500,19 +4434,137 @@ SOLIXMQTTMAP: Final[dict] = {
         "0101": {
             # AC command group
             COMMAND_LIST: [
+                SolixMqttCommands.ac_output_switch,  # field a2
+                SolixMqttCommands.ac_output_timeout_seconds,  # field a3
                 SolixMqttCommands.ac_charge_limit,  # field a4
+                SolixMqttCommands.ac_output_mode_select,  # field a6
             ],
+            SolixMqttCommands.ac_output_switch: CMD_COMMON_V2
+            | {
+                "a2": {
+                    NAME: "set_ac_output_switch",  # Disable (0) | Enable (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "ac_output_power_switch",
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                },
+            },
             SolixMqttCommands.ac_charge_limit: CMD_COMMON_V2
             | {
                 "a4": {
-                    NAME: "set_ac_input_limit",  # in W; min: 100, max: 2400, step: 100
+                    NAME: "set_ac_input_limit",  # in W; min: 200, max: 1800-2400, step: 100
                     TYPE: DeviceHexDataTypes.sile.value,
                     STATE_NAME: "ac_input_limit",
-                    VALUE_MIN: 100,
-                    VALUE_MAX: 2400,
+                    VALUE_MIN: 200,
+                    VALUE_MAX: 1800,  # lowest limit for all variants
+                    VALUE_MAX_STATE: "ac_input_limit_max",  # adopt limit based on device variant
                     VALUE_STEP: 100,
                 },
             },
+            SolixMqttCommands.ac_output_timeout_seconds: CMD_COMMON_V2
+            | {
+                "a3": {
+                    NAME: "set_ac_output_timeout_seconds",  # Timeout seconds, custom range: 0-86400, step 300
+                    TYPE: DeviceHexDataTypes.var.value,
+                    STATE_NAME: "ac_output_timeout_seconds",
+                    VALUE_MIN: 0,
+                    VALUE_MAX: 86400,
+                    VALUE_STEP: 300,
+                },
+            },
+            SolixMqttCommands.ac_output_mode_select: CMD_COMMON_V2
+            | {
+                "a6": {
+                    NAME: "set_ac_output_mode",  # Normal (0), Smart (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "ac_output_mode",
+                    VALUE_OPTIONS: {"normal": 0, "smart": 1},
+                },
+            },
+        },
+        "0102": {
+            # DC command group
+            COMMAND_LIST: [
+                SolixMqttCommands.dc_output_switch,  # field a2
+                SolixMqttCommands.dc_12v_output_mode_select,  # field a4
+            ],
+            SolixMqttCommands.dc_output_switch: CMD_COMMON_V2
+            | {
+                "a2": {
+                    NAME: "set_dc_output_switch",  # Disable (0) | Enable (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "dc_output_power_switch",
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                },
+            },
+            SolixMqttCommands.dc_12v_output_mode_select: CMD_COMMON_V2
+            | {
+                "a4": {
+                    NAME: "set_dc_12v_output_mode",  # Normal (0), Smart (0)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "dc_12v_output_mode",
+                    VALUE_OPTIONS: {"normal": 0, "smart": 1},
+                },
+            },
+        },
+        "0103": {
+            # Other command group
+            COMMAND_LIST: [
+                SolixMqttCommands.display_switch,  # field a2
+                SolixMqttCommands.display_mode_select,  # field a3
+                SolixMqttCommands.display_timeout_seconds,  # field a4
+                SolixMqttCommands.device_timeout_minutes,  # field a6
+                SolixMqttCommands.port_memory_switch,  # field a8
+                SolixMqttCommands.soc_limits,  # field aa, ab
+            ],
+            SolixMqttCommands.display_switch: CMD_COMMON_V2
+            | {
+                "a2": {
+                    NAME: "set_display_switch",  # Off (0), On (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "display_switch",
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                },
+            },
+            SolixMqttCommands.display_mode_select: CMD_COMMON_V2
+            | {
+                "a3": {
+                    NAME: "set_display_mode",  # Low (1), Medium (2), High (3)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "display_mode",
+                    VALUE_OPTIONS: {"low": 1, "medium": 2, "high": 3},
+                },
+            },
+            SolixMqttCommands.display_timeout_seconds: CMD_COMMON_V2
+            | {
+                "a4": {
+                    NAME: "set_display_timeout_sec",  # 0 (Never), 10, 20, 30, 60, 300, 1800
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    STATE_NAME: "display_timeout_seconds",
+                    VALUE_OPTIONS: [0, 10, 20, 30, 60, 300, 1800],
+                },
+            },
+            SolixMqttCommands.device_timeout_minutes: CMD_COMMON_V2
+            | {
+                "a6": {
+                    NAME: "set_device_timeout_min",  # 0 (Never), 30, 60, 120, 240, 360, 720, 1440
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    STATE_NAME: "device_timeout_minutes",
+                    VALUE_OPTIONS: [0, 30, 60, 120, 240, 360, 720, 1440],
+                },
+            },
+            SolixMqttCommands.port_memory_switch: CMD_COMMON_V2
+            | {
+                "a8": {
+                    NAME: "set_port_memory_switch",  # Off (0), On (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "port_memory_switch",
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                },
+            },
+            SolixMqttCommands.soc_limits: CMD_SOC_LIMITS_V2,
+            # Contains fields aa ab for the limits
+            # aa = max_soc: 80, 85, 90, 95, 100 %
+            # ab = min_soc: 1, 5, 10, 15, 20 %
         },
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0421": _A1783_0421,
@@ -3523,13 +4575,28 @@ SOLIXMQTTMAP: Final[dict] = {
     },
     # PPS F2000
     "A1780": {
-        # "0044": CMD_DEVICE_MAX_LOAD,  # TODO: Add supported values or options/range?
+        "0044": CMD_AC_CHARGE_LIMIT  # in W; min: 100, max: 1440, step: 100
+        | {
+            "a2": {
+                **CMD_AC_CHARGE_LIMIT["a2"],
+                VALUE_MIN: 100,
+                VALUE_MAX: 1440,
+                VALUE_STEP: 100,
+            }
+        },
+        "0045": CMD_DEVICE_TIMEOUT_MIN,  # Options in minutes: 0 (Never), 30, 60, 120, 240, 360, 720, 1440
+        "0046": CMD_DISPLAY_TIMEOUT_SEC,  # Options in seconds: 20, 30, 60, 300, 1800 seconds
         "004a": CMD_AC_OUTPUT_SWITCH,  # AC output switch: Disabled (0) or Enabled (1)
         "004b": CMD_DC_OUTPUT_SWITCH,  # DC output switch: Disabled (0) or Enabled (1)
+        "004c": CMD_DISPLAY_MODE,  # Display brightness: Off (0), Low (1), Medium (2), High (3)
+        "004f": CMD_LIGHT_MODE,  # LED mode: Off (0), Low (1), Medium (2), High (3), Blinking (4)
+        "0052": CMD_DISPLAY_SWITCH,  # Display switch: Disabled (0) or Enabled (1)
         "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0405": _A1780_0405,
+        # Interval: irregular, triggerd by wifi signal change?
+        "0407": _PPS_0407,
         # Interval: ??
         "0408": _A1780_0408,
         # Interval: Irregular, triggered on app actions, no fixed interval
@@ -3537,13 +4604,28 @@ SOLIXMQTTMAP: Final[dict] = {
     },
     # PPS F2000 Plus
     "A1780P": {
-        # "0044": CMD_DEVICE_MAX_LOAD,  # TODO: Add supported values or options/range?
+        "0044": CMD_AC_CHARGE_LIMIT  # in W; min: 100, max: 1440, step: 100
+        | {
+            "a2": {
+                **CMD_AC_CHARGE_LIMIT["a2"],
+                VALUE_MIN: 100,
+                VALUE_MAX: 1440,
+                VALUE_STEP: 100,
+            }
+        },
+        "0045": CMD_DEVICE_TIMEOUT_MIN,  # Options in minutes: 0 (Never), 30, 60, 120, 240, 360, 720, 1440
+        "0046": CMD_DISPLAY_TIMEOUT_SEC,  # Options in seconds: 20, 30, 60, 300, 1800 seconds
         "004a": CMD_AC_OUTPUT_SWITCH,  # AC output switch: Disabled (0) or Enabled (1)
         "004b": CMD_DC_OUTPUT_SWITCH,  # DC output switch: Disabled (0) or Enabled (1)
+        "004c": CMD_DISPLAY_MODE,  # Display brightness: Off (0), Low (1), Medium (2), High (3)
+        "004f": CMD_LIGHT_MODE,  # LED mode: Off (0), Low (1), Medium (2), High (3), Blinking (4)
+        "0052": CMD_DISPLAY_SWITCH,  # Display switch: Disabled (0) or Enabled (1)
         "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0405": _A1780_0405,
+        # Interval: irregular, triggerd by wifi signal change?
+        "0407": _PPS_0407,
         # Interval: ??
         "0408": _A1780_0408,
         # Interval: Irregular, triggered on app actions, no fixed interval
@@ -3551,12 +4633,13 @@ SOLIXMQTTMAP: Final[dict] = {
     },
     # PPS F3800
     "A1790": {
-        "0044": CMD_DEVICE_MAX_LOAD  # Range: 200-1800 W, Step: 100 W
+        "0044": CMD_AC_CHARGE_LIMIT  # Range: 100-1800 W, Step: 100 W
         | {
             "a2": {
-                **CMD_DEVICE_MAX_LOAD["a2"],
-                VALUE_MIN: 200,
+                **CMD_AC_CHARGE_LIMIT["a2"],
+                VALUE_MIN: 100,
                 VALUE_MAX: 1800,
+                VALUE_MAX_STATE: "ac_charge_limit_max",  # adopt limit based on device variant
                 VALUE_STEP: 100,
             }
         },
@@ -3574,6 +4657,8 @@ SOLIXMQTTMAP: Final[dict] = {
         "0079": CMD_PORT_MEMORY_SWITCH,  # Port Memory switch: Disabled (0) or Enabled (1)
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0405": _A1790_0405,
+        # Interval: irregular, triggerd by wifi signal change?
+        "0407": _PPS_0407,
         # Interval: ??
         "040a": _A1790_040a,
         # Interval: ??
@@ -3587,12 +4672,13 @@ SOLIXMQTTMAP: Final[dict] = {
     },
     # PPS F3800 Plus
     "A1790P": {
-        "0044": CMD_DEVICE_MAX_LOAD  # Range: 200-1800 W, Step: 100 W
+        "0044": CMD_AC_CHARGE_LIMIT  # Range: 100-1800 W, Step: 100 W
         | {
             "a2": {
-                **CMD_DEVICE_MAX_LOAD["a2"],
-                VALUE_MIN: 200,
+                **CMD_AC_CHARGE_LIMIT["a2"],
+                VALUE_MIN: 100,
                 VALUE_MAX: 1800,
+                VALUE_MAX_STATE: "ac_charge_limit_max",  # adopt limit based on device variant
                 VALUE_STEP: 100,
             }
         },
@@ -3610,6 +4696,8 @@ SOLIXMQTTMAP: Final[dict] = {
         "0079": CMD_PORT_MEMORY_SWITCH,  # Enabled (1), Disabled (0)
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0405": _A1790_0405,
+        # Interval: irregular, triggerd by wifi signal change?
+        "0407": _PPS_0407,
         # Interval: ??
         "040a": _A1790_040a,
         # Interval: ??
@@ -3624,7 +4712,165 @@ SOLIXMQTTMAP: Final[dict] = {
     # Solarbank PPS F3000
     "A1782": {
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages
-        # Interval: ~3-5 seconds, but only with realtime trigger
+        "0101": {
+            # AC command group
+            COMMAND_LIST: [
+                SolixMqttCommands.ac_output_switch,  # field a2
+                SolixMqttCommands.ac_output_timeout_seconds,  # field a3
+                SolixMqttCommands.ac_charge_limit,  # field a4
+                SolixMqttCommands.ac_output_mode_select,  # field a6
+            ],
+            SolixMqttCommands.ac_output_switch: CMD_COMMON_V2
+            | {
+                "a2": {
+                    NAME: "set_ac_output_switch",  # Disable (0) | Enable (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "ac_output_power_switch",
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                },
+            },
+            SolixMqttCommands.ac_output_timeout_seconds: CMD_COMMON_V2
+            | {
+                "a3": {
+                    NAME: "set_ac_output_timeout_seconds",  # Timeout seconds, custom range: 0-86400, step 300
+                    TYPE: DeviceHexDataTypes.var.value,
+                    STATE_NAME: "ac_output_timeout_seconds",
+                    VALUE_MIN: 0,
+                    VALUE_MAX: 86400,
+                    VALUE_STEP: 300,
+                },
+            },
+            SolixMqttCommands.ac_charge_limit: CMD_COMMON_V2
+            | {
+                "a4": {
+                    NAME: "set_ac_input_limit",  # in W; min: 200, max: 1800, step: 100
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    STATE_NAME: "ac_input_limit",
+                    VALUE_MIN: 200,
+                    VALUE_MAX: 1800,
+                    VALUE_MAX_STATE: "ac_input_limit_max",
+                    VALUE_STEP: 100,
+                },
+            },
+            SolixMqttCommands.ac_output_mode_select: CMD_COMMON_V2
+            | {
+                "a6": {
+                    NAME: "set_ac_output_mode",  # Normal (0), Smart (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "ac_output_mode",
+                    VALUE_OPTIONS: {"normal": 0, "smart": 1},
+                },
+            },
+        },
+        "0102": {
+            # DC command group
+            COMMAND_LIST: [
+                SolixMqttCommands.dc_output_switch,  # field a2
+                SolixMqttCommands.dc_output_timeout_seconds,  # field a3
+                SolixMqttCommands.dc_12v_output_mode_select,  # field a4
+            ],
+            SolixMqttCommands.dc_output_switch: CMD_COMMON_V2
+            | {
+                "a2": {
+                    NAME: "set_dc_output_switch",  # Disable (0) | Enable (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "dc_output_power_switch",
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                },
+            },
+            SolixMqttCommands.dc_output_timeout_seconds: CMD_COMMON_V2
+            | {
+                "a3": {
+                    NAME: "set_dc_output_timeout_seconds",  # Timeout seconds, custom range: 0-86400, step 300
+                    TYPE: DeviceHexDataTypes.var.value,
+                    STATE_NAME: "dc_output_timeout_seconds",
+                    VALUE_MIN: 0,
+                    VALUE_MAX: 86400,
+                    VALUE_STEP: 300,
+                },
+            },
+            SolixMqttCommands.dc_12v_output_mode_select: CMD_COMMON_V2
+            | {
+                "a4": {
+                    NAME: "set_dc_12v_output_mode",  # Normal (0), Smart (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "dc_12v_output_mode",
+                    VALUE_OPTIONS: {"normal": 0, "smart": 1},
+                },
+            },
+        },
+        "0103": {
+            # Other command group
+            COMMAND_LIST: [
+                SolixMqttCommands.display_switch,  # field a2
+                SolixMqttCommands.display_mode_select,  # field a3
+                SolixMqttCommands.display_timeout_seconds,  # field a4
+                SolixMqttCommands.device_timeout_minutes,  # field a6
+                SolixMqttCommands.light_mode_select,  # field a7
+                SolixMqttCommands.port_memory_switch,  # field a8
+                SolixMqttCommands.soc_limits,  # field aa, ab
+            ],
+            SolixMqttCommands.display_switch: CMD_COMMON_V2
+            | {
+                "a2": {
+                    NAME: "set_display_switch",  # Off (0), On (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "display_switch",
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                },
+            },
+            SolixMqttCommands.display_mode_select: CMD_COMMON_V2
+            | {
+                "a3": {
+                    NAME: "set_display_mode",  # Low (1), Medium (2), High (3)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "display_mode",
+                    VALUE_OPTIONS: {"low": 1, "medium": 2, "high": 3},
+                },
+            },
+            SolixMqttCommands.display_timeout_seconds: CMD_COMMON_V2
+            | {
+                "a4": {
+                    NAME: "set_display_timeout_sec",  # 0 (Never), 10, 20, 30, 60, 300, 1800
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    STATE_NAME: "display_timeout_seconds",
+                    VALUE_OPTIONS: [0, 10, 20, 30, 60, 300, 1800],
+                },
+            },
+            SolixMqttCommands.device_timeout_minutes: CMD_COMMON_V2
+            | {
+                "a6": {
+                    NAME: "set_device_timeout_min",  # 0 (Never), 30, 60, 120, 240, 360, 720, 1440
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    STATE_NAME: "device_timeout_minutes",
+                    VALUE_OPTIONS: [0, 30, 60, 120, 240, 360, 720, 1440],
+                },
+            },
+            SolixMqttCommands.light_mode_select: CMD_COMMON_V2
+            | {
+                "a7": {
+                    NAME: "set_light_mode",  # Off (0), Low (1), Medium (2), High (3)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "light_mode",
+                    VALUE_OPTIONS: {"off": 0, "low": 1, "medium": 2, "high": 3},
+                },
+            },
+            SolixMqttCommands.port_memory_switch: CMD_COMMON_V2
+            | {
+                "a8": {
+                    NAME: "set_port_memory_switch",  # Off (0), On (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "port_memory_switch",
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                },
+            },
+            SolixMqttCommands.soc_limits: CMD_SOC_LIMITS_V2,
+            # Contains fields aa ab for the limits
+            # aa = max_soc: 80, 85, 90, 95, 100 %
+            # ab = min_soc: 1, 5, 10, 15, 20 %
+        },
+        # Interval: irregular, triggerd by wifi signal change?
+        "0407": _PPS_0407,
         "0421": _A1782_0421,
         "0502": _A1782_0502,
         # Upon request, followed by 0100 status request command
@@ -3695,8 +4941,8 @@ SOLIXMQTTMAP: Final[dict] = {
             "b4": {NAME: "discharged_energy", FACTOR: 0.0001},
             "b5": {NAME: "bypass_energy", FACTOR: 0.0001},
             "b6": {NAME: "temperature", SIGNED: True},
-            "b7": {NAME: "pv_1_voltage", FACTOR: 0.01},
-            "b8": {NAME: "pv_2_voltage", FACTOR: 0.01},
+            "b7": {NAME: "pv_voltage", FACTOR: 0.01},
+            "b8": {NAME: "output_voltage", FACTOR: 0.01},
             "b9": {NAME: "battery_voltage", FACTOR: 0.01},
         },
     },
@@ -3710,6 +4956,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "a2": {
                 **CMD_SB_MAX_LOAD["a2"],
                 VALUE_OPTIONS: [1200, 2400, 3600, 4800],
+                VALUE_OPTIONS_STATE: "max_load_parallel_options",  # key to be used to provide valid options
             },
             "a3": {
                 **CMD_SB_MAX_LOAD["a3"],
@@ -3738,6 +4985,7 @@ SOLIXMQTTMAP: Final[dict] = {
                 "a2": {
                     **CMD_SB_MAX_LOAD["a2"],
                     VALUE_OPTIONS: [350, 600, 800, 1000],
+                    VALUE_OPTIONS_STATE: "max_load_options",  # key to be used to provide valid options
                 }
             },
             SolixMqttCommands.sb_disable_grid_export_switch: CMD_SB_DISABLE_GRID_EXPORT_SWITCH,  # Grid export (0), Disable grid export (1)
@@ -3761,6 +5009,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "a2": {
                 **CMD_SB_MAX_LOAD["a2"],
                 VALUE_OPTIONS: [1200, 2400, 3600, 4800],
+                VALUE_OPTIONS_STATE: "max_load_parallel_options",  # key to be used to provide valid options
             },
             "a3": {
                 **CMD_SB_MAX_LOAD["a3"],
@@ -3789,6 +5038,7 @@ SOLIXMQTTMAP: Final[dict] = {
                 "a2": {
                     **CMD_SB_MAX_LOAD["a2"],
                     VALUE_OPTIONS: [350, 600, 800, 1000, 1200],
+                    VALUE_OPTIONS_STATE: "max_load_options",  # key to be used to provide valid options
                 }
             },
             SolixMqttCommands.sb_disable_grid_export_switch: CMD_SB_DISABLE_GRID_EXPORT_SWITCH,  # Grid export (0), Disable grid export (1)
@@ -3814,6 +5064,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "a2": {
                 **CMD_SB_MAX_LOAD["a2"],
                 VALUE_OPTIONS: [1200, 2400, 3600, 4800],
+                VALUE_OPTIONS_STATE: "max_load_parallel_options",  # key to be used to provide valid options
             },
             "a3": {
                 **CMD_SB_MAX_LOAD["a3"],
@@ -3841,6 +5092,7 @@ SOLIXMQTTMAP: Final[dict] = {
                 "a2": {
                     **CMD_SB_MAX_LOAD["a2"],
                     VALUE_OPTIONS: [350, 600, 800, 1000],
+                    VALUE_OPTIONS_STATE: "max_load_options",  # key to be used to provide valid options
                 },
             },
             SolixMqttCommands.sb_disable_grid_export_switch: CMD_SB_DISABLE_GRID_EXPORT_SWITCH,  # Grid export (0), Disable grid export (1)
@@ -3865,6 +5117,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "a2": {
                 **CMD_SB_MAX_LOAD["a2"],
                 VALUE_OPTIONS: [1200, 2400, 3600, 4800],
+                VALUE_OPTIONS_STATE: "max_load_parallel_options",
             },
             "a3": {
                 **CMD_SB_MAX_LOAD["a3"],
@@ -3896,6 +5149,7 @@ SOLIXMQTTMAP: Final[dict] = {
                 "a2": {
                     **CMD_SB_MAX_LOAD["a2"],
                     VALUE_OPTIONS: [350, 600, 800, 1000, 1200],
+                    VALUE_OPTIONS_STATE: "max_load_options",  # key to be used to provide valid options
                 },
                 # Extra field a4 observed for SB3, which does not seem to be used for SB2?
                 "a4": {
@@ -3939,7 +5193,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "a3": {NAME: "battery_soc"},
             "a4": {
                 NAME: "charging_status"
-            },  # charging_status: 0=idle, 1=discharging, 2=charging
+            },  # charging_status: 0=inactive, 1=discharging, 2=charging
             "a5": {NAME: "temperature", SIGNED: True},
             "a6": {NAME: "battery_soc?"},
             "a7": {NAME: "sw_version?", "values": 4},
@@ -3947,8 +5201,8 @@ SOLIXMQTTMAP: Final[dict] = {
             "a9": {NAME: "sw_expansion?", "values": 4},  # Expansion firmware version
             "ab": {NAME: "photovoltaic_power"},
             "ac": {NAME: "battery_power"},
-            "ad": {NAME: "ac_output_power?"},  # inverter AC output
-            "ae": {NAME: "dc_output_power?"},  # inverter PV/Battery input
+            "ad": {NAME: "ac_output_power"},  # inverter AC output
+            "ae": {NAME: "ac_output_power_inverted?"},  # inverter PV/Battery input?
             "b0": {NAME: "bypass_energy?"},
             "b1": {NAME: "charged_energy?"},
             "b2": {NAME: "consumed_energy?"},
@@ -3963,9 +5217,9 @@ SOLIXMQTTMAP: Final[dict] = {
                 NAME: "use_time_band?"
             },  # use_time_band: 1=peak, 2=mid-peak, 3=off-peak, 4=super-off-peak
             "c4": {NAME: "grid_power_signed"},  # positive=import, negative=export
-            "c5": {NAME: "home_load?"},
-            "c6": {NAME: "pv_1_power?"},
-            "c7": {NAME: "pv_2_power?"},
+            "c5": {NAME: "home_demand"},
+            "c6": {NAME: "pv_1_power"},
+            "c7": {NAME: "pv_2_power"},
             "af": {
                 NAME: "generator_to_home_power?"
             },  # generator AC input power to home
@@ -4010,6 +5264,12 @@ SOLIXMQTTMAP: Final[dict] = {
     "AX170": {
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
         "0405": _AX170_0405,
+        "0666": {
+            EMBEDDED: "tlv",  # Name of field with embedded hexdata
+            "a2": {NAME: "sn"},
+            "a3": {NAME: "type"},
+            "a4": {NAME: "tlv"},
+        },
     },
     # Anker Solarbank Smartmeter
     "A17X7": {
@@ -4104,6 +5364,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "a2": {
                 **CMD_SB_MAX_LOAD["a2"],
                 VALUE_OPTIONS: [1200, 2400, 3600, 4800],
+                VALUE_OPTIONS_STATE: "max_load_parallel_options",  # key to be used to provide valid options
                 STATE_NAME: "max_load_total",
             },
             "a3": {
@@ -4128,6 +5389,18 @@ SOLIXMQTTMAP: Final[dict] = {
         "0428": _DOCK_0428,
         # Interval: ~300 seconds
         "0500": _DOCK_0500,
+    },
+    # Power Cooler Everfrost 2 40L
+    "A17A4": {
+        # Interval: Irregular, triggered on app actions, no fixed interval
+        "0830": _PPS_VERSIONS_0830,
+        "0889": {
+            "a2": {NAME: "setting_0889_a2"},
+            "a3": {NAME: "setting_0889_a3"},
+            "a4": {NAME: "setting_0889_a4"},
+            "a5": {NAME: "setting_0889_a5"},
+            "a6": {NAME: "setting_0889_a6"},
+        },
     },
     # Prime Charger 250W
     "A2345": {
@@ -4212,14 +5485,307 @@ SOLIXMQTTMAP: Final[dict] = {
         # Interval: only with status request command. Contains all settings and consumption data
         "0a00": _A2345_0a00,
     },
+    # Prime Charging Station 240W 8-in-1
+    "A91B2": {
+        "0200": CMD_STATUS_REQUEST,  # Device status request for message 0a00
+        "0207": {
+            # AC outlet switch command. Same message type as A2345 USB port switch.
+            # port_select: 0=ac_1, 1=ac_2
+            COMMAND_LIST: [
+                SolixMqttCommands.ac_1_port_switch,
+                SolixMqttCommands.ac_2_port_switch,
+            ],
+            SolixMqttCommands.ac_1_port_switch: CMD_AC_PORT_SWITCH
+            | {
+                "a2": {
+                    **CMD_AC_PORT_SWITCH["a2"],
+                    VALUE_DEFAULT: 0,
+                },
+                "a3": {
+                    **CMD_AC_PORT_SWITCH["a3"],
+                    STATE_NAME: "ac_1_switch",
+                },
+            },
+            SolixMqttCommands.ac_2_port_switch: CMD_AC_PORT_SWITCH
+            | {
+                "a2": {
+                    **CMD_AC_PORT_SWITCH["a2"],
+                    VALUE_DEFAULT: 1,
+                },
+                "a3": {
+                    **CMD_AC_PORT_SWITCH["a3"],
+                    STATE_NAME: "ac_2_switch",
+                },
+            },
+        },
+        # Special realtime trigger (no a2/a3 timeout params, same as A2345)
+        "020b": {
+            k: v for k, v in CMD_REALTIME_TRIGGER.items() if k not in ["a2", "a3"]
+        },
+        # Port switch state notification (broadcast by device after 0207 command)
+        "0302": {
+            "a2": {NAME: "set_port_switch_select"},
+            "a3": {NAME: "set_port_switch"},
+            "fe": {NAME: "msg_timestamp"},
+        },
+        # Interval: ~1 second with realtime trigger. USB port consumption data (same layout as A2345).
+        "0303": _A2345_0303,
+        # Full device status including AC outlet switch states, sent on status request.
+        "0a00": {
+            "a2": {NAME: "sw_version", "values": 4},
+            # USB ports: a4=usbc_1 ... a9=usba_2 (same 8-byte structure as A2345 0a00)
+            "a4": {
+                BYTES: {
+                    "00": {NAME: "usbc_1_status", TYPE: DeviceHexDataTypes.ui.value},
+                    "01": {
+                        NAME: "usbc_1_voltage",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "03": {
+                        NAME: "usbc_1_current",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "05": {
+                        NAME: "usbc_1_power",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.01,
+                    },
+                }
+            },
+            "a5": {
+                BYTES: {
+                    "00": {NAME: "usbc_2_status", TYPE: DeviceHexDataTypes.ui.value},
+                    "01": {
+                        NAME: "usbc_2_voltage",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "03": {
+                        NAME: "usbc_2_current",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "05": {
+                        NAME: "usbc_2_power",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.01,
+                    },
+                }
+            },
+            "a6": {
+                BYTES: {
+                    "00": {NAME: "usbc_3_status", TYPE: DeviceHexDataTypes.ui.value},
+                    "01": {
+                        NAME: "usbc_3_voltage",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "03": {
+                        NAME: "usbc_3_current",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "05": {
+                        NAME: "usbc_3_power",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.01,
+                    },
+                }
+            },
+            "a7": {
+                BYTES: {
+                    "00": {NAME: "usbc_4_status", TYPE: DeviceHexDataTypes.ui.value},
+                    "01": {
+                        NAME: "usbc_4_voltage",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "03": {
+                        NAME: "usbc_4_current",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "05": {
+                        NAME: "usbc_4_power",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.01,
+                    },
+                }
+            },
+            "a8": {
+                BYTES: {
+                    "00": {NAME: "usba_1_status", TYPE: DeviceHexDataTypes.ui.value},
+                    "01": {
+                        NAME: "usba_1_voltage",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "03": {
+                        NAME: "usba_1_current",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "05": {
+                        NAME: "usba_1_power",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.01,
+                    },
+                }
+            },
+            "a9": {
+                BYTES: {
+                    "00": {NAME: "usba_2_status", TYPE: DeviceHexDataTypes.ui.value},
+                    "01": {
+                        NAME: "usba_2_voltage",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "03": {
+                        NAME: "usba_2_current",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.001,
+                    },
+                    "05": {
+                        NAME: "usba_2_power",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                        FACTOR: 0.01,
+                    },
+                }
+            },
+            # AC outlet switch states: byte "00" of f_value = 0 (off) or 1 (on)
+            "aa": {
+                BYTES: {
+                    "00": {NAME: "ac_1_switch", TYPE: DeviceHexDataTypes.ui.value},
+                },
+            },
+            "ab": {
+                BYTES: {
+                    "00": {NAME: "ac_2_switch", TYPE: DeviceHexDataTypes.ui.value},
+                },
+            },
+            "fe": {NAME: "msg_timestamp"},
+        },
+    },
+    # Alternator charger
+    "AS200": {
+        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages
+        "0103": {
+            # command group
+            COMMAND_LIST: [
+                SolixMqttCommands.car_battery_type,  # field a3, aa
+                SolixMqttCommands.battery_charge_limits,  # field a5, b4
+                SolixMqttCommands.device_switch,  # field ac
+                SolixMqttCommands.device_timeout_minutes,  # field ae, bb, bc
+                SolixMqttCommands.temp_unit_switch,  # field b2
+                SolixMqttCommands.device_power_mode,  # field b8
+            ],
+            SolixMqttCommands.car_battery_type: CMD_COMMON_V2
+            | {
+                "a3": {
+                    NAME: "set_car_battery_type",  # LiFePO4 (0), Lead Acid (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "car_battery_type",
+                    VALUE_OPTIONS: {"li_fe_po": 0, "lead_acid": 1},
+                    VALUE_STATE: "car_battery_type",
+                },
+                "aa": {
+                    NAME: "set_car_battery_voltage_type",  # 12V (0), 24V (1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "car_battery_voltage_type",
+                    VALUE_OPTIONS: {"12_v": 0, "24_v": 1},
+                    VALUE_STATE: "car_battery_voltage_type",
+                },
+            },
+            SolixMqttCommands.battery_charge_limits: CMD_BATTERY_CHARGE_LIMITS,
+            SolixMqttCommands.device_switch: CMD_DEVICE_SWITCH,  # Off (0), On (1)
+            SolixMqttCommands.device_timeout_minutes: CMD_COMMON_V2
+            | {
+                "ae": {
+                    NAME: "set_active_device_timeout_minutes",  # applied setting, 720–1440, step 30 if switch off(1), otherwise 0
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    STATE_NAME: "active_device_timeout_minutes",
+                    VALUE_FOLLOWS: "set_device_timeout_minutes",  # follow state to ensure converter cache has all dependent states
+                    STATE_CONVERTER: lambda value, state, cache: (
+                        (
+                            0
+                            if cache.get(
+                                "set_device_timeout_switch",
+                                cache.get("device_timeout_switch"),
+                            )
+                            else cache.get(
+                                "set_device_timeout_minutes",
+                                cache.get("device_timeout_minutes"),
+                            )
+                        )
+                        if value is not None
+                        else state
+                    ),  # Smart setting represented with state 2
+                    VALUE_MIN: 0,
+                    VALUE_MAX: 1440,
+                    VALUE_STEP: 30,
+                },
+                "bb": {
+                    NAME: "set_device_timeout_minutes",  # control setting, 720–1440 step 30
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    STATE_NAME: "device_timeout_minutes",
+                    VALUE_STATE: "device_timeout_minutes",
+                    VALUE_MIN: 720,
+                    VALUE_MAX: 1440,
+                    VALUE_STEP: 30,
+                },
+                "bc": {
+                    NAME: "set_device_timeout_switch",  # on (0), off (1) = No timeout !
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "device_timeout_switch",
+                    VALUE_OPTIONS: {"off": 1, "on": 0},
+                    VALUE_STATE: "device_timeout_switch",
+                },
+            },
+            SolixMqttCommands.temp_unit_switch: CMD_TEMP_UNIT_V2,  # Off (0), On (1)
+            SolixMqttCommands.device_power_mode: CMD_COMMON_V2
+            | {
+                # Command: Device shutdown, needs physical power on button afterwards
+                "b8": {
+                    NAME: "set_device_power_mode",  # Shutdown(1)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    VALUE_OPTIONS: {"shutdown": 1},
+                    VALUE_DEFAULT: 1,
+                },
+            },
+        },
+        # status message, every 3 seconds but only if realtime trigger active
+        "0421": _AS200_0421,
+        # Interval: ~every 5 minutes, same content as 0421
+        "0900": _AS200_0421,
+    },
     # Power Panel
     "A17B1": {
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages
         # Interval: unknown?
+        "0500": {
+            "a2": {
+                "json": _PP_JSON,
+            }
+        },
+        "0502": {
+            "a2": {
+                "json": _PP_JSON,
+            }
+        },
+        "0503": {
+            "a2": {
+                "json": _PP_JSON,
+            }
+        },
         "0505": {
             "a2": {
                 "json": _PP_JSON,
             }
+        },
+        "0601": {
+            EMBEDDED: "tlv",  # Name of field with embedded hexdata
         },
     },
     # HES X1
@@ -4259,7 +5825,7 @@ SOLIXMQTTMAP: Final[dict] = {
                 SolixMqttCommands.light_off_schedule,  # field b4, b5, b6
                 SolixMqttCommands.modbus_switch,  # field b7
             ],
-            SolixMqttCommands.plug_lock_switch: CMD_PLUG_LOCK_SWITCH,  # Off (1), On (2) !
+            SolixMqttCommands.plug_lock_switch: CMD_PLUG_LOCK_SWITCH,  # On (1), Off (2) !
             SolixMqttCommands.ev_auto_start_switch: CMD_EV_AUTO_START_SWITCH,  # Off (0), On (1)
             SolixMqttCommands.ev_max_charge_current: CMD_EV_MAX_CHARGE_CURRENT,  # min limit to max limit (e.g. 6-32 A, step 1 A)
             SolixMqttCommands.ev_auto_charge_restart_switch: CMD_EV_AUTO_CHARGE_RESTART_SWITCH,  # Off (0), On (1)
@@ -4322,5 +5888,17 @@ SOLIXMQTTMAP: Final[dict] = {
         "0840": _EV_CHARGER_0405,
         # Interval: Control change confirmation message
         "0900": _EV_CHARGER_0405,
+    },
+    "A7320": {
+        # SOLIX Smart Generator 5500
+        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
+        "0073": {
+            COMMAND_LIST: [
+                SolixMqttCommands.ac_dc_mode_select,  # field a5
+            ],
+            SolixMqttCommands.ac_dc_mode_select: CMD_AC_DC_MODE,  # AC/DC mode selection
+        },
+        "0405": _A7320_0405,
+        "0408": _A7320_0408,
     },
 }

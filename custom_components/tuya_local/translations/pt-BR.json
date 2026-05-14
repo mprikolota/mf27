@@ -106,6 +106,26 @@
             "not_supported": "Desculpe, não há suporte para este dispositivo."
         }
     },
+    "services": {
+        "send_learned_ir_command": {
+            "name": "Enviar comando IR aprendido",
+            "description": "Enviar um comando remoto que foi aprendido anteriormente pela entidade remota para qualquer emissor infravermelho.",
+            "fields": {
+                "emitter_entity_id": {
+                    "name": "Emissor infravermelho",
+                    "description": "O ID da entidade da entidade infravermelha para a qual enviar o comando."
+                },
+                "command": {
+                    "name": "Comando remoto",
+                    "description": "Comando a ser enviado. Este deve ser um comando que foi aprendido anteriormente pela integração para este controle remoto."
+                },
+                "device": {
+                    "name": "Dispositivo",
+                    "description": "O dispositivo IR para o qual enviar o comando. Isso é opcional e só é necessário se o comando foi salvo com um dispositivo."
+                }
+            }
+        }
+    },
     "entity": {
         "binary_sensor": {
             "direction": {
@@ -530,6 +550,9 @@
             },
             "top_temperature": {
                 "name": "Temperatura superior"
+            },
+            "leakage_current": {
+                "name": "Corrente de fuga"
             }
         },
         "select": {
@@ -692,6 +715,8 @@
                 "state": {
                     "cancel": "Cancelar",
                     "continuous": "Contínuo",
+                    "5s": "5 segundos",
+                    "10s": "10 segundos",
                     "15s": "15 segundos",
                     "20s": "20 segundos",
                     "30s": "30 segundos",
@@ -790,7 +815,8 @@
                     "medium": "Médio",
                     "high": "Alto",
                     "rapid_clean": "Limpeza rápida",
-                    "schedule": "Programação"
+                    "schedule": "Programação",
+                    "sleep": "Dormir"
                 }
             },
             "activation_mode": {
@@ -1157,6 +1183,9 @@
             },
             "days_stored": {
                 "name": "Dias armazenados"
+            },
+            "leakage_current": {
+                "name": "Corrente de fuga"
             }
         },
         "switch": {

@@ -106,6 +106,26 @@
             "not_supported": "Sajnálom, ez az eszköz nem támogatott."
         }
     },
+    "services": {
+        "send_learned_ir_command": {
+            "name": "Tanult IR parancs küldése",
+            "description": "Tanult IR parancs küldése egy infravörös emitternek, amelyet korábban a távirányító entitás tanult meg.",
+            "fields": {
+                "emitter_entity_id": {
+                    "name": "IR emitter entitás azonosítója",
+                    "description": "Az infravörös entitás azonosítója, amelynek küldeni szeretnéd a parancsot."
+                },
+                "command": {
+                    "name": "Tanult IR parancs",
+                    "description": "Küldendő tanult IR parancs. Ez egy olyan parancs lehet, amelyet korábban a távirányító entitás tanult meg."
+                },
+                "device": {
+                    "name": "Eszköz",
+                    "description": "Az IR eszköz, amelynek küldeni szeretnéd a parancsot. Ez opcionális, és csak akkor szükséges, ha a parancs egy eszközzel lett elmentve."
+                }
+            }
+        }
+    },
     "entity": {
         "binary_sensor": {
             "direction": {
@@ -530,6 +550,9 @@
             },
             "top_temperature": {
                 "name": "Felső hőmérséklet"
+            },
+            "leakage_current": {
+                "name": "Szivárgó áram"
             }
         },
         "select": {
@@ -692,6 +715,8 @@
                 "state": {
                     "cancel": "Mégse",
                     "continuous": "Folyamatos",
+                    "5s": "5 másodperc",
+                    "10s": "10 másodperc",
                     "15s": "15 másodperc",
                     "20s": "20 másodperc",
                     "30s": "30 másodperc",
@@ -790,7 +815,8 @@
                     "medium": "Közepes",
                     "high": "Magas",
                     "rapid_clean": "Gyors tisztítás",
-                    "schedule": "Ütemezés"
+                    "schedule": "Ütemezés",
+                    "sleep": "Alvás"
                 }
             },
             "activation_mode": {
@@ -1157,6 +1183,9 @@
             },
             "days_stored": {
                 "name": "Tárolt napok"
+            },
+            "leakage_current": {
+                "name": "Szivárgó áram"
             }
         },
         "switch": {
