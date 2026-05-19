@@ -16,8 +16,14 @@ The main focus of this project is to **monitor, control, and automate electricit
 |------|-----------|--------|
 | **Grid / house meter** | [Tibber Pulse](https://www.tibber.com/) | House-level electricity meter (import and export) and **current electricity price** in Home Assistant |
 | **Main PV + battery** | QCells **Q.VOLT HYB-G3 3P** hybrid inverter | **2× MPPT** strings, **~7.6 kWp** PV, **~12 kWh** battery; cloud/API data ingested via REST + templates ([`templates/qcells.yaml`](templates/qcells.yaml)) |
-| **Balcony plant 1** | **Anker Solix** | **4× ~500 Wp** panels, **~3.2 kWh** battery; [`anker_solix`](custom_components/anker_solix/) integration, schedule automations in [`automations.yaml`](automations.yaml) |
+| **Balcony plant 1** | **Anker Solix** (Balkonkraftwerk) | **4× ~500 Wp** panels (max 2000 Wp DC), **~3.2 kWh** battery; AC output **legally limited to 800 W** (German Balkonkraftwerk regulation). Battery charges **solar-only** (no AC charging). See pricing notes below. |
 | **Balcony plant 2** | **Marstek Jupiter C plus** | **4× ~500 Wp** panels, **~5.12 kWh** battery; PV/battery helpers in [`templates/marstek.yaml`](templates/marstek.yaml), power bands in automations |
+
+### Pricing & legal constraints
+
+- **Tibber** provides the **consumption (grid import) price** only. The feed-in tariff is a **fixed 8.2 ct/kWh** — set in the utility/provider contract, not via Tibber.
+- **Anker Solix (Balkonkraftwerk):** AC feed-in is capped at **800 W** by German regulation, regardless of DC panel capacity (up to 2000 Wp). Batteries charge **only from solar** — no AC (grid) charging is supported.
+- Optimization goal: maximize self-consumption — excess solar first charges batteries; when batteries are full and house load is low, the 800 W AC limit caps feed-in, and any surplus DC power is curtailed.
 
 EV charging (e.g. Niro, Soul) appears on the energy dashboard alongside these sources; **evcc_intg** in `custom_components/` may be used for charger control or telemetry—confirm in your UI if you rely on it.
 
@@ -68,7 +74,7 @@ After pulling updates, restart Home Assistant (or reload the specific integratio
 
 - **Tibber Pulse** — Whole-house power and price entities (e.g. production for load-shifting automations: `sensor.tibber_pulse_mf27_power_production` in [`automations.yaml`](automations.yaml)); configure the Tibber integration in the UI for full meter and pricing data.
 - **QCells (main system)** — REST sensor in [`configuration.yaml`](configuration.yaml) (`!secret qcells_cloud`); derived sensors and labels in [`templates/qcells.yaml`](templates/qcells.yaml) (device/state classes aligned with the Energy dashboard where applicable).
-- **Anker Solix** — `anker_solix.set_solarbank_schedule` in automations; banded actions target `sensor.solarbank_2_e1600_pro_home_preset` where a sensor target is required.
+- **Anker Solix** — `anker_solix.set_solarbank_schedule` in automations; consolidated `choose` action in `solix_preset_auto` applies preset bands. AC output capped at 800 W (Balkonkraftwerk regs). Battery solar-only, no AC charging.
 - **Marstek Jupiter C plus** — PV total and derived battery power in [`templates/marstek.yaml`](templates/marstek.yaml); solar bands use `sensor.marstek_garage_total_pv_power`.
 
 Entity IDs in YAML are tied to this installation; if you rename entities in the UI, update the matching YAML.
