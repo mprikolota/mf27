@@ -1,298 +1,287 @@
-- id: "1709216581536"
+- id: '1709216581536'
   alias: Smart Charging
-  description: ""
+  description: ''
   triggers:
-    - trigger: numeric_state
-      entity_id:
-        - sensor.tibber_pulse_mf27_power_production
-      above: 500
+  - trigger: numeric_state
+    entity_id:
+    - sensor.tibber_pulse_mf27_power_production
+    above: 500
   conditions:
-    - condition: state
+  - condition: state
+    entity_id: switch.smart_plug_1908213466478425185548e1e9022289_outlet
+    state: 'off'
+  actions:
+  - action: switch.turn_on
+    target:
       entity_id: switch.smart_plug_1908213466478425185548e1e9022289_outlet
-      state: "off"
-  actions:
-    - action: switch.turn_on
-      target:
-        entity_id: switch.smart_plug_1908213466478425185548e1e9022289_outlet
   mode: single
-- id: "1709217284949"
+- id: '1709217284949'
   alias: Smart Trockner
-  description: ""
+  description: ''
   triggers:
-    - trigger: numeric_state
-      entity_id:
-        - sensor.badezimmer_humidity
-      above: 75
+  - trigger: numeric_state
+    entity_id:
+    - sensor.badezimmer_humidity
+    above: 75
   conditions:
-    - condition: numeric_state
-      entity_id: sensor.badezimmer_temperature
-      below: 24
-    - condition: device
-      type: is_off
-      device_id: 871a90ac14d049568fca8c01c7bad7ca
-      entity_id: 559944ebf8ab5aec9e7afd2b2ccceae2
-      domain: switch
+  - condition: numeric_state
+    entity_id: sensor.badezimmer_temperature
+    below: 24
+  - condition: device
+    type: is_off
+    device_id: 871a90ac14d049568fca8c01c7bad7ca
+    entity_id: 559944ebf8ab5aec9e7afd2b2ccceae2
+    domain: switch
   actions:
-    - type: turn_on
-      device_id: 871a90ac14d049568fca8c01c7bad7ca
-      entity_id: 559944ebf8ab5aec9e7afd2b2ccceae2
-      domain: switch
+  - type: turn_on
+    device_id: 871a90ac14d049568fca8c01c7bad7ca
+    entity_id: 559944ebf8ab5aec9e7afd2b2ccceae2
+    domain: switch
   mode: single
-- id: "1720629878993"
+- id: '1720629878993'
   alias: Turn off Handtuchtrockner
-  description: ""
+  description: ''
   triggers:
-    - trigger: numeric_state
-      entity_id:
-        - sensor.badezimmer_humidity
-      below: 75
-    - trigger: numeric_state
-      entity_id:
-        - sensor.badezimmer_temperature
-      above: 24
+  - trigger: numeric_state
+    entity_id:
+    - sensor.badezimmer_humidity
+    below: 75
+  - trigger: numeric_state
+    entity_id:
+    - sensor.badezimmer_temperature
+    above: 24
   conditions:
-    - condition: device
-      type: is_on
-      device_id: 871a90ac14d049568fca8c01c7bad7ca
-      entity_id: 559944ebf8ab5aec9e7afd2b2ccceae2
-      domain: switch
+  - condition: device
+    type: is_on
+    device_id: 871a90ac14d049568fca8c01c7bad7ca
+    entity_id: 559944ebf8ab5aec9e7afd2b2ccceae2
+    domain: switch
   actions:
-    - type: turn_off
-      device_id: 871a90ac14d049568fca8c01c7bad7ca
-      entity_id: 559944ebf8ab5aec9e7afd2b2ccceae2
-      domain: switch
+  - type: turn_off
+    device_id: 871a90ac14d049568fca8c01c7bad7ca
+    entity_id: 559944ebf8ab5aec9e7afd2b2ccceae2
+    domain: switch
   mode: single
-- id: "1723983856767"
+- id: '1723983856767'
   alias: Greenhouse Off
-  description: ""
+  description: ''
   triggers:
-    - trigger: sun
-      event: sunset
-      offset: 0
+  - trigger: sun
+    event: sunset
+    offset: 0
   conditions: []
   actions:
-    - type: turn_off
-      device_id: a176b4d39929a160c52c42753015be1e
-      entity_id: 53484089a346aa24732a5a9205233562
-      domain: switch
+  - type: turn_off
+    device_id: a176b4d39929a160c52c42753015be1e
+    entity_id: 53484089a346aa24732a5a9205233562
+    domain: switch
   mode: single
-- id: "1723983940077"
+- id: '1723983940077'
   alias: Greenhouse On
-  description: ""
+  description: ''
   triggers:
-    - trigger: sun
-      event: sunrise
-      offset: 0
+  - trigger: sun
+    event: sunrise
+    offset: 0
   conditions: []
   actions:
-    - type: turn_on
-      device_id: a176b4d39929a160c52c42753015be1e
-      entity_id: 53484089a346aa24732a5a9205233562
-      domain: switch
+  - type: turn_on
+    device_id: a176b4d39929a160c52c42753015be1e
+    entity_id: 53484089a346aa24732a5a9205233562
+    domain: switch
   mode: single
 - id: solix_preset_auto
-  alias: "Solix: Auto-adjust home preset based on solar power"
-  description: >
-    Sets optimal Solix home preset based on solar generation.
-    Balkonkraftwerk: 800W AC output limit. Battery charges from solar only (no AC charging).
+  alias: 'Solix: Auto-adjust home preset based on solar power'
+  description: 'Sets optimal Solix home preset based on solar generation. Balkonkraftwerk:
+    800W AC output limit. Battery charges from solar only (no AC charging).
+
+    '
   triggers:
-    - trigger: numeric_state
-      entity_id:
-        - sensor.solarbank_2_e1600_pro_solar_power
-      above: 200
-      for:
-        minutes: 3
-    - trigger: numeric_state
-      entity_id:
-        - sensor.solarbank_2_e1600_pro_solar_power
-      below: 200
-      for:
-        minutes: 3
+  - trigger: numeric_state
+    entity_id:
+    - sensor.solarbank_2_e1600_pro_solar_power
+    above: 200
+    for:
+      minutes: 3
+  - trigger: numeric_state
+    entity_id:
+    - sensor.solarbank_2_e1600_pro_solar_power
+    below: 200
+    for:
+      minutes: 3
   conditions: []
   actions:
-    - choose:
-        - conditions:
-            - condition: numeric_state
-              entity_id: sensor.solarbank_2_e1600_pro_solar_power
-              below: 200
-          sequence:
-            - action: anker_solix.set_solarbank_schedule
-              target:
-                device_id: 76ab5f96179caa6cc1b212a29361805b
-              data:
-                appliance_load: 100
-                start_time: "00:00:00"
-                end_time: "23:59:00"
-        - conditions:
-            - condition: numeric_state
-              entity_id: sensor.solarbank_2_e1600_pro_solar_power
-              below: 400
-          sequence:
-            - action: anker_solix.set_solarbank_schedule
-              target:
-                device_id: 76ab5f96179caa6cc1b212a29361805b
-              data:
-                appliance_load: 150
-                start_time: "00:00:00"
-                end_time: "23:59:00"
-        - conditions:
-            - condition: numeric_state
-              entity_id: sensor.solarbank_2_e1600_pro_solar_power
-              below: 600
-          sequence:
-            - action: anker_solix.set_solarbank_schedule
-              target:
-                device_id: 76ab5f96179caa6cc1b212a29361805b
-              data:
-                appliance_load: 350
-                start_time: "00:00:00"
-                end_time: "23:59:00"
-        - conditions:
-            - condition: numeric_state
-              entity_id: sensor.solarbank_2_e1600_pro_solar_power
-              below: 800
-          sequence:
-            - action: anker_solix.set_solarbank_schedule
-              target:
-                device_id: 76ab5f96179caa6cc1b212a29361805b
-              data:
-                appliance_load: 550
-                start_time: "00:00:00"
-                end_time: "23:59:00"
-        - conditions:
-            - condition: numeric_state
-              entity_id: sensor.solarbank_2_e1600_pro_solar_power
-              above: 800
-          sequence:
-            - action: anker_solix.set_solarbank_schedule
-              target:
-                device_id: 76ab5f96179caa6cc1b212a29361805b
-              data:
-                appliance_load: 700
-                start_time: "00:00:00"
-                end_time: "23:59:00"
+  - choose:
+    - conditions:
+      - condition: numeric_state
+        entity_id: sensor.solarbank_2_e1600_pro_solar_power
+        below: 400
+      sequence:
+      - action: anker_solix.set_solarbank_schedule
+        target:
+          device_id: 76ab5f96179caa6cc1b212a29361805b
+        data:
+          appliance_load: 300
+          start_time: 00:00:00
+          end_time: '23:59:00'
+    - conditions:
+      - condition: numeric_state
+        entity_id: sensor.solarbank_2_e1600_pro_solar_power
+        below: 600
+      sequence:
+      - action: anker_solix.set_solarbank_schedule
+        target:
+          device_id: 76ab5f96179caa6cc1b212a29361805b
+        data:
+          appliance_load: 450
+          start_time: 00:00:00
+          end_time: '23:59:00'
+    - conditions:
+      - condition: numeric_state
+        entity_id: sensor.solarbank_2_e1600_pro_solar_power
+        below: 800
+      sequence:
+      - action: anker_solix.set_solarbank_schedule
+        target:
+          device_id: 76ab5f96179caa6cc1b212a29361805b
+        data:
+          appliance_load: 600
+          start_time: 00:00:00
+          end_time: '23:59:00'
+    - conditions:
+      - condition: numeric_state
+        entity_id: sensor.solarbank_2_e1600_pro_solar_power
+        above: 800
+      sequence:
+      - action: anker_solix.set_solarbank_schedule
+        target:
+          device_id: 76ab5f96179caa6cc1b212a29361805b
+        data:
+          appliance_load: 800
+          start_time: 00:00:00
+          end_time: '23:59:00'
   mode: single
-- id: "1755530929113"
-  alias: "Marstek: 01 Power House 200W (Supplement from Battery) when Solar is Low
-    (<300W)"
-  description: ""
+- id: '1755530929113'
+  alias: 'Marstek: 01 Power House 200W (Supplement from Battery) when Solar is Low
+    (<300W)'
+  description: ''
   triggers:
-    - trigger: numeric_state
-      entity_id:
-        - sensor.marstek_garage_total_pv_power
-      for:
-        hours: 0
-        minutes: 3
-        seconds: 0
-      below: 300
+  - trigger: numeric_state
+    entity_id:
+    - sensor.marstek_garage_total_pv_power
+    for:
+      hours: 0
+      minutes: 3
+      seconds: 0
+    below: 300
   conditions: []
   actions:
-    - device_id: 513c13ccc3a7d557ac5f5975a74cad13
-      domain: number
-      entity_id: ef1fccc9118ff2bacf9546c4f982995b
-      type: set_value
-      value: 200
+  - device_id: 513c13ccc3a7d557ac5f5975a74cad13
+    domain: number
+    entity_id: ef1fccc9118ff2bacf9546c4f982995b
+    type: set_value
+    value: 200
   mode: single
-- id: "1755531077393"
-  alias: "Marstek: 02 Power House 300W when Solar between 300W and 500W"
-  description: ""
+- id: '1755531077393'
+  alias: 'Marstek: 02 Power House 300W when Solar between 300W and 500W'
+  description: ''
   triggers:
-    - trigger: numeric_state
-      entity_id:
-        - sensor.marstek_garage_total_pv_power
-      for:
-        hours: 0
-        minutes: 3
-        seconds: 0
-      below: 500
-      above: 300
+  - trigger: numeric_state
+    entity_id:
+    - sensor.marstek_garage_total_pv_power
+    for:
+      hours: 0
+      minutes: 3
+      seconds: 0
+    below: 500
+    above: 300
   conditions: []
   actions:
-    - device_id: 513c13ccc3a7d557ac5f5975a74cad13
-      domain: number
-      entity_id: ef1fccc9118ff2bacf9546c4f982995b
-      type: set_value
-      value: 250
+  - device_id: 513c13ccc3a7d557ac5f5975a74cad13
+    domain: number
+    entity_id: ef1fccc9118ff2bacf9546c4f982995b
+    type: set_value
+    value: 250
   mode: single
-- id: "1755531151500"
-  alias: "Marstek: 03 Power House 450W when Solar between 500W and 650W"
-  description: ""
+- id: '1755531151500'
+  alias: 'Marstek: 03 Power House 450W when Solar between 500W and 650W'
+  description: ''
   triggers:
-    - trigger: numeric_state
-      entity_id:
-        - sensor.marstek_garage_total_pv_power
-      for:
-        hours: 0
-        minutes: 3
-        seconds: 0
-      below: 650
-      above: 500
+  - trigger: numeric_state
+    entity_id:
+    - sensor.marstek_garage_total_pv_power
+    for:
+      hours: 0
+      minutes: 3
+      seconds: 0
+    below: 650
+    above: 500
   conditions: []
   actions:
-    - device_id: 513c13ccc3a7d557ac5f5975a74cad13
-      domain: number
-      entity_id: ef1fccc9118ff2bacf9546c4f982995b
-      type: set_value
-      value: 400
+  - device_id: 513c13ccc3a7d557ac5f5975a74cad13
+    domain: number
+    entity_id: ef1fccc9118ff2bacf9546c4f982995b
+    type: set_value
+    value: 400
   mode: single
-- id: "1755531214868"
-  alias: "Marstek: 04 Power House 600W when Solar between 650W and 800W"
-  description: ""
+- id: '1755531214868'
+  alias: 'Marstek: 04 Power House 600W when Solar between 650W and 800W'
+  description: ''
   triggers:
-    - trigger: numeric_state
-      entity_id:
-        - sensor.marstek_garage_total_pv_power
-      for:
-        hours: 0
-        minutes: 3
-        seconds: 0
-      below: 800
-      above: 650
+  - trigger: numeric_state
+    entity_id:
+    - sensor.marstek_garage_total_pv_power
+    for:
+      hours: 0
+      minutes: 3
+      seconds: 0
+    below: 800
+    above: 650
   conditions: []
   actions:
-    - device_id: 513c13ccc3a7d557ac5f5975a74cad13
-      domain: number
-      entity_id: ef1fccc9118ff2bacf9546c4f982995b
-      type: set_value
-      value: 500
+  - device_id: 513c13ccc3a7d557ac5f5975a74cad13
+    domain: number
+    entity_id: ef1fccc9118ff2bacf9546c4f982995b
+    type: set_value
+    value: 500
   mode: single
-- id: "1755531313083"
-  alias: "Marstek: 05 Power House with 700W when Solar >800W"
-  description: ""
+- id: '1755531313083'
+  alias: 'Marstek: 05 Power House with 700W when Solar >800W'
+  description: ''
   triggers:
-    - trigger: numeric_state
-      entity_id:
-        - sensor.marstek_garage_total_pv_power
-      for:
-        hours: 0
-        minutes: 3
-        seconds: 0
-      above: 800
+  - trigger: numeric_state
+    entity_id:
+    - sensor.marstek_garage_total_pv_power
+    for:
+      hours: 0
+      minutes: 3
+      seconds: 0
+    above: 800
   conditions: []
   actions:
-    - device_id: 513c13ccc3a7d557ac5f5975a74cad13
-      domain: number
-      entity_id: ef1fccc9118ff2bacf9546c4f982995b
-      type: set_value
-      value: 600
+  - device_id: 513c13ccc3a7d557ac5f5975a74cad13
+    domain: number
+    entity_id: ef1fccc9118ff2bacf9546c4f982995b
+    type: set_value
+    value: 600
   mode: single
-- id: "1756109522761"
+- id: '1756109522761'
   alias: Turn on Soul Charger when Solar > 1000W
-  description: ""
+  description: ''
   triggers:
-    - trigger: numeric_state
-      entity_id:
-        - sensor.tibber_pulse_mf27_power_production
-      above: 1000
+  - trigger: numeric_state
+    entity_id:
+    - sensor.tibber_pulse_mf27_power_production
+    above: 1000
   conditions:
-    - condition: device
-      type: is_off
-      device_id: aad6b81f6429f8d5d422a3a7ad214ee7
-      entity_id: 81cbe07b4afde1534913a5d179dfd467
-      domain: switch
+  - condition: device
+    type: is_off
+    device_id: aad6b81f6429f8d5d422a3a7ad214ee7
+    entity_id: 81cbe07b4afde1534913a5d179dfd467
+    domain: switch
   actions:
-    - type: turn_on
-      device_id: aad6b81f6429f8d5d422a3a7ad214ee7
-      entity_id: 81cbe07b4afde1534913a5d179dfd467
-      domain: switch
+  - type: turn_on
+    device_id: aad6b81f6429f8d5d422a3a7ad214ee7
+    entity_id: 81cbe07b4afde1534913a5d179dfd467
+    domain: switch
   mode: single
