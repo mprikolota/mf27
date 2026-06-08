@@ -1,0 +1,12 @@
+- sensor:
+    - name: "Total Solar Power"
+      unique_id: total_solar_power_current
+      state: >
+        {{
+          states('sensor.qcells_inverter_dc_pv_power_sum') | float(default=0)
+          + states('sensor.solarbank_2_e1600_pro_solar_power') | float(default=0)
+          + states('sensor.marstek_garage_total_pv_power') | float(default=0)
+        }}
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
