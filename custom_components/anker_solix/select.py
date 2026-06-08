@@ -1,7 +1,5 @@
 """Select platform for anker_solix."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
@@ -17,13 +15,14 @@ from homeassistant.const import (
     PERCENTAGE,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
+    EntityCategory,
     UnitOfElectricCurrent,
     UnitOfPower,
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import device_registry as dr, entity_platform
+from homeassistant.helpers import device_registry as dr
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -42,7 +41,6 @@ from .const import (
     LOGGER,
     MQTT_OVERLAY,
     SERVICE_MODIFY_SOLIX_USE_TIME,
-    SOLIX_USE_TIME_SCHEMA,
     START_HOUR,
     START_MONTH,
     TARIFF,
@@ -103,6 +101,7 @@ DEVICE_SELECTS = [
         key="power_cutoff",
         translation_key="power_cutoff",
         json_key="power_cutoff",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=PERCENTAGE,
         # Allow unchangeable selection for member systems if they show non 0 value
         value_fn=lambda d, jk: (
@@ -132,6 +131,7 @@ DEVICE_SELECTS = [
         key="power_cutoff",
         translation_key="power_cutoff",
         json_key="power_cutoff",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=PERCENTAGE,
         # Allow unchangeable selection for member systems if they show non 0 value
         value_fn=lambda d, jk: (
@@ -180,6 +180,7 @@ DEVICE_SELECTS = [
         key="preset_tariff",
         translation_key="preset_tariff",
         json_key="preset_tariff",
+        entity_category=EntityCategory.CONFIG,
         options_fn=lambda d, _: [
             item.name.lower()
             for item in SolixTariffTypes
@@ -202,6 +203,7 @@ DEVICE_SELECTS = [
         key="preset_inverter_limit",
         translation_key="preset_inverter_limit",
         json_key="preset_inverter_limit",
+        entity_category=EntityCategory.CONFIG,
         options_fn=lambda d, _: (
             SolarbankDeviceMetrics.INVERTER_OUTPUT_OPTIONS.get(d.get("device_pn") or "")
             or []
@@ -214,6 +216,7 @@ DEVICE_SELECTS = [
         key="max_load",
         translation_key="max_load",
         json_key="max_load",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=UnitOfPower.WATT,
         # use different MQTT value name if overlay
         # value_fn=lambda d, jk: None if (v := d.get(jk)) is None else str(v),
@@ -248,6 +251,7 @@ DEVICE_SELECTS = [
         key="max_load_total",
         translation_key="max_load_total",
         json_key="max_load_total",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=UnitOfPower.WATT,
         # use different MQTT value name if overlay
         value_fn=lambda d, jk: (
@@ -317,6 +321,7 @@ DEVICE_SELECTS = [
         key="preset_pv_input_limit",
         translation_key="preset_pv_input_limit",
         json_key="pv_power_limit",
+        entity_category=EntityCategory.CONFIG,
         # Add options once settings are supported
         unit_of_measurement=UnitOfPower.WATT,
         # use different MQTT value name if overlay
@@ -339,6 +344,7 @@ DEVICE_SELECTS = [
         key="device_timeout",
         translation_key="device_timeout",
         json_key="device_timeout_minutes",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=UnitOfTime.MINUTES,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -349,6 +355,7 @@ DEVICE_SELECTS = [
         key="device_timeout",
         translation_key="device_timeout",
         json_key="device_timeout_minutes",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=UnitOfTime.MINUTES,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -358,6 +365,7 @@ DEVICE_SELECTS = [
         key="temp_unit",
         translation_key="temp_unit",
         json_key="temp_unit_fahrenheit",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -368,6 +376,7 @@ DEVICE_SELECTS = [
         key="light_mode",
         translation_key="light_mode",
         json_key="light_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -378,6 +387,7 @@ DEVICE_SELECTS = [
         key="light_mode",
         translation_key="light_mode",
         json_key="light_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -387,6 +397,7 @@ DEVICE_SELECTS = [
         key="display_timeout",
         translation_key="display_timeout",
         json_key="display_timeout_seconds",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=UnitOfTime.SECONDS,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -396,6 +407,7 @@ DEVICE_SELECTS = [
         key="display_mode",
         translation_key="display_mode",
         json_key="display_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -405,6 +417,7 @@ DEVICE_SELECTS = [
         key="ac_output_mode",
         translation_key="ac_output_mode",
         json_key="ac_output_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -414,6 +427,7 @@ DEVICE_SELECTS = [
         key="dc_12v_output_mode",
         translation_key="dc_12v_output_mode",
         json_key="dc_12v_output_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -423,6 +437,7 @@ DEVICE_SELECTS = [
         key="min_soc",
         translation_key="min_soc",
         json_key="power_cutoff",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=PERCENTAGE,
         exclude_fn=lambda s, d: (
             not (
@@ -439,6 +454,7 @@ DEVICE_SELECTS = [
         key="max_soc",
         translation_key="max_soc",
         json_key="max_soc",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=PERCENTAGE,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -449,6 +465,7 @@ DEVICE_SELECTS = [
         key="backup_soc",
         translation_key="backup_soc",
         json_key="backup_soc",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=PERCENTAGE,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -459,6 +476,7 @@ DEVICE_SELECTS = [
         key="max_evcharge_current",
         translation_key="max_evcharge_current",
         json_key="max_evcharge_current",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -470,6 +488,7 @@ DEVICE_SELECTS = [
         key="solar_evcharge_min_current",
         translation_key="solar_evcharge_min_current",
         json_key="solar_evcharge_min_current",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -482,6 +501,7 @@ DEVICE_SELECTS = [
         key="light_brightness",
         translation_key="light_brightness",
         json_key="light_brightness",
+        entity_category=EntityCategory.CONFIG,
         unit_of_measurement=PERCENTAGE,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -491,6 +511,7 @@ DEVICE_SELECTS = [
         key="wipe_up_mode",
         translation_key="wipe_up_mode",
         json_key="wipe_up_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -500,6 +521,7 @@ DEVICE_SELECTS = [
         key="wipe_down_mode",
         translation_key="wipe_down_mode",
         json_key="wipe_down_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -509,6 +531,7 @@ DEVICE_SELECTS = [
         key="smart_touch_mode",
         translation_key="smart_touch_mode",
         json_key="smart_touch_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -545,6 +568,7 @@ DEVICE_SELECTS = [
         key="solar_evcharge_mode",
         translation_key="solar_evcharge_mode",
         json_key="solar_evcharge_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -555,6 +579,7 @@ DEVICE_SELECTS = [
         key="schedule_mode",
         translation_key="schedule_mode",
         json_key="schedule_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -565,6 +590,7 @@ DEVICE_SELECTS = [
         key="weekend_mode",
         translation_key="weekend_mode",
         json_key="weekend_mode",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -575,6 +601,7 @@ DEVICE_SELECTS = [
         key="car_battery_type",
         translation_key="car_battery_type",
         json_key="car_battery_type",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -585,6 +612,7 @@ DEVICE_SELECTS = [
         key="car_battery_voltage_type",
         translation_key="car_battery_voltage_type",
         json_key="car_battery_voltage_type",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -612,6 +640,7 @@ SITE_SELECTS = [
         key="system_price_unit",
         translation_key="system_price_unit",
         json_key="site_price_unit",
+        entity_category=EntityCategory.CONFIG,
         options_fn=lambda d, _: [
             "€",
             "$",
@@ -628,6 +657,7 @@ SITE_SELECTS = [
         key="system_price_type",
         translation_key="system_price_type",
         json_key="price_type",
+        entity_category=EntityCategory.CONFIG,
         options_fn=lambda d, _: [
             t.value for t in SolixPriceTypes if "unknown" not in t.name.lower()
         ],
@@ -643,6 +673,7 @@ SITE_SELECTS = [
         key="dynamic_price_provider",
         translation_key="dynamic_price_provider",
         json_key="dynamic_price",
+        entity_category=EntityCategory.CONFIG,
         options_fn=lambda d, _: None,
         value_fn=lambda d, jk: (
             str(SolixPriceProvider(provider=p))
@@ -676,6 +707,7 @@ VEHICLE_SELECTS = [
         key="vehicle_brand",
         translation_key="vehicle_brand",
         json_key="brand",
+        entity_category=EntityCategory.CONFIG,
         options_fn=lambda d, _: None,
         exclude_fn=lambda s, _: not ({SolixDeviceType.VEHICLE.value} - s),
     ),
@@ -683,6 +715,7 @@ VEHICLE_SELECTS = [
         key="vehicle_model",
         translation_key="vehicle_model",
         json_key="model",
+        entity_category=EntityCategory.CONFIG,
         options_fn=lambda d, _: None,
         exclude_fn=lambda s, _: not ({SolixDeviceType.VEHICLE.value} - s),
     ),
@@ -690,6 +723,7 @@ VEHICLE_SELECTS = [
         key="vehicle_year",
         translation_key="vehicle_year",
         json_key="productive_year",
+        entity_category=EntityCategory.CONFIG,
         options_fn=lambda d, _: None,
         exclude_fn=lambda s, _: not ({SolixDeviceType.VEHICLE.value} - s),
     ),
@@ -697,6 +731,7 @@ VEHICLE_SELECTS = [
         key="vehicle_variant",
         translation_key="vehicle_variant",
         json_key="id",
+        entity_category=EntityCategory.CONFIG,
         options_fn=lambda d, _: None,
         value_fn=lambda d, jk: SolixVehicle(vehicle=d).idAttributes(),
         exclude_fn=lambda s, _: not ({SolixDeviceType.VEHICLE.value} - s),
@@ -794,15 +829,6 @@ async def async_setup_entry(
 
     # create the sensors from the list
     async_add_entities(entities)
-
-    # register the entity services
-    platform = entity_platform.async_get_current_platform()
-    platform.async_register_entity_service(
-        name=SERVICE_MODIFY_SOLIX_USE_TIME,
-        schema=SOLIX_USE_TIME_SCHEMA,
-        func=SERVICE_MODIFY_SOLIX_USE_TIME,
-        required_features=[AnkerSolixEntityFeature.AC_CHARGE],
-    )
 
 
 class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
@@ -949,8 +975,11 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                     ).keys()
                 )
             number_sort = True
-        # ensure numbered sort also for strings
-        if number_sort and self._attr_options:
+        # Remove all options if mdev control but device is in local mode
+        if self.entity_description.mqtt_cmd and mdev and mdev.is_passive():
+            self._attr_options = [self._attr_current_option]
+        elif number_sort and self._attr_options:
+            # ensure numbered sort also for strings
             self._attr_options.sort(
                 key=lambda x: (
                     not (
@@ -985,7 +1014,7 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
         return self._attr_current_option
 
     @property
-    def options(self) -> str | None:
+    def options(self) -> str | None:  # noqa: C901
         """Return the entity options available."""
         # update the options depending on conditions
         number_sort = False
@@ -1108,14 +1137,17 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
             if mdev := self.coordinator.client.get_mqtt_device(
                 self.coordinator_context
             ):
-                # Get MQTT device options for supported control
-                self._attr_options = list(
-                    mdev.get_cmd_parm_option_map(
-                        cmd=self.entity_description.mqtt_cmd,
-                        parm=self.entity_description.mqtt_cmd_parm,
-                    ).keys()
-                )
-                number_sort = True
+                if mdev.is_passive():
+                    self._attr_options = [self._attr_current_option]
+                else:
+                    # Get MQTT device options for supported control
+                    self._attr_options = list(
+                        mdev.get_cmd_parm_option_map(
+                            cmd=self.entity_description.mqtt_cmd,
+                            parm=self.entity_description.mqtt_cmd_parm,
+                        ).keys()
+                    )
+                    number_sort = True
         # ensure numbered sort also for strings
         if number_sort and self._attr_options:
             self._attr_options.sort(
@@ -1262,6 +1294,15 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                 return
             # Wait until client cache is valid before applying any api change
             await self.coordinator.client.validate_cache()
+            mdev = self.coordinator.client.get_mqtt_device(self.coordinator_context)
+            # raise error if MQTT control but device is passive
+            if self.entity_description.mqtt_cmd and mdev and mdev.is_passive():
+                raise ServiceValidationError(
+                    f"'{self.entity_id}' cannot be used while device is running in local mode",
+                    translation_domain=DOMAIN,
+                    translation_key="local_mode",
+                    translation_placeholders={"entity_id": self.entity_id},
+                )
             # Customize cache first if restore entity
             if self.entity_description.restore:
                 if self._attribute_name == "dynamic_price_provider":
@@ -1289,7 +1330,6 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                             self.entity_id,
                             option,
                         )
-            mdev = self.coordinator.client.get_mqtt_device(self.coordinator_context)
             # Trigger Api calls depending on changed entity
             if self._attribute_name == "power_cutoff":
                 LOGGER.debug(

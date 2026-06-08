@@ -1,7 +1,5 @@
 """Datetime platform for anker_solix."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
@@ -11,7 +9,7 @@ from typing import Any
 
 from homeassistant.components.time import TimeEntity, TimeEntityDescription
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_EXCLUDE
+from homeassistant.const import CONF_EXCLUDE, EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -64,6 +62,7 @@ DEVICE_TIMES = [
         key="light_off_start_time",
         translation_key="light_off_start_time",
         json_key="light_off_start_time",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: (
             time.fromisoformat(str(v)) if (v := d.get(jk, "")) else None
         ),
@@ -76,6 +75,7 @@ DEVICE_TIMES = [
         key="light_off_end_time",
         translation_key="light_off_end_time",
         json_key="light_off_end_time",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: (
             time.fromisoformat(str(v)) if (v := d.get(jk, "")) else None
         ),
@@ -88,6 +88,7 @@ DEVICE_TIMES = [
         key="week_start_time",
         translation_key="week_start_time",
         json_key="week_start_time",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: (
             time.fromisoformat(str(v)) if (v := d.get(jk, "")) else None
         ),
@@ -100,6 +101,7 @@ DEVICE_TIMES = [
         key="week_end_time",
         translation_key="week_end_time",
         json_key="week_end_time",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: (
             time.fromisoformat(str(v)) if (v := d.get(jk, "")) else None
         ),
@@ -112,6 +114,7 @@ DEVICE_TIMES = [
         key="weekend_start_time",
         translation_key="weekend_start_time",
         json_key="weekend_start_time",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: (
             time.fromisoformat(str(v)) if (v := d.get(jk, "")) else None
         ),
@@ -124,6 +127,7 @@ DEVICE_TIMES = [
         key="weekend_end_time",
         translation_key="weekend_end_time",
         json_key="weekend_end_time",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: (
             time.fromisoformat(str(v)) if (v := d.get(jk, "")) else None
         ),
@@ -368,6 +372,14 @@ class AnkerSolixTime(CoordinatorEntity, TimeEntity):
             # Wait until client cache is valid before applying any api change
             await self.coordinator.client.validate_cache()
             mdev = self.coordinator.client.get_mqtt_device(self.coordinator_context)
+            # raise error if MQTT control but device is passive
+            if self.entity_description.mqtt_cmd and mdev and mdev.is_passive():
+                raise ServiceValidationError(
+                    f"'{self.entity_id}' cannot be used while device is running in local mode",
+                    translation_domain=DOMAIN,
+                    translation_key="local_mode",
+                    translation_placeholders={"entity_id": self.entity_id},
+                )
             # Trigger Api calls depending on changed entity
             if self._attribute_name == "":
                 # Insert Api commands here once required

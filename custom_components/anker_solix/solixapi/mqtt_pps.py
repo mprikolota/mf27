@@ -4,7 +4,7 @@ This module contains control methods specific to portable power stations (PPS).
 These methods provide comprehensive device control via MQTT commands.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # noqa: TID251
 
 from typing import TYPE_CHECKING
 
@@ -59,6 +59,7 @@ FEATURES = {
     SolixMqttCommands.dc_output_switch: MODELS,
     SolixMqttCommands.dc_12v_output_mode_select: MODELS,
     SolixMqttCommands.dc_output_timeout_seconds: MODELS,
+    SolixMqttCommands.energy_saving_switch: MODELS,
     SolixMqttCommands.display_switch: MODELS,
     SolixMqttCommands.display_mode_select: MODELS,
     SolixMqttCommands.display_timeout_seconds: MODELS,

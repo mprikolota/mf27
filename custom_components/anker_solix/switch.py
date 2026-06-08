@@ -1,7 +1,5 @@
 """Switch platform for anker_solix."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
@@ -28,9 +26,8 @@ from homeassistant.const import (
     STATE_UNKNOWN,
     EntityCategory,
 )
-from homeassistant.core import HomeAssistant, SupportsResponse, callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -51,13 +48,9 @@ from .const import (
     INCLUDE_MQTT,
     LOGGER,
     MQTT_OVERLAY,
-    REQUEST_LINK,
     SERVICE_API_REQUEST,
     SERVICE_EXPORT_SYSTEMS,
     SERVICE_MODIFY_SOLIX_BACKUP_CHARGE,
-    SOLIX_BACKUP_CHARGE_SCHEMA,
-    SOLIX_EXPORT_SCHEMA,
-    SOLIX_REQUEST_SCHEMA,
 )
 from .coordinator import AnkerSolixDataUpdateCoordinator
 from .entity import (
@@ -140,6 +133,7 @@ DEVICE_SWITCHES = [
         key="allow_grid_export",
         translation_key="allow_grid_export",
         json_key="allow_grid_export",
+        entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: (
             (not v if (v := d.get("grid_export_disabled")) is not None else d.get(jk))
             if d.get(MQTT_OVERLAY)
@@ -168,6 +162,7 @@ DEVICE_SWITCHES = [
         key="light_switch",
         translation_key="light_switch",
         json_key="light_off_switch",
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
         mqtt=True,
@@ -179,6 +174,7 @@ DEVICE_SWITCHES = [
         key="light_switch",
         translation_key="light_switch",
         json_key="light_switch",
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
         mqtt=True,
@@ -227,6 +223,15 @@ DEVICE_SWITCHES = [
         mqtt_cmd=SolixMqttCommands.dc_output_switch,
     ),
     AnkerSolixSwitchDescription(
+        key="energy_saving_switch",
+        translation_key="energy_saving_switch",
+        json_key="energy_saving_switch",
+        entity_category=EntityCategory.CONFIG,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.energy_saving_switch,
+    ),
+    AnkerSolixSwitchDescription(
         key="ac_charge_switch",
         translation_key="ac_charge_switch",
         json_key="ac_charge_switch",
@@ -257,6 +262,7 @@ DEVICE_SWITCHES = [
         key="port_memory_switch",
         translation_key="port_memory_switch",
         json_key="port_memory_switch",
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
         mqtt=True,
@@ -329,6 +335,7 @@ DEVICE_SWITCHES = [
         key="plug_lock_switch",
         translation_key="plug_lock_switch",
         json_key="plug_lock_switch",
+        entity_category=EntityCategory.CONFIG,
         # On (1), Off (2) !
         value_fn=lambda d, jk: (
             {1: True, 2: False}.get(int(v)) if (v := d.get(jk)) is not None else None
@@ -342,6 +349,7 @@ DEVICE_SWITCHES = [
         key="auto_start_switch",
         translation_key="auto_start_switch",
         json_key="auto_start_switch",
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
         mqtt=True,
@@ -351,6 +359,7 @@ DEVICE_SWITCHES = [
         key="auto_charge_restart_switch",
         translation_key="auto_charge_restart_switch",
         json_key="auto_charge_restart_switch",
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
         mqtt=True,
@@ -360,6 +369,7 @@ DEVICE_SWITCHES = [
         key="random_delay_switch",
         translation_key="random_delay_switch",
         json_key="random_delay_switch",
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
         mqtt=True,
@@ -371,7 +381,7 @@ DEVICE_SWITCHES = [
         json_key="modbus_switch",
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
-        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_category=EntityCategory.CONFIG,
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.modbus_switch,
     ),
@@ -379,6 +389,7 @@ DEVICE_SWITCHES = [
         key="light_off_schedule_switch",
         translation_key="light_off_schedule_switch",
         json_key="light_off_schedule_switch",
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
         mqtt=True,
@@ -389,6 +400,7 @@ DEVICE_SWITCHES = [
         key="load_balance_switch",
         translation_key="load_balance_switch",
         json_key="load_balance_switch",
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
         mqtt=True,
@@ -399,6 +411,7 @@ DEVICE_SWITCHES = [
         key="solar_evcharge_switch",
         translation_key="solar_evcharge_switch",
         json_key="solar_evcharge_switch",
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
         mqtt=True,
@@ -409,6 +422,7 @@ DEVICE_SWITCHES = [
         key="auto_phase_switch",
         translation_key="auto_phase_switch",
         json_key="auto_phase_switch",
+        entity_category=EntityCategory.CONFIG,
         device_class=SwitchDeviceClass.SWITCH,
         exclude_fn=lambda s, d: (
             not (
@@ -424,6 +438,7 @@ DEVICE_SWITCHES = [
         key="charge_schedule_switch",
         translation_key="charge_schedule_switch",
         json_key="schedule_switch",
+        entity_category=EntityCategory.CONFIG,
         device_class=SwitchDeviceClass.SWITCH,
         # on (1), off (2) !!!
         value_fn=lambda d, jk: (
@@ -440,7 +455,6 @@ DEVICE_SWITCHES = [
         json_key="device_switch",
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
-        entity_category=EntityCategory.DIAGNOSTIC,
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.device_switch,
     ),
@@ -452,6 +466,7 @@ DEVICE_SWITCHES = [
         value_fn=lambda d, jk: not v if (v := d.get(jk)) is not None else None,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         device_class=SwitchDeviceClass.SWITCH,
+        entity_category=EntityCategory.CONFIG,
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.device_timeout_minutes,
         mqtt_cmd_parm="set_device_timeout_switch",
@@ -483,6 +498,7 @@ VEHICLE_SWITCHES = [
         key="default_vehicle",
         translation_key="default_vehicle",
         json_key="is_default_vehicle",
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
     ),
 ]
@@ -571,32 +587,6 @@ async def async_setup_entry(
 
     # create the sensors from the list
     async_add_entities(entities)
-
-    # register the entity services
-    platform = entity_platform.async_get_current_platform()
-    platform.async_register_entity_service(
-        name=SERVICE_EXPORT_SYSTEMS,
-        schema=SOLIX_EXPORT_SCHEMA,
-        func=SERVICE_EXPORT_SYSTEMS,
-        required_features=[AnkerSolixEntityFeature.ACCOUNT_INFO],
-        supports_response=SupportsResponse.ONLY,
-    )
-    platform.async_register_entity_service(
-        name=SERVICE_API_REQUEST,
-        schema=SOLIX_REQUEST_SCHEMA,
-        func=SERVICE_API_REQUEST,
-        description_placeholders={
-            "url": REQUEST_LINK,
-        },
-        required_features=[AnkerSolixEntityFeature.ACCOUNT_INFO],
-        supports_response=SupportsResponse.ONLY,
-    )
-    platform.async_register_entity_service(
-        name=SERVICE_MODIFY_SOLIX_BACKUP_CHARGE,
-        schema=SOLIX_BACKUP_CHARGE_SCHEMA,
-        func=SERVICE_MODIFY_SOLIX_BACKUP_CHARGE,
-        required_features=[AnkerSolixEntityFeature.AC_CHARGE],
-    )
 
 
 class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
@@ -797,6 +787,14 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
         # Wait until client cache is valid before applying any api change
         await self.coordinator.client.validate_cache()
         mdev = self.coordinator.client.get_mqtt_device(self.coordinator_context)
+        # raise error if MQTT control but device is passive
+        if self.entity_description.mqtt_cmd and mdev and mdev.is_passive():
+            raise ServiceValidationError(
+                f"'{self.entity_id}' cannot be used while device is running in local mode",
+                translation_domain=DOMAIN,
+                translation_key="local_mode",
+                translation_placeholders={"entity_id": self.entity_id},
+            )
         if self.entity_description.restore:
             LOGGER.info(
                 "%s will be %s",

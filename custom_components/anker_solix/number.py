@@ -1,7 +1,5 @@
 """Number platform for anker_solix."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
@@ -22,6 +20,7 @@ from homeassistant.const import (
     PERCENTAGE,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
+    EntityCategory,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
     UnitOfEnergy,
@@ -140,6 +139,7 @@ DEVICE_NUMBERS = [
         json_key="preset_tariff_price",
         unit_fn=lambda d: d.get("preset_tariff_currency"),
         device_class=NumberDeviceClass.MONETARY,
+        entity_category=EntityCategory.CONFIG,
         native_min_value=0,
         native_max_value=1000,
         native_step=0.01,
@@ -157,6 +157,7 @@ DEVICE_NUMBERS = [
         json_key="battery_capacity",
         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
         device_class=NumberDeviceClass.ENERGY_STORAGE,
+        entity_category=EntityCategory.CONFIG,
         native_min_value=1,
         native_max_value=100000,
         native_step=1,
@@ -182,6 +183,7 @@ DEVICE_NUMBERS = [
         json_key="ac_output_timeout_seconds",
         native_unit_of_measurement=UnitOfTime.MINUTES,
         device_class=NumberDeviceClass.DURATION,
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.ac_output_timeout_seconds,
@@ -192,6 +194,7 @@ DEVICE_NUMBERS = [
         json_key="dc_output_timeout_seconds",
         native_unit_of_measurement=UnitOfTime.MINUTES,
         device_class=NumberDeviceClass.DURATION,
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.dc_output_timeout_seconds,
@@ -212,6 +215,7 @@ DEVICE_NUMBERS = [
         json_key="grid_export_limit",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
+        entity_category=EntityCategory.CONFIG,
         exclude_fn=lambda s, d: (
             not (
                 {d.get("type")} - s
@@ -227,6 +231,7 @@ DEVICE_NUMBERS = [
         key="main_breaker_limit",
         translation_key="main_breaker_limit",
         json_key="main_breaker_limit",
+        entity_category=EntityCategory.CONFIG,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -236,6 +241,7 @@ DEVICE_NUMBERS = [
         key="max_evcharge_current",
         translation_key="max_evcharge_current",
         json_key="max_evcharge_current",
+        entity_category=EntityCategory.CONFIG,
         mode=NumberMode.SLIDER,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
@@ -248,6 +254,7 @@ DEVICE_NUMBERS = [
         key="solar_evcharge_min_current",
         translation_key="solar_evcharge_min_current",
         json_key="solar_evcharge_min_current",
+        entity_category=EntityCategory.CONFIG,
         mode=NumberMode.SLIDER,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
@@ -262,6 +269,7 @@ DEVICE_NUMBERS = [
         key="device_timeout",
         translation_key="device_timeout",
         json_key="device_timeout_minutes",
+        entity_category=EntityCategory.CONFIG,
         native_unit_of_measurement=UnitOfTime.MINUTES,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -272,6 +280,7 @@ DEVICE_NUMBERS = [
         key="charge_voltage_limit",
         translation_key="charge_voltage_limit",
         json_key="charge_voltage_limit",
+        entity_category=EntityCategory.CONFIG,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -289,6 +298,7 @@ SITE_NUMBERS = [
         key="system_price",
         translation_key="system_price",
         json_key="price",
+        entity_category=EntityCategory.CONFIG,
         unit_fn=lambda d: (d.get("site_details") or {}).get("site_price_unit"),
         # device_class=NumberDeviceClass.MONETARY,
         value_fn=lambda d, jk: (d.get("site_details") or {}).get(jk),
@@ -302,6 +312,7 @@ SITE_NUMBERS = [
         key="dynamic_price_fee",
         translation_key="dynamic_price_fee",
         json_key="dynamic_price_fee",
+        entity_category=EntityCategory.CONFIG,
         # device_class=NumberDeviceClass.MONETARY,
         unit_fn=lambda d: (
             (d.get("site_details") or {}).get("dynamic_price_details") or {}
@@ -329,6 +340,7 @@ SITE_NUMBERS = [
         key="dynamic_price_vat",
         translation_key="dynamic_price_vat",
         json_key="dynamic_price_vat",
+        entity_category=EntityCategory.CONFIG,
         native_unit_of_measurement=PERCENTAGE,
         value_fn=lambda d, jk: (
             ((d.get("site_details") or {}).get("dynamic_price_details") or {}).get(jk)
@@ -358,6 +370,7 @@ VEHICLE_NUMBERS = [
         key="battery_capacity",
         translation_key="battery_capacity",
         json_key="battery_capacity",
+        entity_category=EntityCategory.CONFIG,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=NumberDeviceClass.ENERGY_STORAGE,
         native_min_value=1,
@@ -370,6 +383,7 @@ VEHICLE_NUMBERS = [
         key="ac_max_charging_power",
         translation_key="ac_max_charging_power",
         json_key="ac_max_charging_power",
+        entity_category=EntityCategory.CONFIG,
         native_unit_of_measurement=UnitOfPower.KILO_WATT,
         device_class=NumberDeviceClass.POWER,
         native_min_value=1,
@@ -382,6 +396,7 @@ VEHICLE_NUMBERS = [
         key="energy_consumption_per_100km",
         translation_key="energy_consumption_per_100km",
         json_key="energy_consumption_per_100km",
+        entity_category=EntityCategory.CONFIG,
         native_unit_of_measurement=UnitOfEnergyDistance.KILO_WATT_HOUR_PER_100_KM,
         device_class=NumberDeviceClass.ENERGY_DISTANCE,
         native_min_value=1,
@@ -769,6 +784,15 @@ class AnkerSolixNumber(CoordinatorEntity, NumberEntity):
                     return
                 # Wait until client cache is valid before applying any api change
                 await self.coordinator.client.validate_cache()
+                mdev = self.coordinator.client.get_mqtt_device(self.coordinator_context)
+                # raise error if MQTT control but device is passive
+                if self.entity_description.mqtt_cmd and mdev and mdev.is_passive():
+                    raise ServiceValidationError(
+                        f"'{self.entity_id}' cannot be used while device is running in local mode",
+                        translation_domain=DOMAIN,
+                        translation_key="local_mode",
+                        translation_placeholders={"entity_id": self.entity_id},
+                    )
                 # Customize cache first if restore entity
                 if self.entity_description.restore:
                     self.coordinator.client.api.customizeCacheId(
@@ -785,7 +809,6 @@ class AnkerSolixNumber(CoordinatorEntity, NumberEntity):
                             self.entity_id,
                             value,
                         )
-                mdev = self.coordinator.client.get_mqtt_device(self.coordinator_context)
                 # Trigger Api calls depending on changed entity
                 if self._attribute_name in [
                     "preset_system_output_power",
