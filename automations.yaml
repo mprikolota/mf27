@@ -285,3 +285,35 @@
     entity_id: 81cbe07b4afde1534913a5d179dfd467
     domain: switch
   mode: single
+- id: qcells_rest_recovery
+  alias: 'QCells: Reload REST platform if sensor unavailable'
+  description: 'Recovers sensor.qcells_cloud after startup when the REST platform
+    takes over 60 seconds to set up, leaving the sensor unavailable.'
+  triggers:
+  - trigger: homeassistant
+    event: start
+  conditions: []
+  actions:
+  - delay:
+      minutes: 3
+  - if:
+    - condition: state
+      entity_id: sensor.qcells_cloud
+      state: unavailable
+    then:
+    - action: rest.reload
+    - delay:
+        minutes: 1
+    - if:
+      - condition: state
+        entity_id: sensor.qcells_cloud
+        state: unavailable
+      then:
+      - action: persistent_notification.create
+        data:
+          notification_id: qcells_rest_failed
+          title: QCells sensor still unavailable
+          message: >-
+            sensor.qcells_cloud is still unavailable after restarting the REST
+            platform. Check the QCells API endpoint.
+  mode: single

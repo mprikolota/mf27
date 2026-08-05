@@ -35,3 +35,5 @@ __pycache__/
 # --- OS TRASH ---
 .DS_Store
 Thumbs.db
+# Backup files created by config writes
+*.yaml.bak
