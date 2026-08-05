@@ -357,7 +357,9 @@
                             "program_2": "Programa 2",
                             "program_3": "Programa 3",
                             "standby": "Em espera",
-                            "fan_only": "Apenas ventilador"
+                            "fan_only": "Apenas ventilador",
+                            "program": "Programa",
+                            "anti_frost": "Anti-congelamento"
                         }
                     }
                 }
@@ -504,7 +506,7 @@
                             "auto": "Auto",
                             "manual": "Manual",
                             "eco": "Ecológico",
-                            "anti-condensation": "Anti-condensação",
+                            "anti_condensation": "Anti-condensação",
                             "extractor": "Extrator",
                             "heat_recovery": "Recuperação de calor",
                             "timer": "Temporizador",
@@ -683,6 +685,11 @@
                     "spanish": "Español",
                     "turkish": "Türkçe",
                     "polish": "Polski",
+                    "bulgarian": "Български",
+                    "czech": "Čeština",
+                    "romanian": "Română",
+                    "slovak": "Slovenčina",
+                    "thai": "ไทย",
                     "vietnamese": "Tiếng Việt"
                 }
             },
@@ -1451,6 +1458,9 @@
             },
             "snooze": {
                 "name": "Soneca"
+            },
+            "motion_detection": {
+                "name": "Detecção de movimento"
             },
             "watermark": {
                 "name": "Marca d'água"

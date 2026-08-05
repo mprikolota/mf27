@@ -357,7 +357,9 @@
                             "program_2": "Programa 2",
                             "program_3": "Programa 3",
                             "standby": "En espera",
-                            "fan_only": "Només ventilador"
+                            "fan_only": "Només ventilador",
+                            "program": "Programa",
+                            "anti_frost": "Anticongelació"
                         }
                     }
                 }
@@ -542,7 +544,7 @@
                             "auto": "Automàtic",
                             "manual": "Manual",
                             "eco": "Ecològic",
-                            "anti-condensation": "Anticondensació",
+                            "anti_condensation": "Anticondensació",
                             "extractor": "Extractor",
                             "heat_recovery": "Recuperació de calor",
                             "timer": "Temporitzador",
@@ -666,8 +668,10 @@
             "language": {
                 "name": "Llengua",
                 "state": {
+                    "bulgarian": "Български",
                     "chinese": "中文",
                     "chinese_traditional": "中文(繁體)",
+                    "czech": "Čeština",
                     "danish": "Dansk",
                     "dutch": "Nederlands",
                     "english": "English",
@@ -675,14 +679,17 @@
                     "french": "Français",
                     "german": "Deutsch",
                     "italian": "Italiano",
-                    "latin": "Español latinoamericano",
-                    "portuguese": "Português",
-                    "spanish": "Español",
-                    "turkish": "Türkçe",
                     "japanese": "日本語",
                     "korean": "한국어",
-                    "russian": "Русский",
+                    "latin": "Español latinoamericano",
                     "polish": "Polski",
+                    "portuguese": "Português",
+                    "romanian": "Română",
+                    "russian": "Русский",
+                    "slovak": "Slovenčina",
+                    "spanish": "Español",
+                    "thai": "ไทย",
+                    "turkish": "Türkçe",
                     "vietnamese": "Tiếng Việt"
                 }
             },
@@ -1451,6 +1458,9 @@
             },
             "snooze": {
                 "name": "Ajornament"
+            },
+            "motion_detection": {
+                "name": "Detecció de moviment"
             },
             "watermark": {
                 "name": "Marca de agua"

@@ -30,7 +30,6 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -49,6 +48,7 @@ from .const import (
     DOMAIN,
     END_TIME,
     INCLUDE_CACHE,
+    LOAD_TYPE,
     LOGGER,
     MQTT_OVERLAY,
     PLAN,
@@ -81,11 +81,13 @@ from .solixapi.apitypes import (
     SolarbankPowerMode,
     SolarbankPpsStatus,
     SolarbankRatePlan,
+    SolarbankSchedulePresetType,
     SolarbankStatus,
     SolarbankTimeslot,
     SolarbankUsageMode,
     SolixBatteryStatus,
     SolixChargerPortStatus,
+    SolixConnectionStatus,
     SolixCpSignalStatus,
     SolixDeviceStatus,
     SolixDeviceType,
@@ -100,7 +102,7 @@ from .solixapi.apitypes import (
     SolixRoleStatus,
     SolixWorkingStatus,
 )
-from .solixapi.helpers import get_enum_name
+from .solixapi.helpers import get_enum_name, get_enum_value
 
 
 @dataclass(frozen=True)
@@ -244,7 +246,11 @@ DEVICE_SENSORS = [
                 {
                     "name": (d.get("pv_name") or {}).get(f"pv{idx}_name") or "",
                 }
-                | ({"voltage": v} if (v := d.get(f"pv_{idx}_voltage")) else {})
+                | (
+                    {"voltage": float(v)}
+                    if (v := str(d.get(f"pv_{idx}_voltage", "")))
+                    else {}
+                )
             ),
             exclude_fn=lambda s, d: not ({d.get("type")} - s),
             check_invalid=True,
@@ -327,7 +333,9 @@ DEVICE_SENSORS = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
-        attrib_fn=lambda d, _: {"voltage": v} if (v := d.get("output_voltage")) else {},
+        attrib_fn=lambda d, _: (
+            {"voltage": float(v)} if (v := str(d.get("output_voltage", ""))) else {}
+        ),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         check_invalid=True,
         mqtt=True,
@@ -407,7 +415,8 @@ DEVICE_SENSORS = [
     *[
         AnkerSolixSensorDescription(
             key=f"device_{idx}_ac_output_power_signed",
-            translation_key=f"device_{idx}_ac_output_power_signed",
+            translation_key="device_x_ac_output_power_signed",
+            translation_placeholders={"id": f"{idx}"},
             json_key=f"device_{idx}_ac_output_power_signed",
             native_unit_of_measurement=UnitOfPower.WATT,
             device_class=SensorDeviceClass.POWER,
@@ -433,7 +442,8 @@ DEVICE_SENSORS = [
     *[
         AnkerSolixSensorDescription(
             key=f"device_{idx}_pv_power",
-            translation_key=f"device_{idx}_pv_power",
+            translation_key="device_x_pv_power",
+            translation_placeholders={"id": f"{idx}"},
             json_key=f"device_{idx}_pv_power",
             native_unit_of_measurement=UnitOfPower.WATT,
             device_class=SensorDeviceClass.POWER,
@@ -467,6 +477,31 @@ DEVICE_SENSORS = [
         )
         for idx in range(1, 7)
     ],
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"device_{idx}_battery_power",
+            translation_key="device_x_battery_power",
+            translation_placeholders={"id": f"{idx}"},
+            json_key=f"device_{idx}_battery_power",
+            native_unit_of_measurement=UnitOfPower.WATT,
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            attrib_fn=lambda d, _, idx=idx: (
+                ({"state_of_charge": v} if (v := d.get(f"device_{idx}_soc")) else {})
+                | ({"expansions": v} if (v := d.get(f"device_{idx}_exp_packs")) else {})
+            ),
+            exclude_fn=lambda s, d, idx=idx: (
+                not (
+                    ({d.get("type")} - s)
+                    and d.get("mqtt_data", {}).get(f"device_{idx}_sn")
+                )
+            ),
+            mqtt=True,
+        )
+        for idx in range(1, 7)
+    ],
     AnkerSolixSensorDescription(
         key="battery_power_signed",
         translation_key="battery_power_signed",
@@ -481,6 +516,18 @@ DEVICE_SENSORS = [
             if d.get(MQTT_OVERLAY)
             else (d.get(jk) or d.get("battery_power_signed"))
         ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        # battery power of multiple devices on power docks
+        key="battery_power_signed_total",
+        translation_key="battery_power_signed_total",
+        json_key="battery_power_signed_total",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
     ),
@@ -534,6 +581,46 @@ DEVICE_SENSORS = [
         check_invalid=True,
         mqtt=True,
     ),
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"home_demand_circuit_{idx:02d}",
+            translation_key="home_demand_circuit_x",
+            json_key=f"home_demand_circuit_{idx:02d}",
+            native_unit_of_measurement=UnitOfPower.WATT,
+            device_class=SensorDeviceClass.POWER,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            attrib_fn=lambda d, _, idx=idx: {
+                "coupled_circuits": [idx, *d.get(f"peers_circuit_{idx:02d}", [])]
+            },
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            mqtt=True,
+        )
+        for idx in range(1, 13)
+    ],
+    AnkerSolixSensorDescription(
+        key="home_demand_circuit_total",
+        translation_key="home_demand_circuit_total",
+        json_key="home_demand_circuit_total",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="home_demand_other",
+        translation_key="home_demand_other",
+        json_key="home_demand_other",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
     AnkerSolixSensorDescription(
         key="home_demand_total",
         translation_key="home_load_power",
@@ -546,21 +633,6 @@ DEVICE_SENSORS = [
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
     ),
-    # repeated element
-    *[
-        AnkerSolixSensorDescription(
-            key=f"home_demand_circuit_{idx:02d}",
-            translation_key=f"home_demand_circuit_{idx:02d}",
-            json_key=f"home_demand_circuit_{idx:02d}",
-            native_unit_of_measurement=UnitOfPower.WATT,
-            device_class=SensorDeviceClass.POWER,
-            state_class=SensorStateClass.MEASUREMENT,
-            suggested_display_precision=0,
-            exclude_fn=lambda s, d: not ({d.get("type")} - s),
-            mqtt=True,
-        )
-        for idx in range(1, 13)
-    ],
     AnkerSolixSensorDescription(
         key="ac_generate_power",
         translation_key="ac_generate_power",
@@ -591,16 +663,16 @@ DEVICE_SENSORS = [
         attrib_fn=lambda d, _: (
             (
                 {
-                    "voltage": val,
+                    "voltage": float(val),
                 }
-                if (val := d.get("voltage"))
+                if (val := str(d.get("voltage", "")))
                 else {}
             )
             | (
                 {
-                    "current": val,
+                    "current": float(val),
                 }
-                if (val := d.get("current"))
+                if (val := str(d.get("current", "")))
                 else {}
             )
         ),
@@ -758,16 +830,16 @@ DEVICE_SENSORS = [
             )
             | (
                 {
-                    "voltage": v,
+                    "voltage": float(v),
                 }
-                if (v := d.get("battery_voltage"))
+                if (v := str(d.get("battery_voltage", "")))
                 else {}
             )
             | (
                 {
-                    "energy_ah": v,
+                    "energy_ah": float(v),
                 }
-                if (v := d.get("battery_soc_ah"))
+                if (v := str(d.get("battery_soc_ah", "")))
                 else {}
             )
         ),
@@ -806,6 +878,8 @@ DEVICE_SENSORS = [
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
+        suggested_display_precision=2,
+        value_fn=lambda d, jk, _: float(val) if (val := str(d.get(jk, ""))) else None,
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
     ),
@@ -942,7 +1016,8 @@ DEVICE_SENSORS = [
     *[
         AnkerSolixSensorDescription(
             key=f"exp_{idx}_temperature",
-            translation_key=f"exp_{idx}_temperature",
+            translation_key="exp_x_temperature",
+            translation_placeholders={"id": f"{idx}"},
             json_key=f"exp_{idx}_temperature",
             native_unit_of_measurement=UnitOfTemperature.CELSIUS,
             device_class=SensorDeviceClass.TEMPERATURE,
@@ -953,13 +1028,27 @@ DEVICE_SENSORS = [
         )
         for idx in range(1, 6)
     ],
-    AnkerSolixSensorDescription(
-        key="sw_version",
-        translation_key="sw_version",
-        json_key="sw_version",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-    ),
+    # repeated element
+    *[
+        AnkerSolixSensorDescription(
+            key=f"device_{idx}_temperature",
+            translation_key="device_x_temperature",
+            translation_placeholders={"id": f"{idx}"},
+            json_key=f"device_{idx}_temperature",
+            native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+            device_class=SensorDeviceClass.TEMPERATURE,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+            exclude_fn=lambda s, d, idx=idx: (
+                not (
+                    ({d.get("type")} - s)
+                    and d.get("mqtt_data", {}).get(f"device_{idx}_sn")
+                )
+            ),
+            mqtt=True,
+        )
+        for idx in range(1, 7)
+    ],
     AnkerSolixSensorDescription(
         key="sub_package_num",
         translation_key="sub_package_num",
@@ -1075,16 +1164,16 @@ DEVICE_SENSORS = [
             attrib_fn=lambda d, _, idx=idx: (
                 (
                     {
-                        "voltage": val,
+                        "voltage": float(val),
                     }
-                    if (val := d.get(f"voltage_{idx}"))
+                    if (val := str(d.get(f"voltage_{idx}", "")))
                     else {}
                 )
                 | (
                     {
-                        "current": val,
+                        "current": float(val),
                     }
-                    if (val := d.get(f"current_{idx}"))
+                    if (val := str(d.get(f"current_{idx}", "")))
                     else {}
                 )
             ),
@@ -1105,9 +1194,9 @@ DEVICE_SENSORS = [
             suggested_display_precision=0,
             attrib_fn=lambda d, _, idx=idx: (
                 {
-                    "current": val,
+                    "current": float(val),
                 }
-                if (val := d.get(f"system_output_current_{idx}"))
+                if (val := str(d.get(f"system_output_current_{idx}", "")))
                 else {}
             ),
             exclude_fn=lambda s, d: not ({d.get("type")} - s),
@@ -1824,12 +1913,16 @@ DEVICE_SENSORS = [
     *[
         AnkerSolixSensorDescription(
             key=f"{idx}_power",
-            translation_key=f"{idx}_power",
+            translation_key=f"{idx[:-2]}_x_power",
+            translation_placeholders={"id": idx[-1:]},
             json_key=f"{idx}_power",
             native_unit_of_measurement=UnitOfPower.WATT,
             device_class=SensorDeviceClass.POWER,
             state_class=SensorStateClass.MEASUREMENT,
-            suggested_display_precision=0,
+            suggested_display_precision=1,
+            value_fn=lambda d, jk, _: (
+                float(val) if (val := str(d.get(jk, ""))) else None
+            ),
             attrib_fn=lambda d, _, idx=idx: (
                 (
                     {
@@ -1846,16 +1939,16 @@ DEVICE_SENSORS = [
                 )
                 | (
                     {
-                        "voltage": val,
+                        "voltage": float(val),
                     }
-                    if (val := d.get(f"{idx}_voltage"))
+                    if (val := str(d.get(f"{idx}_voltage", "")))
                     else {}
                 )
                 | (
                     {
-                        "current": val,
+                        "current": float(val),
                     }
-                    if (val := d.get(f"{idx}_current"))
+                    if (val := str(d.get(f"{idx}_current", "")))
                     else {}
                 )
             ),
@@ -1873,6 +1966,42 @@ DEVICE_SENSORS = [
             "dc_12v_2",
         ]
     ],
+    AnkerSolixSensorDescription(
+        key="device_1_output_power",
+        translation_key="device_1_output_power",
+        json_key="device_1_output_power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        attrib_fn=lambda d, _: (
+            {"mode": get_enum_name(SolixPpsPortStatus, str(v))}
+            if (v := d.get("device_1_mode")) is not None
+            else {}
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSensorDescription(
+        key="device_1_status",
+        translation_key="device_1_status",
+        json_key="device_1_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=[status.name for status in SolixConnectionStatus],
+        value_fn=lambda d, jk, _: get_enum_name(SolixConnectionStatus, str(d.get(jk))),
+        attrib_fn=lambda d, _: (
+            ({"device_sn": v} if (v := d.get("device_1_sn")) else {})
+            | ({"device_pn": v} if (v := d.get("device_1_pn")) else {})
+            | (
+                {"xt60i_cable": get_enum_name(SolixConnectionStatus, str(v))}
+                if (v := d.get("xt60i_cable")) is not None
+                else {}
+            )
+            | ({"state_of_charge": v} if (v := d.get("device_1_soc")) else {})
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
     AnkerSolixSensorDescription(
         key="dc_charging_status",
         translation_key="dc_charging_status",
@@ -1917,7 +2046,8 @@ DEVICE_SENSORS = [
     *[
         AnkerSolixSensorDescription(
             key=f"exp_{idx}_soc",
-            translation_key=f"exp_{idx}_soc",
+            translation_key="exp_x_soc",
+            translation_placeholders={"id": f"{idx}"},
             json_key=f"exp_{idx}_soc",
             native_unit_of_measurement=PERCENTAGE,
             device_class=SensorDeviceClass.BATTERY,
@@ -2148,16 +2278,16 @@ DEVICE_SENSORS = [
             attrib_fn=lambda d, _, idx=idx: (
                 (
                     {
-                        "voltage": val,
+                        "voltage": float(val),
                     }
-                    if (val := d.get(f"voltage_{idx}"))
+                    if (val := str(d.get(f"voltage_{idx}", "")))
                     else {}
                 )
                 | (
                     {
-                        "current": val,
+                        "current": float(val),
                     }
-                    if (val := d.get(f"current_{idx}"))
+                    if (val := str(d.get(f"current_{idx}", "")))
                     else {}
                 )
             ),
@@ -2406,7 +2536,7 @@ SITE_SENSORS = [
         exclude_fn=lambda s, _: not ({SolixDeviceType.EV_CHARGER.value} - s),
     ),
     AnkerSolixSensorDescription(
-        # Summary of all solarbank charing power on site
+        # Summary of all solarbank charging power on site
         key="solarbank_battery_power_signed",
         translation_key="solarbank_battery_power_signed",
         json_key="total_charging_power",
@@ -3801,6 +3931,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
             "name",
             "network",
             "network_code",
+            "coupled_circuits",
             "percentage",
             "provider",
             "poll_time",
@@ -3836,9 +3967,9 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
             "solar_brand",
             "solar_model",
             "solar_sn",
-            "sw_version",
             "tcp_port",
             "tcp_timeout_seconds",
+            "temperature",
             "total_duration",
             "total_km",
             "trees",
@@ -3847,6 +3978,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
             "voltage_l1l2",
             "voltage_l1l3",
             "voltage_l2l3",
+            "xt60i_cable",
         }
     )
 
@@ -3916,6 +4048,17 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                 # change the charing status options for matching device type
                 if data.get("type") == SolixDeviceType.SOLARBANK_PPS.value:
                     self._attr_options = [status.name for status in SolarbankPpsStatus]
+            elif description.translation_key == "home_demand_circuit_x":
+                # generate the id for the circuit
+                self._attr_translation_placeholders = {
+                    "id": "-".join(
+                        map(
+                            str,
+                            (self.extra_state_attributes or {}).get("coupled_circuits")
+                            or [],
+                        )
+                    )
+                }
             # disable picture again if path does not exist to allow display of icons alternatively
             if (
                 self._attr_entity_picture
@@ -4019,76 +4162,54 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                 ignore_invalid = mdev.device.get(MQTT_OVERLAY) and mdev.is_connected
             key = self.entity_description.json_key
             with suppress(ValueError, TypeError):
-                # check if FW changed for device and update device entry in registry
-                # check only for single device sensor that should be common for each Solix device type
-                if (
-                    self._attribute_name == "sw_version"
-                    and self.device_entry
-                    and (
-                        firmware := self.entity_description.value_fn(
-                            data, key, self.coordinator_context
-                        )
-                    )
+                # update sensor unit if described by function
+                if unit := self.entity_description.unit_fn(
+                    data, self.coordinator_context
                 ):
-                    if firmware != self.state:
-                        # get device registry and update the device entry attribute
-                        dev_registry = dr.async_get(self.coordinator.hass)
-                        dev_registry.async_update_device(
-                            self.device_entry.id,
-                            sw_version=firmware,
-                        )
-                    self._native_value = firmware
-                else:
-                    # update sensor unit if described by function
-                    if unit := self.entity_description.unit_fn(
-                        data, self.coordinator_context
-                    ):
-                        self._attr_native_unit_of_measurement = unit
-                    if (
-                        not ignore_invalid
-                        and self.entity_description.check_invalid
-                        and not data.get("data_valid", True)
-                    ):
-                        # skip update or mark unvailable
-                        if not self.coordinator.config_entry.options.get(
-                            CONF_SKIP_INVALID
-                        ):
-                            self._native_value = None
-                    elif self.state_class == SensorStateClass.TOTAL_INCREASING:
-                        # Fix #319: Skip energy rounding errors by cloud if decrease within suggested display precision
-                        old = self._native_value
-                        self._native_value = self.entity_description.value_fn(
-                            data, key, self.coordinator_context
-                        )
-                        if old is not None and (
-                            0
-                            > (float(self._native_value) - float(old))
-                            >= -1 / 10**self.suggested_display_precision
-                        ):
-                            self._native_value = old
-                    else:
-                        self._native_value = self.entity_description.value_fn(
-                            data, key, self.coordinator_context
-                        )
-                        if (
-                            self._native_value
-                            and self.device_class == SensorDeviceClass.TEMPERATURE
-                        ):
-                            # Set unit of measurement as user option to allow automatic state conversion by HA core
-                            if data.get("temp_unit_fahrenheit"):
-                                self._sensor_option_unit_of_measurement = (
-                                    UnitOfTemperature.FAHRENHEIT
-                                )
-                            else:
-                                self._sensor_option_unit_of_measurement = (
-                                    UnitOfTemperature.CELSIUS
-                                )
-                    # Ensure to set power sensors to None if empty strings returned
-                    if (
-                        self.device_class == SensorDeviceClass.POWER
-                        and not self._native_value
-                    ):
+                    self._attr_native_unit_of_measurement = unit
+                if (
+                    not ignore_invalid
+                    and self.entity_description.check_invalid
+                    and not data.get("data_valid", True)
+                ):
+                    # skip update or mark unvailable
+                    if not self.coordinator.config_entry.options.get(CONF_SKIP_INVALID):
                         self._native_value = None
+                elif self.state_class == SensorStateClass.TOTAL_INCREASING:
+                    # Fix #319: Skip energy rounding errors by cloud if decrease within suggested display precision
+                    old = self._native_value
+                    self._native_value = self.entity_description.value_fn(
+                        data, key, self.coordinator_context
+                    )
+                    if old is not None and (
+                        0
+                        > (float(self._native_value) - float(old))
+                        >= -1 / 10**self.suggested_display_precision
+                    ):
+                        self._native_value = old
+                else:
+                    self._native_value = self.entity_description.value_fn(
+                        data, key, self.coordinator_context
+                    )
+                    if (
+                        self._native_value is not None
+                        and self.device_class == SensorDeviceClass.TEMPERATURE
+                    ):
+                        # Set unit of measurement as user option to allow automatic state conversion by HA core
+                        if data.get("temp_unit_fahrenheit"):
+                            self._sensor_option_unit_of_measurement = (
+                                UnitOfTemperature.FAHRENHEIT
+                            )
+                        else:
+                            self._sensor_option_unit_of_measurement = (
+                                UnitOfTemperature.CELSIUS
+                            )
+                # Ensure to set power sensors to None if empty strings returned
+                if (
+                    self.device_class == SensorDeviceClass.POWER
+                    and self._native_value == ""
+                ):
+                    self._native_value = None
 
                 # perform potential value conversions in testmode
                 if (
@@ -4278,11 +4399,11 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
         ):
             data: dict = self.coordinator.data.get(self._context_base)
             generation: int = (
-                2
+                3
                 if data.get("type") == SolixDeviceType.COMBINER_BOX.value
                 else int(data.get("generation") or 0)
             )
-            siteId = data.get("site_id") or ""
+            site_id = data.get("site_id") or ""
             if service_name in [
                 SERVICE_SET_SOLARBANK_SCHEDULE,
                 SERVICE_UPDATE_SOLARBANK_SCHEDULE,
@@ -4311,6 +4432,12 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                 if start_time and end_time:
                     if start_time < end_time:
                         weekdays = kwargs.get(WEEK_DAYS)
+                        # Ignore load type if not supported
+                        load_type = (
+                            kwargs.get(LOAD_TYPE)
+                            if "preset_load_type" in data
+                            else None
+                        )
                         load = kwargs.get(APPLIANCE_LOAD)
                         dev_load = kwargs.get(DEVICE_LOAD)
                         allow_export = kwargs.get(ALLOW_EXPORT)
@@ -4319,7 +4446,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                         # check if now is in given time range and ensure preset increase is limited by min interval
                         now = datetime.now().astimezone()
                         # consider device timezone offset when checking for actual slot
-                        tz_offset = (self.coordinator.data.get(siteId) or {}).get(
+                        tz_offset = (self.coordinator.data.get(site_id) or {}).get(
                             "energy_offset_tz"
                         ) or 0
                         start_time.astimezone()
@@ -4330,7 +4457,11 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                         old_dev = dev_load if old_dev is None else old_dev
                         # set the system load that should be checked for increase
                         check_load = (
-                            load
+                            None
+                            if get_enum_value(
+                                SolarbankSchedulePresetType, load_type
+                            )  # skip check for ac charge
+                            else load
                             if dev_load is None
                             else int(
                                 self._last_schedule_service_value + (dev_load - old_dev)
@@ -4380,12 +4511,13 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                                 start_time=start_time,
                                 end_time=end_time,
                                 appliance_load=load,
+                                charging_type=load_type,
                                 weekdays=set(weekdays) if weekdays else None,
                             )
                             if service_name == SERVICE_SET_SOLARBANK_SCHEDULE:
                                 result = (
                                     await self.coordinator.client.api.set_sb2_home_load(
-                                        siteId=siteId,
+                                        siteId=site_id,
                                         deviceSn=self._context_base,
                                         set_slot=slot,
                                         plan_name=plan,
@@ -4395,7 +4527,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                             elif service_name == SERVICE_UPDATE_SOLARBANK_SCHEDULE:
                                 result = (
                                     await self.coordinator.client.api.set_sb2_home_load(
-                                        siteId=siteId,
+                                        siteId=site_id,
                                         deviceSn=self._context_base,
                                         insert_slot=slot,
                                         plan_name=plan,
@@ -4435,7 +4567,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                             if service_name == SERVICE_SET_SOLARBANK_SCHEDULE:
                                 result = (
                                     await self.coordinator.client.api.set_home_load(
-                                        siteId=siteId,
+                                        siteId=site_id,
                                         deviceSn=self._context_base,
                                         set_slot=slot,
                                         toFile=self.coordinator.client.testmode(),
@@ -4444,7 +4576,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                             elif service_name == SERVICE_UPDATE_SOLARBANK_SCHEDULE:
                                 result = (
                                     await self.coordinator.client.api.set_home_load(
-                                        siteId=siteId,
+                                        siteId=site_id,
                                         deviceSn=self._context_base,
                                         insert_slot=slot,
                                         toFile=self.coordinator.client.testmode(),
@@ -4469,13 +4601,13 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                         # update sites was required to get applied output power fields, they are not provided with get_device_parm endpoint
                         # which fetches new schedule after update. Now the output power fields are updated along with a schedule update in the cache
                         # await self.coordinator.client.api.update_sites(
-                        #     siteId=siteId,
+                        #     siteId=site_id,
                         #     fromFile=self.coordinator.client.testmode(),
                         # )
                         # trigger coordinator update with api dictionary data
                         await self.coordinator.async_refresh_data_from_apidict()
                         # refresh last applied system load
-                        if result:
+                        if result and not load_type:
                             self._last_schedule_service_value = (
                                 self.coordinator.data.get(self._context_base) or {}
                             ).get("preset_system_output_power") or None
@@ -4508,7 +4640,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                     # get SB2 schedule
                     result = (
                         await self.coordinator.client.api.get_device_parm(
-                            siteId=siteId,
+                            siteId=site_id,
                             paramType=SolixParmType.SOLARBANK_2_SCHEDULE.value,
                             deviceSn=self._context_base,
                             fromFile=self.coordinator.client.testmode(),
@@ -4518,7 +4650,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                 else:
                     result = (
                         await self.coordinator.client.api.get_device_load(
-                            siteId=siteId,
+                            siteId=site_id,
                             deviceSn=self._context_base,
                             fromFile=self.coordinator.client.testmode(),
                         )
@@ -4538,7 +4670,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                         plan = kwargs.get(PLAN)
                         weekdays = kwargs.get(WEEK_DAYS)
                         result = await self.coordinator.client.api.set_sb2_home_load(
-                            siteId=siteId,
+                            siteId=site_id,
                             deviceSn=self._context_base,
                             plan_name=plan,
                             set_slot=Solarbank2Timeslot(
@@ -4567,7 +4699,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                     await self.coordinator.client.validate_cache()
                     # No need to Raise error if cascaded, since clearing will directly be done against correct Api device param for custom SB1 schedule
                     result = await self.coordinator.client.api.set_device_parm(
-                        siteId=siteId,
+                        siteId=site_id,
                         paramData={"ranges": []},
                         deviceSn=self._context_base,
                         toFile=self.coordinator.client.testmode(),
@@ -4589,7 +4721,7 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                 # update sites was required to get applied output power fields, they are not provided with get_device_parm endpoint
                 # which fetches new schedule after update. Now the output power fields are updated along with a schedule update in the cache
                 # await self.coordinator.client.api.update_sites(
-                #     siteId=siteId,
+                #     siteId=site_id,
                 #     fromFile=self.coordinator.client.testmode(),
                 # )
                 # trigger coordinator update with api dictionary data

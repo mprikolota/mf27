@@ -357,7 +357,9 @@
                             "program_2": "Програма 2",
                             "program_3": "Програма 3",
                             "standby": "Готовност",
-                            "fan_only": "Само вентилатор"
+                            "fan_only": "Само вентилатор",
+                            "program": "Програма",
+                            "anti_frost": "Анти замръзване"
                         }
                     }
                 }
@@ -504,7 +506,7 @@
                             "auto": "Автоматичен",
                             "manual": "Ръководство",
                             "eco": "Еко",
-                            "anti-condensation": "Антиконденз",
+                            "anti_condensation": "Антиконденз",
                             "extractor": "Екстрактор",
                             "heat_recovery": "Възстановяване на топлината",
                             "timer": "Таймер",
@@ -666,8 +668,10 @@
             "language": {
                 "name": "Език",
                 "state": {
+                    "bulgarian": "Български",
                     "chinese": "中文",
                     "chinese_traditional": "中文(繁體)",
+                    "czech": "Čeština",
                     "danish": "Dansk",
                     "dutch": "Nederlands",
                     "english": "English",
@@ -678,9 +682,13 @@
                     "japanese": "日本語",
                     "korean": "한국어",
                     "latin": "Español latinoamericano",
+                    "polish": "Polski",
                     "portuguese": "Português",
+                    "romanian": "Română",
                     "russian": "Русский",
+                    "slovak": "Slovenčina",
                     "spanish": "Español",
+                    "thai": "ภาษาไทย",
                     "turkish": "Türkçe",
                     "polish": "Polski",
                     "vietnamese": "Tiếng Việt"
@@ -1451,6 +1459,9 @@
             },
             "snooze": {
                 "name": "Отлагане"
+            },
+            "motion_detection": {
+                "name": "Откриване на движение"
             },
             "watermark": {
                 "name": "Воден знак"

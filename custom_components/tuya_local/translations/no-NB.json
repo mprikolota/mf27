@@ -357,7 +357,9 @@
                             "program_2": "Program 2",
                             "program_3": "Program 3",
                             "standby": "Standby",
-                            "fan_only": "Kun vifte"
+                            "fan_only": "Kun vifte",
+                            "program": "Program",
+                            "anti_frost": "Anti-frost"
                         }
                     }
                 }
@@ -504,7 +506,7 @@
                             "auto": "Auto",
                             "manual": "Manuell",
                             "eco": "Øko",
-                            "anti-condensation": "Anti-kondens",
+                            "anti_condensation": "Anti-kondens",
                             "extractor": "Ekstraktor",
                             "heat_recovery": "Varmeutvinning",
                             "timer": "Timer",
@@ -683,6 +685,11 @@
                     "spanish": "Español",
                     "turkish": "Türkçe",
                     "polish": "Polski",
+                    "bulgarian": "Български",
+                    "czech": "Čeština",
+                    "romanian": "Română",
+                    "slovak": "Slovenčina",
+                    "thai": "ไทย",
                     "vietnamese": "Tiếng Việt"
                 }
             },
@@ -1451,6 +1458,9 @@
             },
             "snooze": {
                 "name": "Slumring"
+            },
+            "motion_detection": {
+                "name": "Bevegelsesdeteksjon"
             },
             "watermark": {
                 "name": "Vannmerke"

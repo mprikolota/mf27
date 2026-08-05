@@ -67,13 +67,6 @@
                     "off": "mdi:cloud-remove-outline"
                 }
             },
-            "ota_update": {
-                "default": "mdi:alert-circle-outline",
-                "state": {
-                    "on": "mdi:download-circle-outline",
-                    "off": "mdi:check-circle-outline"
-                }
-            },
             "ai_ems_enabled": {
                 "default": "mdi:head-question-outline",
                 "state": {
@@ -194,6 +187,15 @@
             "grid_export_limit": {
                 "default": "mdi:transmission-tower-import"
             },
+            "min_soc": {
+                "default": "mdi:battery-heart-outline"
+            },
+            "max_soc": {
+                "default": "mdi:battery-heart"
+            },
+            "backup_soc": {
+                "default": "mdi:battery-lock"
+            },
             "ac_output_timeout": {
                 "default": "mdi:clock-end"
             },
@@ -229,6 +231,13 @@
                     "use_time": "mdi:battery-clock",
                     "smart": "mdi:auto-mode",
                     "time_slot": "mdi:update"
+                }
+            },
+            "preset_load_type": {
+                "default": "mdi:battery-unknown",
+                "state": {
+                    "supply": "mdi:home-battery-outline",
+                    "ac_charge": "mdi:power-plug-battery-outline"
                 }
             },
             "preset_tariff": {
@@ -367,6 +376,14 @@
                     "different": "mdi:calendar-weekend"
                 }
             },
+            "charger_mode": {
+                "default": "mdi:car-battery",
+                "state": {
+                    "normal": "mdi:battery-positive",
+                    "reverse": "mdi:car-battery",
+                    "unknown": "mdi:battery-unknown"
+                }
+            },
             "car_battery_type": {
                 "default": "mdi:car-battery"
             },
@@ -374,6 +391,9 @@
                 "default": "mdi:car-battery"
             },
             "charge_power_limit": {
+                "default": "mdi:speedometer"
+            },
+            "reverse_power_limit": {
                 "default": "mdi:speedometer"
             },
             "vehicle_brand": {
@@ -438,6 +458,12 @@
             "battery_power_signed": {
                 "default": "mdi:battery-charging"
             },
+            "battery_power_signed_total": {
+                "default": "mdi:battery-charging"
+            },
+            "device_x_battery_power": {
+                "default": "mdi:battery-charging"
+            },
             "dc_output_power": {
                 "default": "mdi:home-battery-outline"
             },
@@ -456,22 +482,7 @@
             "device_output_power_signed_total": {
                 "default": "mdi:home-battery-outline"
             },
-            "device_1_ac_output_power_signed": {
-                "default": "mdi:home-battery-outline"
-            },
-            "device_2_ac_output_power_signed": {
-                "default": "mdi:home-battery-outline"
-            },
-            "device_3_ac_output_power_signed": {
-                "default": "mdi:home-battery-outline"
-            },
-            "device_4_ac_output_power_signed": {
-                "default": "mdi:home-battery-outline"
-            },
-            "device_5_ac_output_power_signed": {
-                "default": "mdi:home-battery-outline"
-            },
-            "device_6_ac_output_power_signed": {
+            "device_x_ac_output_power_signed": {
                 "default": "mdi:home-battery-outline"
             },
             "ac_to_home_load": {
@@ -504,22 +515,7 @@
             "solar_power_4": {
                 "default": "mdi:solar-panel"
             },
-            "device_1_pv_power": {
-                "default": "mdi:solar-panel"
-            },
-            "device_2_pv_power": {
-                "default": "mdi:solar-panel"
-            },
-            "device_3_pv_power": {
-                "default": "mdi:solar-panel"
-            },
-            "device_4_pv_power": {
-                "default": "mdi:solar-panel"
-            },
-            "device_5_pv_power": {
-                "default": "mdi:solar-panel"
-            },
-            "device_6_pv_power": {
+            "device_x_pv_power": {
                 "default": "mdi:solar-panel"
             },
             "dc_input_power": {
@@ -804,6 +800,9 @@
                     "unknown": "mdi:battery-unknown"
                 }
             },
+            "device_1_status": {
+                "default": "mdi:connection"
+            },
             "plant_status": {
                 "default": "mdi:timeline-question",
                 "state": {
@@ -914,28 +913,13 @@
             "mqtt_statistic": {
                 "default": "mdi:chart-bar-stacked"
             },
-            "usbc_1_power": {
+            "usbc_x_power": {
                 "default": "mdi:usb-c-port"
             },
-            "usbc_2_power": {
-                "default": "mdi:usb-c-port"
-            },
-            "usbc_3_power": {
-                "default": "mdi:usb-c-port"
-            },
-            "usbc_4_power": {
-                "default": "mdi:usb-c-port"
-            },
-            "usba_1_power": {
+            "usba_x_power": {
                 "default": "mdi:usb-port"
             },
-            "usba_2_power": {
-                "default": "mdi:usb-port"
-            },
-            "dc_12v_1_power": {
-                "default": "mdi:record-circle-outline"
-            },
-            "dc_12v_2_power": {
+            "dc_12v_x_power": {
                 "default": "mdi:record-circle-outline"
             },
             "remaining_time_hours": {
@@ -1029,6 +1013,13 @@
                     "off": "mdi:transmission-tower-off"
                 }
             },
+            "backup_soc_switch": {
+                "default": "mdi:battery-heart-variant",
+                "state": {
+                    "off": "mdi:battery-heart-outline",
+                    "on": "mdi:battery-lock"
+                }
+            },
             "mqtt_overlay": {
                 "default": "mdi:sync-alert",
                 "state": {
@@ -1071,16 +1062,7 @@
             "port_memory_switch": {
                 "default": "mdi:memory"
             },
-            "usbc_1_switch": {
-                "default": "mdi:usb-c-port"
-            },
-            "usbc_2_switch": {
-                "default": "mdi:usb-c-port"
-            },
-            "usbc_3_switch": {
-                "default": "mdi:usb-c-port"
-            },
-            "usbc_4_switch": {
+            "usbc_x_switch": {
                 "default": "mdi:usb-c-port"
             },
             "usba_switch": {

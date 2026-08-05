@@ -357,7 +357,9 @@
                             "program_2": "Программа 2",
                             "program_3": "Программа 3",
                             "standby": "Режим ожидания",
-                            "fan_only": "Вентилятор"
+                            "fan_only": "Вентилятор",
+                            "program": "Программа",
+                            "anti_frost": "Антифриз"
                         }
                     }
                 }
@@ -504,7 +506,7 @@
                             "auto": "Авто",
                             "manual": "Ручной",
                             "eco": "Эко",
-                            "anti-condensation": "Антиконденсация",
+                            "anti_condensation": "Антиконденсация",
                             "extractor": "Экстрактор",
                             "heat_recovery": "Тепловосстановление",
                             "timer": "Таймер",
@@ -683,6 +685,11 @@
                     "spanish": "Español",
                     "turkish": "Türkçe",
                     "polish": "Polski",
+                    "bulgarian": "Български",
+                    "czech": "Čeština",
+                    "romanian": "Română",
+                    "slovak": "Slovenčina",
+                    "thai": "ไทย",
                     "vietnamese": "Tiếng Việt"
                 }
             },
@@ -1451,6 +1458,9 @@
             },
             "snooze": {
                 "name": "Отсрочка"
+            },
+            "motion_detection": {
+                "name": "Обнаружение движения"
             },
             "watermark": {
                 "name": "Водяной знак"

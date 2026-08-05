@@ -357,7 +357,9 @@
                             "program_2": "Program 2",
                             "program_3": "Program 3",
                             "standby": "Siaga",
-                            "fan_only": "Hanya kipas"
+                            "fan_only": "Hanya kipas",
+                            "program": "Program",
+                            "anti_frost": "Anti beku"
                         }
                     }
                 }
@@ -504,7 +506,7 @@
                             "auto": "Otomatis",
                             "manual": "Manual",
                             "eco": "Hemat",
-                            "anti-condensation": "Anti kondensasi",
+                            "anti_condensation": "Anti kondensasi",
                             "extractor": "Ekstraktor",
                             "heat_recovery": "Pemulihan panas",
                             "timer": "Pengatur waktu",
@@ -683,6 +685,11 @@
                     "spanish": "Español",
                     "turkish": "Türkçe",
                     "polish": "Polski",
+                    "bulgarian": "Български",
+                    "czech": "Čeština",
+                    "romanian": "Română",
+                    "slovak": "Slovenčina",
+                    "thai": "ไทย",
                     "vietnamese": "Tiếng Việt"
                 }
             },
@@ -1451,6 +1458,9 @@
             },
             "snooze": {
                 "name": "Tunda"
+            },
+            "motion_detection": {
+                "name": "Deteksi gerakan"
             },
             "watermark": {
                 "name": "Tanda air"

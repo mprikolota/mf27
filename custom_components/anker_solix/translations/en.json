@@ -87,6 +87,12 @@
                 "valley": "Valley"
             }
         },
+        "load_type": {
+            "options": {
+                "supply": "Home supply",
+                "ac_charge": "Grid charge"
+            }
+        },
         "request_method": {
             "options": {
                 "get": "GET",
@@ -525,10 +531,10 @@
         },
         "number": {
             "preset_system_output_power": {
-                "name": "System output preset"
+                "name": "System load preset"
             },
             "preset_device_output_power": {
-                "name": "Device output preset"
+                "name": "Device load preset"
             },
             "preset_charge_priority": {
                 "name": "Charge priority limit"
@@ -581,6 +587,15 @@
             "grid_export_limit": {
                 "name": "Grid export limit"
             },
+            "min_soc": {
+                "name": "SoC min"
+            },
+            "max_soc": {
+                "name": "SoC max"
+            },
+            "backup_soc": {
+                "name": "Backup SoC"
+            },
             "ac_output_timeout": {
                 "name": "AC output timeout"
             },
@@ -605,7 +620,7 @@
         },
         "select": {
             "power_cutoff": {
-                "name": "SOC reserve"
+                "name": "SoC reserve"
             },
             "preset_usage_mode": {
                 "name": "Usage mode",
@@ -621,6 +636,18 @@
                 "state_attributes": {
                     "mode": {
                         "name": "Mode"
+                    }
+                }
+            },
+            "preset_load_type": {
+                "name": "System load type preset",
+                "state": {
+                    "supply": "Home supply",
+                    "ac_charge": "Grid charge"
+                },
+                "state_attributes": {
+                    "mode": {
+                        "name": "Type"
                     }
                 }
             },
@@ -696,13 +723,13 @@
                 "name": "Device timeout"
             },
             "min_soc": {
-                "name": "SOC min"
+                "name": "SoC min"
             },
             "max_soc": {
-                "name": "SOC max"
+                "name": "SoC max"
             },
             "backup_soc": {
-                "name": "SOC backup"
+                "name": "Backup SoC"
             },
             "temp_unit": {
                 "name": "Temperature unit",
@@ -830,6 +857,14 @@
                     "unknown": "Unknown"
                 }
             },
+            "charger_mode": {
+                "name": "Charger mode",
+                "state": {
+                    "normal": "Normal",
+                    "reverse": "Reverse",
+                    "unknown": "Unknown"
+                }
+            },
             "car_battery_type": {
                 "name": "Battery type",
                 "state": {
@@ -848,6 +883,9 @@
             },
             "charge_power_limit": {
                 "name": "Charge power limit"
+            },
+            "reverse_power_limit": {
+                "name": "Reverse power limit"
             },
             "vehicle_brand": {
                 "name": "1. Brand"
@@ -935,6 +973,20 @@
             "battery_power_signed": {
                 "name": "Battery power"
             },
+            "battery_power_signed_total": {
+                "name": "Battery power total"
+            },
+            "device_x_battery_power": {
+                "name": "Device {id} battery power",
+                "state_attributes": {
+                    "state_of_charge": {
+                        "name": "SoC %"
+                    },
+                    "expansions": {
+                        "name": "Expansions"
+                    }
+                }
+            },
             "other_solar_power": {
                 "name": "Solar 3rd party"
             },
@@ -1007,93 +1059,8 @@
                     }
                 }
             },
-            "device_1_pv_power": {
-                "name": "Device 1 PV power",
-                "state_attributes": {
-                    "pv_1_power": {
-                        "name": "PV 1 power"
-                    },
-                    "pv_2_power": {
-                        "name": "PV 2 power"
-                    },
-                    "pv_3_power": {
-                        "name": "PV 3 power"
-                    },
-                    "pv_4_power": {
-                        "name": "PV 4 power"
-                    }
-                }
-            },
-            "device_2_pv_power": {
-                "name": "Device 2 PV power",
-                "state_attributes": {
-                    "pv_1_power": {
-                        "name": "PV 1 power"
-                    },
-                    "pv_2_power": {
-                        "name": "PV 2 power"
-                    },
-                    "pv_3_power": {
-                        "name": "PV 3 power"
-                    },
-                    "pv_4_power": {
-                        "name": "PV 4 power"
-                    }
-                }
-            },
-            "device_3_pv_power": {
-                "name": "Device 3 PV power",
-                "state_attributes": {
-                    "pv_1_power": {
-                        "name": "PV 1 power"
-                    },
-                    "pv_2_power": {
-                        "name": "PV 2 power"
-                    },
-                    "pv_3_power": {
-                        "name": "PV 3 power"
-                    },
-                    "pv_4_power": {
-                        "name": "PV 4 power"
-                    }
-                }
-            },
-            "device_4_pv_power": {
-                "name": "Device 4 PV power",
-                "state_attributes": {
-                    "pv_1_power": {
-                        "name": "PV 1 power"
-                    },
-                    "pv_2_power": {
-                        "name": "PV 2 power"
-                    },
-                    "pv_3_power": {
-                        "name": "PV 3 power"
-                    },
-                    "pv_4_power": {
-                        "name": "PV 4 power"
-                    }
-                }
-            },
-            "device_5_pv_power": {
-                "name": "Device 5 PV power",
-                "state_attributes": {
-                    "pv_1_power": {
-                        "name": "PV 1 power"
-                    },
-                    "pv_2_power": {
-                        "name": "PV 2 power"
-                    },
-                    "pv_3_power": {
-                        "name": "PV 3 power"
-                    },
-                    "pv_4_power": {
-                        "name": "PV 4 power"
-                    }
-                }
-            },
-            "device_6_pv_power": {
-                "name": "Device 6 PV power",
+            "device_x_pv_power": {
+                "name": "Device {id} PV power",
                 "state_attributes": {
                     "pv_1_power": {
                         "name": "PV 1 power"
@@ -1149,8 +1116,8 @@
             "device_output_power_signed_total": {
                 "name": "Device power total"
             },
-            "device_1_ac_output_power_signed": {
-                "name": "Device 1 AC power",
+            "device_x_ac_output_power_signed": {
+                "name": "Device {id} AC power",
                 "state_attributes": {
                     "device_sn": {
                         "name": "Serialnumber"
@@ -1159,92 +1126,7 @@
                         "name": "Model"
                     },
                     "state_of_charge": {
-                        "name": "SOC %"
-                    },
-                    "expansions": {
-                        "name": "Expansions"
-                    }
-                }
-            },
-            "device_2_ac_output_power_signed": {
-                "name": "Device 2 AC power",
-                "state_attributes": {
-                    "device_sn": {
-                        "name": "Serialnumber"
-                    },
-                    "device_pn": {
-                        "name": "Model"
-                    },
-                    "state_of_charge": {
-                        "name": "SOC %"
-                    },
-                    "expansions": {
-                        "name": "Expansions"
-                    }
-                }
-            },
-            "device_3_ac_output_power_signed": {
-                "name": "Device 3 AC power",
-                "state_attributes": {
-                    "device_sn": {
-                        "name": "Serialnumber"
-                    },
-                    "device_pn": {
-                        "name": "Model"
-                    },
-                    "state_of_charge": {
-                        "name": "SOC %"
-                    },
-                    "expansions": {
-                        "name": "Expansions"
-                    }
-                }
-            },
-            "device_4_ac_output_power_signed": {
-                "name": "Device 4 AC power",
-                "state_attributes": {
-                    "device_sn": {
-                        "name": "Serialnumber"
-                    },
-                    "device_pn": {
-                        "name": "Model"
-                    },
-                    "state_of_charge": {
-                        "name": "SOC %"
-                    },
-                    "expansions": {
-                        "name": "Expansions"
-                    }
-                }
-            },
-            "device_5_ac_output_power_signed": {
-                "name": "Device 5 AC power",
-                "state_attributes": {
-                    "device_sn": {
-                        "name": "Serialnumber"
-                    },
-                    "device_pn": {
-                        "name": "Model"
-                    },
-                    "state_of_charge": {
-                        "name": "SOC %"
-                    },
-                    "expansions": {
-                        "name": "Expansions"
-                    }
-                }
-            },
-            "device_6_ac_output_power_signed": {
-                "name": "Device 6 AC power",
-                "state_attributes": {
-                    "device_sn": {
-                        "name": "Serialnumber"
-                    },
-                    "device_pn": {
-                        "name": "Model"
-                    },
-                    "state_of_charge": {
-                        "name": "SOC %"
+                        "name": "SoC %"
                     },
                     "expansions": {
                         "name": "Expansions"
@@ -1260,41 +1142,19 @@
             "home_load_power": {
                 "name": "Home demand"
             },
-            "home_demand_circuit_01": {
-                "name": "Circuit 1"
+            "home_demand_circuit_x": {
+                "name": "Circuit {id}",
+                "state_attributes": {
+                    "coupled_circuits": {
+                        "name": "Coupled circuits"
+                    }
+                }
             },
-            "home_demand_circuit_02": {
-                "name": "Circuit 2"
+            "home_demand_circuit_total": {
+                "name": "Circuits total"
             },
-            "home_demand_circuit_03": {
-                "name": "Circuit 3"
-            },
-            "home_demand_circuit_04": {
-                "name": "Circuit 4"
-            },
-            "home_demand_circuit_05": {
-                "name": "Circuit 5"
-            },
-            "home_demand_circuit_06": {
-                "name": "Circuit 6"
-            },
-            "home_demand_circuit_07": {
-                "name": "Circuit 7"
-            },
-            "home_demand_circuit_08": {
-                "name": "Circuit 8"
-            },
-            "home_demand_circuit_09": {
-                "name": "Circuit 9"
-            },
-            "home_demand_circuit_10": {
-                "name": "Circuit 10"
-            },
-            "home_demand_circuit_11": {
-                "name": "Circuit 11"
-            },
-            "home_demand_circuit_12": {
-                "name": "Circuit 12"
+            "home_demand_other": {
+                "name": "Other demand"
             },
             "ac_generate_power": {
                 "name": "AC power"
@@ -1410,9 +1270,6 @@
                     }
                 }
             },
-            "sw_version": {
-                "name": "Firmware"
-            },
             "sub_package_num": {
                 "name": "Expansion batteries"
             },
@@ -1508,6 +1365,9 @@
             },
             "temperature": {
                 "name": "Temperature"
+            },
+            "device_x_temperature": {
+                "name": "Device {id} temperature"
             },
             "solar_list": {
                 "name": "Inverter"
@@ -2203,8 +2063,8 @@
                     }
                 }
             },
-            "usbc_1_power": {
-                "name": "USB-C port 1",
+            "usbc_x_power": {
+                "name": "USB-C port {id}",
                 "state_attributes": {
                     "port_status": {
                         "name": "Port status",
@@ -2222,8 +2082,8 @@
                     }
                 }
             },
-            "usbc_2_power": {
-                "name": "USB-C port 2",
+            "usba_x_power": {
+                "name": "USB-A port {id}",
                 "state_attributes": {
                     "port_status": {
                         "name": "Port status",
@@ -2241,8 +2101,8 @@
                     }
                 }
             },
-            "usbc_3_power": {
-                "name": "USB-C port 3",
+            "dc_12v_x_power": {
+                "name": "DC 12V port {id}",
                 "state_attributes": {
                     "port_status": {
                         "name": "Port status",
@@ -2260,98 +2120,49 @@
                     }
                 }
             },
-            "usbc_4_power": {
-                "name": "USB-C port 4",
+            "device_1_output_power": {
+                "name": "Device 1 power",
                 "state_attributes": {
-                    "port_status": {
-                        "name": "Port status",
+                    "mode": {
+                        "name": "Mode",
                         "state": {
                             "inactive": "Inactive",
                             "charging": "Charging",
-                            "discharging": "Discharging"
+                            "discharging": "Discharging",
+                            "standby": "Standby"
                         }
-                    },
-                    "voltage": {
-                        "name": "Volt"
-                    },
-                    "current": {
-                        "name": "Ampere"
                     }
                 }
             },
-            "usba_1_power": {
-                "name": "USB-A port 1",
+            "device_1_status": {
+                "name": "Device 1 status",
+                "state": {
+                    "disconnected": "Disconnected",
+                    "connecting": "Connecting",
+                    "connected": "Connected",
+                    "unknown": "Unknown"
+                },
                 "state_attributes": {
-                    "port_status": {
-                        "name": "Port status",
+                    "device_sn": {
+                        "name": "Serialnumber"
+                    },
+                    "device_pn": {
+                        "name": "Model"
+                    },
+                    "xt60i_cable": {
+                        "name": "XT60i cable",
                         "state": {
-                            "inactive": "Inactive",
-                            "charging": "Charging",
-                            "discharging": "Discharging"
+                            "disconnected": "Disconnected",
+                            "connecting": "Connecting",
+                            "connected": "Connected",
+                            "unknown": "Unknown"
                         }
                     },
-                    "voltage": {
-                        "name": "Volt"
+                    "state_of_charge": {
+                        "name": "SoC %"
                     },
-                    "current": {
-                        "name": "Ampere"
-                    }
-                }
-            },
-            "usba_2_power": {
-                "name": "USB-A port 2",
-                "state_attributes": {
-                    "port_status": {
-                        "name": "Port status",
-                        "state": {
-                            "inactive": "Inactive",
-                            "charging": "Charging",
-                            "discharging": "Discharging"
-                        }
-                    },
-                    "voltage": {
-                        "name": "Volt"
-                    },
-                    "current": {
-                        "name": "Ampere"
-                    }
-                }
-            },
-            "dc_12v_1_power": {
-                "name": "DC 12V port 1",
-                "state_attributes": {
-                    "port_status": {
-                        "name": "Port status",
-                        "state": {
-                            "inactive": "Inactive",
-                            "charging": "Charging",
-                            "discharging": "Discharging"
-                        }
-                    },
-                    "voltage": {
-                        "name": "Volt"
-                    },
-                    "current": {
-                        "name": "Ampere"
-                    }
-                }
-            },
-            "dc_12v_2_power": {
-                "name": "DC 12V port 2",
-                "state_attributes": {
-                    "port_status": {
-                        "name": "Port status",
-                        "state": {
-                            "inactive": "Inactive",
-                            "charging": "Charging",
-                            "discharging": "Discharging"
-                        }
-                    },
-                    "voltage": {
-                        "name": "Volt"
-                    },
-                    "current": {
-                        "name": "Ampere"
+                    "temperature": {
+                        "name": "Temperatur °C"
                     }
                 }
             },
@@ -2369,8 +2180,8 @@
                     }
                 }
             },
-            "exp_1_soc": {
-                "name": "Exp. 1 SoC",
+            "exp_x_soc": {
+                "name": "Exp. {id} SoC",
                 "state_attributes": {
                     "serialnumber": {
                         "name": "Serialnumber"
@@ -2383,76 +2194,8 @@
                     }
                 }
             },
-            "exp_1_temperature": {
-                "name": "Exp. 1 temperature"
-            },
-            "exp_2_soc": {
-                "name": "Exp. 2 SoC",
-                "state_attributes": {
-                    "serialnumber": {
-                        "name": "Serialnumber"
-                    },
-                    "state_of_health": {
-                        "name": "Health %"
-                    },
-                    "type": {
-                        "name": "Type"
-                    }
-                }
-            },
-            "exp_2_temperature": {
-                "name": "Exp. 2 temperature"
-            },
-            "exp_3_soc": {
-                "name": "Exp. 3 SoC",
-                "state_attributes": {
-                    "serialnumber": {
-                        "name": "Serialnumber"
-                    },
-                    "state_of_health": {
-                        "name": "Health %"
-                    },
-                    "type": {
-                        "name": "Type"
-                    }
-                }
-            },
-            "exp_3_temperature": {
-                "name": "Exp. 3 temperature"
-            },
-            "exp_4_soc": {
-                "name": "Exp. 4 SoC",
-                "state_attributes": {
-                    "serialnumber": {
-                        "name": "Serialnumber"
-                    },
-                    "state_of_health": {
-                        "name": "Health %"
-                    },
-                    "type": {
-                        "name": "Type"
-                    }
-                }
-            },
-            "exp_4_temperature": {
-                "name": "Exp. 4 temperature"
-            },
-            "exp_5_soc": {
-                "name": "Exp. 5 SoC",
-                "state_attributes": {
-                    "serialnumber": {
-                        "name": "Serialnumber"
-                    },
-                    "state_of_health": {
-                        "name": "Health %"
-                    },
-                    "type": {
-                        "name": "Type"
-                    }
-                }
-            },
-            "exp_5_temperature": {
-                "name": "Exp. 5 temperature"
+            "exp_x_temperature": {
+                "name": "Exp. {id} temperature"
             },
             "ip_address": {
                 "name": "IP address",
@@ -2643,6 +2386,9 @@
             "allow_grid_export": {
                 "name": "Allow grid export"
             },
+            "backup_soc_switch": {
+                "name": "Activate Backup SoC"
+            },
             "mqtt_overlay": {
                 "name": "MQTT Overlay",
                 "state_attributes": {
@@ -2678,17 +2424,8 @@
             "port_memory_switch": {
                 "name": "Port memory"
             },
-            "usbc_1_switch": {
-                "name": "USB-C port 1"
-            },
-            "usbc_2_switch": {
-                "name": "USB-C port 2"
-            },
-            "usbc_3_switch": {
-                "name": "USB-C port 3"
-            },
-            "usbc_4_switch": {
-                "name": "USB-C port 4"
+            "usbc_x_switch": {
+                "name": "USB-C port {id}"
             },
             "usba_switch": {
                 "name": "USB-A ports"
@@ -2768,6 +2505,11 @@
             },
             "weekend_end_time": {
                 "name": "Schedule weekend end"
+            }
+        },
+        "update":{
+            "sw_version": {
+                "name": "Firmware"
             }
         }
     },
@@ -2852,6 +2594,10 @@
                 "sb2_fields": {
                     "name": "Solarbank 2+ options",
                     "description": "For Solarbank 2+ systems you can specify following options (ignored for Solarbank 1)"
+                },
+                "sb3_fields": {
+                    "name": "Solarbank 3+ options",
+                    "description": "For Solarbank 3+ systems you can specify following options (ignored for Solarbank 1 and 2)"
                 }
             },
             "fields": {
@@ -2871,13 +2617,17 @@
                     "name": "Weekdays",
                     "description": "Weekdays for the defined time interval (ignored for Solarbank 1)"
                 },
+                "load_type": {
+                    "name": "Load type preset",
+                    "description": "Type of the configured load preset (ignored for Solarbank 1 und 2)"
+                },
                 "appliance_load": {
-                    "name": "Home load preset",
-                    "description": "Watt to be delivered to the house by all devices"
+                    "name": "Appliance load preset",
+                    "description": "Watt to be used for the preset of the system"
                 },
                 "device_load": {
                     "name": "Device load preset",
-                    "description": "Watt to be delivered by the device. Optional for dual solarbank systems with individual device presets (ignored for Solarbank 2+)"
+                    "description": "Watt to be supplied by the device. Optional for dual solarbank systems with individual device presets (ignored for Solarbank 2+)"
                 },
                 "allow_export": {
                     "name": "Allow export",
@@ -2904,6 +2654,10 @@
                 "sb2_fields": {
                     "name": "Solarbank 2+ options",
                     "description": "For Solarbank 2+ systems you can specify following options (ignored for Solarbank 1)"
+                },
+                "sb3_fields": {
+                    "name": "Solarbank 3+ options",
+                    "description": "For Solarbank 3+ systems you can specify following options (ignored for Solarbank 1 and 2)"
                 }
             },
             "fields": {
@@ -2923,13 +2677,17 @@
                     "name": "Weekdays",
                     "description": "Weekdays for the defined time interval (ignored for Solarbank 1)"
                 },
+                "load_type": {
+                    "name": "Load type preset",
+                    "description": "Type of the configured load preset (ignored for Solarbank 1 und 2)"
+                },
                 "appliance_load": {
-                    "name": "Home load preset",
-                    "description": "Watt to be delivered to the house by all devices"
+                    "name": "Appliance load preset",
+                    "description": "Watt to be used for the preset of the system"
                 },
                 "device_load": {
                     "name": "Device load preset",
-                    "description": "Watt to be delivered by the device. Optional for dual solarbank systems with individual device presets (ignored for Solarbank 2+)"
+                    "description": "Watt to be supplied by the device. Optional for dual solarbank systems with individual device presets (ignored for Solarbank 2+)"
                 },
                 "allow_export": {
                     "name": "Allow export",

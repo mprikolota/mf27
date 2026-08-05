@@ -357,7 +357,9 @@
                             "program_2": "Programa 2",
                             "program_3": "Programa 3",
                             "standby": "En espera",
-                            "fan_only": "Solo ventilador"
+                            "fan_only": "Solo ventilador",
+                            "program": "Programa",
+                            "anti_frost": "Anticongelante"
                         }
                     }
                 }
@@ -504,7 +506,7 @@
                             "auto": "Auto",
                             "manual": "Manual",
                             "eco": "Ecológico",
-                            "anti-condensation": "Anticondensación",
+                            "anti_condensation": "Anticondensación",
                             "extractor": "Extractor",
                             "heat_recovery": "Recuperación de calor",
                             "timer": "Temporizador",
@@ -683,6 +685,11 @@
                     "spanish": "Español",
                     "turkish": "Türkçe",
                     "polish": "Polski",
+                    "bulgarian": "Български",
+                    "czech": "Čeština",
+                    "romanian": "Română",
+                    "slovak": "Slovenčina",
+                    "thai": "ไทย",
                     "vietnamese": "Tiếng Việt"
                 }
             },
@@ -1451,6 +1458,9 @@
             },
             "snooze": {
                 "name": "Repetición"
+            },
+            "motion_detection": {
+                "name": "Detección de movimiento"
             },
             "watermark": {
                 "name": "Marca de agua"
