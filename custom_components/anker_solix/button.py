@@ -29,7 +29,7 @@ from .const import (
     LOGGER,
     SERVICE_GET_DEVICE_INFO,
 )
-from .coordinator import AnkerSolixDataUpdateCoordinator
+from .coordinator import AnkerSolixDataUpdateCoordinator, Command
 from .entity import (
     AnkerSolixEntityFeature,
     AnkerSolixEntityRequiredKeyMixin,
@@ -65,8 +65,8 @@ class AnkerSolixButtonDescription(
 
 DEVICE_BUTTONS = [
     AnkerSolixButtonDescription(
-        key="refresh_device",
-        translation_key="refresh_device",
+        key=Command.REFRESH_DEVICE.value,
+        translation_key=Command.REFRESH_DEVICE.value,
         json_key="",
         force_creation_fn=lambda d, jk: True,
         feature=AnkerSolixEntityFeature.SYSTEM_INFO,
@@ -126,8 +126,8 @@ SITE_BUTTONS = []
 
 ACCOUNT_BUTTONS = [
     AnkerSolixButtonDescription(
-        key="refresh_vehicles",
-        translation_key="refresh_vehicles",
+        key=Command.REFRESH_VEHICLES.value,
+        translation_key=Command.REFRESH_VEHICLES.value,
         json_key="",
         force_creation_fn=lambda d, jk: True,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -276,18 +276,14 @@ class AnkerSolixButton(CoordinatorEntity, ButtonEntity):
             # get the device data from device context entry of coordinator data
             data = coordinator.data.get(context) or {}
             if data.get("is_subdevice"):
-                self._attr_device_info = get_AnkerSolixSubdeviceInfo(
-                    data, context, data.get("main_sn")
-                )
+                self._attr_device_info = get_AnkerSolixSubdeviceInfo(data, context)
             else:
-                self._attr_device_info = get_AnkerSolixDeviceInfo(
-                    data, context, coordinator.client.api.apisession.email
-                )
+                self._attr_device_info = get_AnkerSolixDeviceInfo(data, context)
                 # add service attribute for device entities
                 self._attr_supported_features: AnkerSolixEntityFeature = (
                     description.feature
                 )
-            if self._attribute_name == "refresh_device":
+            if self._attribute_name == Command.REFRESH_DEVICE.value:
                 # set the correct device type picture for the device refresh entity, which is available for any device and account type
                 if (pn := str(data.get("device_pn") or "").upper()) and hasattr(
                     AnkerSolixPicturePath, pn
@@ -297,6 +293,16 @@ class AnkerSolixButton(CoordinatorEntity, ButtonEntity):
                     AnkerSolixPicturePath, dev_type
                 ):
                     self._attr_entity_picture = getattr(AnkerSolixPicturePath, dev_type)
+                # replace picture with web image or None if no local file available
+                if (
+                    self._attr_entity_picture
+                    and not Path(
+                        self._attr_entity_picture.replace(
+                            AnkerSolixPicturePath.LOCALPATH, wwwroot
+                        )
+                    ).is_file()
+                ):
+                    self._attr_entity_picture = data.get("img_url") or None
         elif self.entity_type == AnkerSolixEntityType.ACCOUNT:
             # get the account data from account context entry of coordinator data
             data = coordinator.data.get(context) or {}
@@ -304,15 +310,11 @@ class AnkerSolixButton(CoordinatorEntity, ButtonEntity):
         elif self.entity_type == AnkerSolixEntityType.VEHICLE:
             # get the vehicle info data from vehicle entry of coordinator data
             data = coordinator.data.get(context) or {}
-            self._attr_device_info = get_AnkerSolixVehicleInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixVehicleInfo(data, context)
         else:
             # get the site info data from site context entry of coordinator data
             data = (coordinator.data.get(context, {})).get("site_info", {})
-            self._attr_device_info = get_AnkerSolixSystemInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixSystemInfo(data, context)
 
     @property
     def supported_features(self) -> AnkerSolixEntityFeature:
@@ -332,7 +334,7 @@ class AnkerSolixButton(CoordinatorEntity, ButtonEntity):
                 translation_key="local_mode",
                 translation_placeholders={"entity_id": self.entity_id},
             )
-        if self._attribute_name == "refresh_device":
+        if self._attribute_name == Command.REFRESH_DEVICE.value:
             if (
                 self.coordinator.client.last_device_refresh
                 and (
@@ -423,7 +425,7 @@ class AnkerSolixButton(CoordinatorEntity, ButtonEntity):
                 "'%s' triggered an MQTT status request for device",
                 self.entity_id,
             )
-        elif self._attribute_name == "refresh_vehicles":
+        elif self._attribute_name == Command.REFRESH_VEHICLES.value:
             if (
                 self.coordinator.client.active_device_refresh
                 or self.coordinator.client.startup

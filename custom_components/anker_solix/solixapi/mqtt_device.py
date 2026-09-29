@@ -10,8 +10,8 @@ from __future__ import annotations  # noqa: TID251
 import contextlib
 from typing import TYPE_CHECKING, Any
 
-from .apitypes import SolixDefaults
-from .helpers import round_by_factor
+from .apitypes import DeviceHexDataTypes, SolixDefaults
+from .helpers import convert_time, round_by_factor
 from .mqtt import generate_mqtt_command
 from .mqttcmdmap import (
     BYTES,
@@ -19,9 +19,13 @@ from .mqttcmdmap import (
     COMMAND_LIST,
     COMMAND_NAME,
     LENGTH,
+    MASK,
+    MASK_STATE,
+    MASK_VALUE,
     NAME,
     STATE_CONVERTER,
     STATE_NAME,
+    TYPE,
     VALUE_DEFAULT,
     VALUE_FOLLOWS,
     VALUE_MAX,
@@ -30,12 +34,13 @@ from .mqttcmdmap import (
     VALUE_MIN_STATE,
     VALUE_OPTIONS,
     VALUE_OPTIONS_STATE,
+    VALUE_SKIP,
     VALUE_STATE,
     VALUE_STEP,
     SolixMqttCommands,
 )
 from .mqttmap import SOLIXMQTTMAP
-from .mqtttypes import MqttCmdValidator, convert_time
+from .mqtttypes import DeviceHexData, DeviceHexDataField, MqttCmdValidator
 
 if TYPE_CHECKING:
     from .api import AnkerSolixApi
@@ -70,6 +75,7 @@ class SolixMqttDevice:
         self.controls: dict = {}
         self._map: dict = {}
         self._filedata: dict = {}
+        self._last_publish: DeviceHexData | None = None
         self.dynamic_descriptions: dict = {}
         self._logger = api_instance.logger()
         # initialize device data
@@ -128,133 +134,167 @@ class SolixMqttDevice:
                             elif isinstance(items, dict):
                                 # extract all bytefield descriptions as parameter which have defined value keys
                                 subfields = items.get(BYTES, {})
-                                for item in (
+                                for itm in (
                                     subfields
                                     if isinstance(subfields, list)
                                     else list(subfields.values())
                                     if subfields
                                     else [items]
                                 ):
-                                    descriptors = {
-                                        k: v
-                                        for k, v in item.items()
-                                        if k
-                                        in [
-                                            VALUE_MIN,
-                                            VALUE_MAX,
-                                            VALUE_MIN_STATE,
-                                            VALUE_MAX_STATE,
-                                            VALUE_STEP,
-                                            VALUE_STATE,
-                                            VALUE_OPTIONS,
-                                            VALUE_OPTIONS_STATE,
-                                            VALUE_DEFAULT,
-                                            STATE_CONVERTER,
-                                            STATE_NAME,
-                                            VALUE_FOLLOWS,
-                                            LENGTH,
-                                        ]
-                                    }
-                                    # check if valid parameter for command
-                                    if (name := item.get(NAME)) and descriptors:
-                                        # check if validator can be initialized, will throw ValueError or TypeError
-                                        if (
-                                            VALUE_STATE not in descriptors
-                                            and VALUE_DEFAULT not in descriptors
-                                            and VALUE_FOLLOWS not in descriptors
-                                        ):
-                                            # This is a required parameter, preliminary descriptor check
-                                            opt = descriptors.get(VALUE_OPTIONS)
-                                            MqttCmdValidator(
-                                                min=descriptors.get(VALUE_MIN),
-                                                max=descriptors.get(VALUE_MAX),
-                                                step=descriptors.get(VALUE_STEP),
-                                                options=opt,
+                                    # handle nested bitmask fields as well
+                                    for item in itm if isinstance(itm, list) else [itm]:
+                                        descriptors = {
+                                            k: v
+                                            for k, v in item.items()
+                                            if k
+                                            in [
+                                                VALUE_MIN,
+                                                VALUE_MAX,
+                                                VALUE_MIN_STATE,
+                                                VALUE_MAX_STATE,
+                                                MASK,
+                                                MASK_STATE,
+                                                MASK_VALUE,
+                                                VALUE_STEP,
+                                                VALUE_STATE,
+                                                VALUE_OPTIONS,
+                                                VALUE_OPTIONS_STATE,
+                                                VALUE_DEFAULT,
+                                                STATE_CONVERTER,
+                                                STATE_NAME,
+                                                VALUE_FOLLOWS,
+                                                VALUE_SKIP,
+                                                LENGTH,
+                                            ]
+                                        }
+                                        # check if valid parameter for command
+                                        if (name := item.get(NAME)) and descriptors:
+                                            # check if validator can be initialized, will throw ValueError or TypeError
+                                            if (
+                                                VALUE_STATE not in descriptors
+                                                and STATE_CONVERTER not in descriptors
+                                                and VALUE_DEFAULT not in descriptors
+                                                and VALUE_FOLLOWS not in descriptors
+                                            ):
+                                                # This is a required parameter, preliminary descriptor check
+                                                opt = descriptors.get(VALUE_OPTIONS)
+                                                MqttCmdValidator(
+                                                    min=descriptors.get(VALUE_MIN),
+                                                    max=descriptors.get(VALUE_MAX),
+                                                    step=descriptors.get(VALUE_STEP),
+                                                    options=opt,
+                                                )
+                                                required_options.append(opt)
+                                                if required_number is None:
+                                                    required_number = descriptors.get(
+                                                        VALUE_MIN, 0
+                                                    ) < descriptors.get(VALUE_MAX, 0)
+                                                else:
+                                                    required_number = False
+                                            # flag whether parameter is switch
+                                            descriptors["is_switch"] = bool(
+                                                isinstance(
+                                                    opt := descriptors.get(
+                                                        VALUE_OPTIONS
+                                                    ),
+                                                    dict,
+                                                )
+                                                and 2
+                                                <= len(opt)
+                                                <= 3  # tolerate a 3rd undefined option for a switch, which is not used
+                                                and "on" in opt
+                                                and "off" in opt
                                             )
-                                            required_options.append(opt)
-                                            if required_number is None:
-                                                required_number = descriptors.get(
-                                                    VALUE_MIN, 0
-                                                ) < descriptors.get(VALUE_MAX, 0)
-                                            else:
-                                                required_number = False
-                                        # flag whether parameter is switch
-                                        descriptors["is_switch"] = bool(
-                                            isinstance(
-                                                opt := descriptors.get(VALUE_OPTIONS),
-                                                dict,
+                                            # flag whether parameter is number
+                                            descriptors["is_number"] = bool(
+                                                descriptors.get(VALUE_MIN, 0)
+                                                < descriptors.get(VALUE_MAX, 0)
                                             )
-                                            and len(opt) == 2
-                                            and "on" in opt
-                                            and "off" in opt
-                                        )
-                                        # flag whether parameter is number
-                                        descriptors["is_number"] = bool(
-                                            descriptors.get(VALUE_MIN, 0)
-                                            < descriptors.get(VALUE_MAX, 0)
-                                        )
-                                        # flag whether parameter is text
-                                        descriptors["is_text"] = bool(
-                                            isinstance(
-                                                opt := descriptors.get(VALUE_OPTIONS),
-                                                dict | list,
+                                            # flag whether parameter is text
+                                            descriptors["is_text"] = (
+                                                item.get(TYPE)
+                                                == DeviceHexDataTypes.str.value
+                                                and not descriptors.get(VALUE_OPTIONS)
                                             )
-                                            and len(opt) == 0
-                                        )
-                                        # add descriptors
-                                        parameters[name] = descriptors
-                                        # save reference to descriptor for dynamic updates if state was found
-                                        if (
-                                            state_name := descriptors.get(
-                                                VALUE_MIN_STATE
-                                            )
-                                        ) is not None:
-                                            desc = self.dynamic_descriptions.get(
-                                                state_name, {}
-                                            )
-                                            self.dynamic_descriptions[state_name] = {
-                                                "key": VALUE_MIN,
-                                                "desc": [
-                                                    *desc.get("desc", []),
-                                                    descriptors,
-                                                ],
-                                            }
-                                        if (
-                                            state_name := descriptors.get(
-                                                VALUE_MAX_STATE
-                                            )
-                                        ) is not None:
-                                            desc = self.dynamic_descriptions.get(
-                                                state_name, {}
-                                            )
-                                            self.dynamic_descriptions[state_name] = {
-                                                "key": VALUE_MAX,
-                                                "desc": [
-                                                    *desc.get("desc", []),
-                                                    descriptors,
-                                                ],
-                                            }
-                                        if (
-                                            state_name := descriptors.get(
-                                                VALUE_OPTIONS_STATE
-                                            )
-                                        ) is not None:
-                                            desc = self.dynamic_descriptions.get(
-                                                state_name, {}
-                                            )
-                                            self.dynamic_descriptions[state_name] = {
-                                                "key": VALUE_OPTIONS,
-                                                "desc": [
-                                                    *desc.get("desc", []),
-                                                    descriptors,
-                                                ],
-                                            }
+                                            # add descriptors
+                                            parameters[name] = descriptors
+                                            # save reference to descriptor for dynamic updates if state was found
+                                            if (
+                                                state_name := descriptors.get(
+                                                    VALUE_MIN_STATE
+                                                )
+                                            ) is not None:
+                                                desc = self.dynamic_descriptions.get(
+                                                    state_name, {}
+                                                )
+                                                self.dynamic_descriptions[
+                                                    state_name
+                                                ] = {
+                                                    "key": VALUE_MIN,
+                                                    "desc": [
+                                                        *desc.get("desc", []),
+                                                        descriptors,
+                                                    ],
+                                                }
+                                            if (
+                                                state_name := descriptors.get(
+                                                    VALUE_MAX_STATE
+                                                )
+                                            ) is not None:
+                                                desc = self.dynamic_descriptions.get(
+                                                    state_name, {}
+                                                )
+                                                self.dynamic_descriptions[
+                                                    state_name
+                                                ] = {
+                                                    "key": VALUE_MAX,
+                                                    "desc": [
+                                                        *desc.get("desc", []),
+                                                        descriptors,
+                                                    ],
+                                                }
+                                            if (
+                                                state_name := descriptors.get(
+                                                    VALUE_OPTIONS_STATE
+                                                )
+                                            ) is not None:
+                                                desc = self.dynamic_descriptions.get(
+                                                    state_name, {}
+                                                )
+                                                self.dynamic_descriptions[
+                                                    state_name
+                                                ] = {
+                                                    "key": VALUE_OPTIONS,
+                                                    "desc": [
+                                                        *desc.get("desc", []),
+                                                        descriptors,
+                                                    ],
+                                                }
+                                            if (
+                                                state_name := descriptors.get(
+                                                    MASK_STATE
+                                                )
+                                            ) is not None:
+                                                desc = self.dynamic_descriptions.get(
+                                                    state_name, {}
+                                                )
+                                                self.dynamic_descriptions[
+                                                    state_name
+                                                ] = {
+                                                    "key": MASK_VALUE,
+                                                    "desc": [
+                                                        *desc.get("desc", []),
+                                                        descriptors,
+                                                    ],
+                                                }
                         control["parameters"] = parameters
                         # check if control is a switch with only "on" and "off" in single required option
                         control["is_switch"] = bool(
                             len(required_options) == 1
                             and isinstance(opt := required_options[0], dict)
-                            and len(opt) == 2
+                            and 2
+                            <= len(opt)
+                            <= 3  # tolerate a 3rd undefined option for a switch, which is not used
                             and "on" in opt
                             and "off" in opt
                         )
@@ -267,14 +307,15 @@ class SolixMqttDevice:
                         # check if control is a single number control
                         control["is_number"] = bool(required_number)
                         self.controls[cmd] = control
-                    except (ValueError, TypeError) as _:
+                    except (ValueError, TypeError) as e:
                         self._logger.error(
-                            "MQTT device %s (%s) control setup error - Command '%s' has invalid description for parameter '%s': %s",
+                            "MQTT device %s (%s) control setup error - Command '%s' has invalid description for parameter '%s': %s\n{%s}",
                             self.sn,
                             self.pn,
                             cmd or "",
                             name or "",
                             str(descriptors or {}),
+                            str(e),
                         )
 
     def update_device(
@@ -291,30 +332,52 @@ class SolixMqttDevice:
                 self.mqttdata = device.get("mqtt_data", {})
                 # update dynamic descriptions and controls if state values are changed
                 # prefer provided description states if any
-                merged = self.mqttdata | dynamic_descriptions
+                merged = self.get_status(fromFile=True) | dynamic_descriptions
                 for state_name, dd in self.dynamic_descriptions.items():
                     if (
                         (state := merged.get(state_name)) is not None
                         and str(state) != str(dd.get("last_value"))
                         and (key := dd.get("key"))
-                        in [VALUE_MIN, VALUE_MAX, VALUE_STEP, VALUE_OPTIONS]
+                        in [VALUE_MIN, VALUE_MAX, VALUE_STEP, VALUE_OPTIONS, MASK_VALUE]
                     ):
                         # update all dependent parameter descriptors
                         for desc in dd.get("desc", []):
                             if key == VALUE_OPTIONS:
                                 if isinstance(state, dict | list):
                                     desc[key] = state
+                            elif key == MASK_VALUE:
+                                desc[key] = state
                             elif (
                                 str(state)
                                 .replace("-", "", 1)
                                 .replace(".", "", 1)
                                 .isdigit()
                             ):
-                                desc[key] = round_by_factor(
-                                    float(state), desc.get(VALUE_STEP, 1)
-                                )
-                        # save applied state
-                        dd["last_value"] = state
+                                # adjust min and max values if there is a converter with deviations from states
+                                if key in [VALUE_MIN, VALUE_MAX] and (
+                                    converter := desc.get(STATE_CONVERTER)
+                                ):
+                                    # convert state to field value using converter
+                                    val = converter(
+                                        None,
+                                        float(state),
+                                        merged,
+                                    )
+                                    desc[key] = round_by_factor(
+                                        float(
+                                            val
+                                            if isinstance(val, int | float)
+                                            else state
+                                        ),
+                                        desc.get(VALUE_STEP, 1),
+                                    )
+                                else:
+                                    desc[key] = round_by_factor(
+                                        float(state), desc.get(VALUE_STEP, 1)
+                                    )
+                        # save applied state only if not mocked state to prevent update trigger from file messages
+                        if state_name not in self._filedata:
+                            dd["last_value"] = state
             else:
                 self._logger.error(
                     "Device %s (%s) is not in supported models %s for MQTT control",
@@ -340,6 +403,14 @@ class SolixMqttDevice:
     def is_passive(self) -> bool:
         """Return actual MQTT control state for device."""
         return bool(self.device.get("is_passive", False))
+
+    def get_filedata(self) -> dict:
+        """Return actual filedata cache for mocked states."""
+        return self._filedata
+
+    def get_last_publish(self) -> DeviceHexData | None:
+        """Return last published command."""
+        return self._last_publish
 
     def get_cmd_parms(
         self,
@@ -367,6 +438,7 @@ class SolixMqttDevice:
                     and VALUE_STATE not in desc
                     and VALUE_FOLLOWS not in desc
                 )
+                or (defaults and VALUE_DEFAULT in desc)
                 or (state_parms and VALUE_STATE in desc)
                 or (follow_parms and VALUE_FOLLOWS in desc)
             }
@@ -435,7 +507,7 @@ class SolixMqttDevice:
             ):
                 # convert state to command option value
                 if callable(converter := desc.get(STATE_CONVERTER)):
-                    value = converter(None, value)
+                    value = converter(None, value, None)
                 return {
                     state_name: next(
                         iter(k for k, v in options.items() if v == value), value
@@ -481,7 +553,7 @@ class SolixMqttDevice:
 
     def validate_cmd_value(
         self, cmd: str, value: Any, parm: str | None = None
-    ) -> int | float | str | bool | None:
+    ) -> int | float | str | bool | list | None:
         """Get validated command value for device control or None if anything invalid.
 
         parm is required if the command may have more than one parameter without default value.
@@ -533,15 +605,29 @@ class SolixMqttDevice:
         # use default if value not provided
         value = desc.get(VALUE_DEFAULT) if value is None else value
         # if value is string make further conversions to get the actual value
-        if desc.get(STATE_NAME, "").endswith("_time"):
+        if (desc.get(STATE_NAME, "")).endswith("_time"):
             # special case for fields indicating (seconds), minutes, hours per byte
             value = (
                 convert_time(hextime)
                 if isinstance(hextime := convert_time(value), bytes)
                 else None
             )
-        # limit text value if length specified
+        elif isinstance(value, list | dict):
+            # special case for values with list and dict using a converter for binaries
+            if (converter := desc.get(STATE_CONVERTER)) is None or converter(
+                None, value, None
+            ) is None:
+                self._logger.error(
+                    "MQTT device %s (%s) control error - Command '%s' parameter '%s' value cannot be converted: %s",
+                    self.sn,
+                    self.pn,
+                    cmd,
+                    parm,
+                    value,
+                )
+                return None
         elif desc.get("is_text"):
+            # limit text value if length specified
             value = (
                 value[: abs(int(desc.get(LENGTH) or len(value)))]
                 if isinstance(value, str)
@@ -556,6 +642,13 @@ class SolixMqttDevice:
             .isdigit()
         ):
             value = float(val)
+        # otherwise convert state value if converter defined but not an option parameter
+        elif (
+            (converter := desc.get(STATE_CONVERTER))
+            and callable(converter)
+            and VALUE_OPTIONS not in desc
+        ):
+            value = converter(None, value, self.get_status(fromFile=True))
         if value is None:
             if desc:
                 self._logger.error(
@@ -579,7 +672,9 @@ class SolixMqttDevice:
                     options=desc.get(VALUE_OPTIONS),
                 ).check(value)
                 if value != desc.get(VALUE_DEFAULT)
+                and not isinstance(value, list | dict)
                 and not desc.get(STATE_NAME, "").endswith("_time")
+                and not desc.get("is_text")
                 else value
             )
         except (ValueError, TypeError) as err:
@@ -592,6 +687,32 @@ class SolixMqttDevice:
                 err,
             )
             return None
+
+    def _mock_mask_state(
+        self,
+        value: int,
+        mask_value: int,
+        description: dict,
+    ) -> int | None:
+        """Update the mask state for testing."""
+
+        if (
+            (
+                isinstance(description, dict)
+                and isinstance(value, int)
+                and isinstance(mask_value, int)
+            )
+            and (mask := description.get(MASK)) is not None
+            and (
+                val := DeviceHexDataField().encode_value(
+                    value=value,
+                    fieldtype=description.get(TYPE, DeviceHexDataTypes.ui.value),
+                    desc=description,
+                )
+            )
+        ):
+            return (val[0] & mask) | (mask_value & ~mask)
+        return None
 
     async def _send_mqtt_command(
         self,
@@ -648,12 +769,11 @@ class SolixMqttDevice:
         else:
             try:
                 # Ensure MQTT session is started and connected
-                if not self.is_connected():
-                    if not await self.api.startMqttSession():
-                        self._logger.error(
-                            "Failed to start MQTT session for device control"
-                        )
-                        return None
+                if not self.is_connected() and not await self.api.startMqttSession():
+                    self._logger.error(
+                        "Failed to start MQTT session for device control"
+                    )
+                    return None
                 # Publish MQTT command
                 _, mqtt_info = self.api.mqttsession.publish(
                     deviceDict=self.device,
@@ -680,7 +800,13 @@ class SolixMqttDevice:
                     err,
                 )
                 return None
-        self._logger.info("MQTT device %s (%s) %s", self.sn, self.pn, description)
+        if toFile:
+            self._logger.info(
+                "TESTMODE: MQTT device %s (%s) %s", self.sn, self.pn, description
+            )
+        else:
+            self._logger.debug("MQTT device %s (%s) %s", self.sn, self.pn, description)
+            self._last_publish = hexdata
         return hexdata.hex()
 
     async def run_command(  # noqa: C901
@@ -708,6 +834,7 @@ class SolixMqttDevice:
 
         """
         resp = None
+        dynamic_descriptions = False
         if not isinstance(parm_map, dict):
             parm_map = {}
         # Validate command values
@@ -723,6 +850,7 @@ class SolixMqttDevice:
             parameters = {}
             state_fields = {}
             user_parms = {}
+            # first cycle through all provided parameters
             for par, val in parm_map.items():
                 if (
                     fieldvalue := self.validate_cmd_value(
@@ -741,8 +869,18 @@ class SolixMqttDevice:
                 if par:
                     # Validated Command parameters
                     parameters[par] = fieldvalue
+                    # finally check if parameter to be skipped
+                    if (
+                        (skip_fn := desc.get(VALUE_SKIP))
+                        and callable(skip_fn)
+                        and skip_fn(
+                            parameters[par], self.get_status(fromFile=True) | parameters
+                        )
+                    ):
+                        parameters.pop(par, None)
                     # Mock state
-                    if state_name := desc.get(STATE_NAME):
+                    elif state_name := desc.get(STATE_NAME):
+                        dynamic_descriptions |= state_name in self.dynamic_descriptions
                         converter = desc.get(STATE_CONVERTER)
                         state_value = (
                             converter(
@@ -765,15 +903,39 @@ class SolixMqttDevice:
                             > 0
                         ):
                             state_fields[state_name] = state_value[:length]
+                        # special case to convert binary back to state structure
+                        elif isinstance(state_value, bytes | bytearray) and converter:
+                            state_fields[state_name] = converter(
+                                state_value,
+                                None,
+                                self.get_status(fromFile=True) | parameters,
+                            )
                         else:
                             state_fields[state_name] = state_value
+                        # keep mocking of mask_value fields while bits are changed
+                        if (mask_value := desc.get(MASK_VALUE, "")) and (
+                            mask_state := desc.get(MASK_STATE, "")
+                        ):
+                            # actual mocked mask_value is tracked in state_fields
+                            val = self._mock_mask_state(
+                                value=state_value,
+                                mask_value=int(
+                                    str(state_fields.get(mask_state, ""))
+                                    or str(mask_value)
+                                    or 0
+                                ),
+                                description=desc,
+                            )
+                            if val is not None:
+                                state_fields[mask_state] = val
+                                dynamic_descriptions = True
                     # generate generic user description and provided string value or field value
                     user_parms[par] = val if isinstance(val, str) else fieldvalue
                     # mark required parameter as defined
                     req_parms.discard(par)
-            # add command parameters that may need current state value
+            # add command parameters that may need current state value or have defaults
             for par, desc in self.get_cmd_parms(
-                cmd=cmd, state_parms=True, follow_parms=False
+                cmd=cmd, defaults=True, state_parms=True, follow_parms=False
             ).items():
                 if (
                     par not in parameters
@@ -784,6 +946,17 @@ class SolixMqttDevice:
                     )
                     is not None
                 ):
+                    # convert state if converter available
+                    if converter := desc.get(STATE_CONVERTER):
+                        state = (
+                            converter(
+                                None,
+                                state,
+                                self.get_status(fromFile=True) | parameters,
+                            )
+                            if callable(converter)
+                            else state
+                        )
                     # limit text value if length specified
                     if desc.get("is_text"):
                         parameters[par] = str(state)[
@@ -796,10 +969,20 @@ class SolixMqttDevice:
                         )
                     else:
                         parameters[par] = state
+                    # finally check if parameter to be skipped
+                    if (
+                        (skip_fn := desc.get(VALUE_SKIP))
+                        and callable(skip_fn)
+                        and skip_fn(
+                            parameters[par], self.get_status(fromFile=True) | parameters
+                        )
+                    ):
+                        parameters.pop(par, None)
                     # Mock state
-                    if state_name := desc.get(STATE_NAME):
+                    elif state_name := desc.get(STATE_NAME):
+                        dynamic_descriptions |= state_name in self.dynamic_descriptions
                         converter = desc.get(STATE_CONVERTER)
-                        state_fields[state_name] = (
+                        state_value = (
                             converter(
                                 parameters[par],
                                 None,
@@ -808,22 +991,50 @@ class SolixMqttDevice:
                             if callable(converter)
                             else parameters[par]
                         )
+                        state_fields[state_name] = state_value
+                        # keep mocking of mask_value fields while bits are changed
+                        if (mask_value := desc.get(MASK_VALUE, "")) and (
+                            mask_state := desc.get(MASK_STATE, "")
+                        ):
+                            # actual mocked mask_value is tracked in state_fields
+                            val = self._mock_mask_state(
+                                value=state_value,
+                                mask_value=int(
+                                    str(state_fields.get(mask_state, ""))
+                                    or str(mask_value)
+                                    or 0
+                                ),
+                                description=desc,
+                            )
+                            if val is not None:
+                                state_fields[mask_state] = val
+                                dynamic_descriptions = True
+                        # special case to convert binary back to state structure
+                        elif isinstance(state_value, bytes | bytearray) and converter:
+                            state_fields[state_name] = converter(
+                                state_value,
+                                None,
+                                self.get_status(fromFile=True) | parameters,
+                            )
                     # mark required parameter as defined
                     req_parms.discard(par)
             # finally add command parameters that follow another parameter and convert their state
             for par, desc in self.get_cmd_parms(cmd=cmd, follow_parms=True).items():
+                converter = desc.get(STATE_CONVERTER)
                 if par not in parameters:
                     follows = desc.get(VALUE_FOLLOWS, "")
-                    converter = desc.get(STATE_CONVERTER)
                     if isinstance(options := desc.get(VALUE_OPTIONS), dict):
                         # get follow state from option map
                         state = options.get(parameters.get(follows, ""))
                     else:
-                        # get follow value from converter
-                        state = parameters.get(follows)
+                        # get follow value from cache or parameters
+                        state = (self.get_status(fromFile=True) | parameters).get(
+                            follows
+                        )
+                    # convert state if converter available
                     state = (
                         converter(
-                            state, None, self.get_status(fromFile=True) | parameters
+                            None, state, self.get_status(fromFile=True) | parameters
                         )
                         if callable(converter)
                         else state
@@ -840,9 +1051,47 @@ class SolixMqttDevice:
                         )
                     else:
                         parameters[par] = state
-                    # Mock state
-                    if state_name := desc.get(STATE_NAME):
-                        state_fields[state_name] = parameters[par]
+                else:
+                    # Convert state again for Follow parms with given value to consider all final set parameters
+                    parameters[par] = (
+                        converter(
+                            None,
+                            parameters[par],
+                            self.get_status(fromFile=True) | parameters,
+                        )
+                        if callable(converter)
+                        else parameters[par]
+                    )
+                # finally check if parameter to be skipped
+                if (
+                    (skip_fn := desc.get(VALUE_SKIP))
+                    and callable(skip_fn)
+                    and skip_fn(
+                        parameters[par], self.get_status(fromFile=True) | parameters
+                    )
+                ):
+                    parameters.pop(par, None)
+                # Mock state
+                elif state_name := desc.get(STATE_NAME):
+                    dynamic_descriptions |= state_name in self.dynamic_descriptions
+                    state_fields[state_name] = parameters[par]
+                    # keep mocking of mask_value fields while bits are changed
+                    if (mask_value := desc.get(MASK_VALUE, "")) and (
+                        mask_state := desc.get(MASK_STATE, "")
+                    ):
+                        # actual mocked mask_value is tracked in state_fields
+                        val = self._mock_mask_state(
+                            value=parameters[par],
+                            mask_value=int(
+                                str(state_fields.get(mask_state, ""))
+                                or str(mask_value)
+                                or 0
+                            ),
+                            description=desc,
+                        )
+                        if val is not None:
+                            state_fields[mask_state] = val
+                            dynamic_descriptions = True
             # check if all required parameters are specified
             if req_parms:
                 self._logger.error(
@@ -859,13 +1108,16 @@ class SolixMqttDevice:
             if await self._send_mqtt_command(
                 command=cmd,
                 parameters=parameters,
-                description=f"sent command '{cmd}'{': ' if user_parms else ''}{user_parms}",
+                description=f"sent command '{cmd}'{': ' + str(user_parms) if user_parms else ''}",
                 toFile=toFile,
             ):
                 resp = state_fields
                 # add mock states for fields with depending values
                 if toFile:
                     self._filedata.update(resp)
+                    # Trigger mocked dynamic description updates
+                    if dynamic_descriptions:
+                        self.update_device(self.device, resp)
         return resp
 
     async def realtime_trigger(

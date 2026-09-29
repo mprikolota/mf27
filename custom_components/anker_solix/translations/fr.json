@@ -17,6 +17,7 @@
                 "inverter": "Onduleurs",
                 "combiner_box": "Boîtes de jonction",
                 "pps": "Centrales électriques portables",
+                "powerbank": "Chargeur portable",
                 "powerpanel": "Panneaux électriques",
                 "powerpanel_energy": "Statistiques énergétiques du panneaux électriques",
                 "powerpanel_avg_power": "⌀-puissance du panneaux électriques",
@@ -32,6 +33,7 @@
                 "ev_charger": "Chargeur de véhicule électrique",
                 "charger": "Chargeur électrique",
                 "charger_energy": "Statistiques énergétiques du chargeur",
+                "charger_usb_settings": "USB paramètres du chargeur",
                 "generator": "Générateur",
                 "home_backup": "Sauvegarde à domicile"
             }
@@ -519,6 +521,18 @@
                     "on": "Actif",
                     "off": "Inactif"
                 }
+            },
+            "disaster_support": {
+                "name": "Assistance de catastrophe",
+                "state": {
+                    "on": "Actif",
+                    "off": "Inactif"
+                },
+                "state_attributes": {
+                    "countries": {
+                        "name": "Pays"
+                    }
+                }
             }
         },
         "datetime": {
@@ -530,6 +544,9 @@
             }
         },
         "number": {
+            "mqtt_status_interval": {
+                "name": "Intervalle de l'état MQTT"
+            },
             "preset_system_output_power": {
                 "name": "Réglage de la puissance du système"
             },
@@ -582,7 +599,12 @@
                 }
             },
             "preset_ac_input_limit": {
-                "name": "Limite d'entrée CA"
+                "name": "Limite d'entrée CA",
+                "state_attributes": {
+                    "silent_charge_limit": {
+                        "name": "Limite de charge silencieuse W"
+                    }
+                }
             },
             "grid_export_limit": {
                 "name": "Limite d'exportation du réseau"
@@ -616,6 +638,9 @@
             },
             "charge_voltage_limit": {
                 "name": "Limite de tension de charge"
+            },
+            "display_brightness": {
+                "name": "Luminosité de l'écran"
             }
         },
         "select": {
@@ -631,7 +656,7 @@
                     "backup": "Charge de secours",
                     "use_time": "Heure d'utilisation",
                     "smart": "Intelligent",
-                    "time_slot": "Créneaux horaires"
+                    "time_slot": "Tarif dynamique"
                 },
                 "state_attributes": {
                     "mode": {
@@ -714,13 +739,21 @@
                 "name": "Limite de sortie"
             },
             "preset_ac_input_limit": {
-                "name": "Limite d'entrée CA"
+                "name": "Limite d'entrée CA",
+                "state_attributes": {
+                    "silent_charge_limit": {
+                        "name": "Limite de charge silencieuse W"
+                    }
+                }
             },
             "preset_pv_input_limit": {
                 "name": "Limite d'entrée PV"
             },
             "device_timeout": {
                 "name": "Délai d'inactivité de l'appareil"
+            },
+            "ac_output_timeout": {
+                "name": "Temporisation sortie CA"
             },
             "min_soc": {
                 "name": "Niveau de charge minimal"
@@ -767,6 +800,26 @@
                 "state": {
                     "normal": "Normal",
                     "smart": "Intelligent"
+                }
+            },
+            "pps_usage_mode": {
+                "name": "Mode d'utilisation",
+                "state": {
+                    "standard": "Standard (UPS)",
+                    "time_of_use": "Heure d'utilisation",
+                    "self_consumption": "Autoconsommation",
+                    "custom": "Personnalisé"
+                },
+                "state_attributes": {
+                    "mode": {
+                        "name": "Mode"
+                    },
+                    "custom_mode_schedule": {
+                        "name": "Horaire personnalisé"
+                    },
+                    "tou_mode_schedule": {
+                        "name": "Horaire d'utilisation"
+                    }
                 }
             },
             "dc_12v_output_mode": {
@@ -857,6 +910,29 @@
                     "unknown": "Inconnu"
                 }
             },
+            "charger_usage_mode": {
+                "name": "Mode d'utilisation",
+                "state": {
+                    "ai_power": "AI Power",
+                    "port_priority": "Priorité des ports",
+                    "dual_laptop": "Dual Laptop",
+                    "low_power": "Faible consommation",
+                    "custom-1": "Personnalisé-1",
+                    "custom-2": "Personnalisé-2",
+                    "custom-3": "Personnalisé-3",
+                    "custom-4": "Personnalisé-4",
+                    "custom-5": "Personnalisé-5",
+                    "unknown": "Inconnu"
+                },
+                "state_attributes": {
+                    "custom_mode": {
+                        "name": "Mode personnalisé"
+                    },
+                    "custom_profile": {
+                        "name": "Profil personnalisé"
+                    }
+                }
+            },
             "charger_mode": {
                 "name": "Mode chargeur",
                 "state": {
@@ -898,6 +974,53 @@
             },
             "vehicle_variant": {
                 "name": "4. Variante (ID/Cap/AC)"
+            },
+            "display_theme": {
+                "name": "Thème d'affichage",
+                "state_attributes": {
+                    "id": {
+                        "name": "ID"
+                    }
+                }
+            },
+            "knob_mode": {
+                "name": "Orientation du bouton",
+                "state": {
+                    "forward": "Suivant",
+                    "backward": "Précédent",
+                    "unknown": "Inconnue"
+                }
+            },
+            "clock_mode": {
+                "name": "Format de l'heure",
+                "state": {
+                    "12h": "12h",
+                    "24h": "24h"
+                }
+            },
+            "charger_port_priority": {
+                "name": "Priorité des ports",
+                "state": {
+                    "off": "Désactivé",
+                    "c1": "C1",
+                    "c2": "C2",
+                    "c1_c2": "C1 C2",
+                    "c3": "C3",
+                    "c1_c3": "C1 C3",
+                    "c2_c3": "C2 C3",
+                    "c4": "C4",
+                    "c1_c4": "C1 C4",
+                    "c2_c4": "C2 C4",
+                    "c3_c4": "C3 C4",
+                    "unknown": "Inconnue"
+                }
+            },
+            "priority_circuit_x": {
+                "name": "Priorité du circuit {id}",
+                "state": {
+                    "must_have": "Indispensable",
+                    "nice_to_have": "Souhaitable"
+                }
             }
         },
         "sensor": {
@@ -1082,8 +1205,16 @@
             "dc_input_power_total": {
                 "name": "Puissance d'entrée CC totale"
             },
+            "input_power_total": {
+                "name": "Puissance d'entrée totale"
+            },
             "ac_input_power": {
-                "name": "Puissance d'entrée CA"
+                "name": "Puissance d'entrée CA",
+                "state_attributes": {
+                    "ac_input_plug_status": {
+                        "name": "État de la prise"
+                    }
+                }
             },
             "ac_input_power_total": {
                 "name": "Puissance d'entrée CA totale"
@@ -1244,6 +1375,9 @@
             "solar_energy": {
                 "name": "Énergie produite"
             },
+            "home_energy": {
+                "name": "Énergie domestique"
+            },
             "consumed_energy": {
                 "name": "Énergie consommée"
             },
@@ -1329,11 +1463,36 @@
                 "state": {
                     "standby": "Veille",
                     "running": "En marche",
+                    "idle": "Au ralenti",
+                    "charging": "Recharge",
+                    "discharging": "Décharge",
+                    "sleep": "Sommeil",
+                    "shutdown": "Arrêt",
                     "unknown": "Inconnu"
                 },
                 "state_attributes": {
                     "status": {
                         "name": "Code d'état"
+                    }
+                }
+            },
+            "backup_status": {
+                "name": "État de la charge de secours",
+                "state": {
+                    "inactive": "Inactif",
+                    "planned_charge": "Chargement programmé",
+                    "storm_guard": "Chargement automatique",
+                    "unknown": "Inconnu"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Code d'état"
+                    },
+                    "auto_backup_start": {
+                        "name": "Démarrage automatique"
+                    },
+                    "auto_backup_end": {
+                        "name": "Fin automatique"
                     }
                 }
             },
@@ -1429,7 +1588,7 @@
                     "backup": "Charge de secours",
                     "use_time": "Heure d'utilisation",
                     "smart": "Intelligent",
-                    "time_slot": "Créneaux horaires"
+                    "time_slot": "Tarif dynamique"
                 },
                 "state_attributes": {
                     "mode_type": {
@@ -1547,10 +1706,10 @@
                 }
             },
             "grid_to_home_power": {
-                "name": "Achat sur le réseau"
+                "name": "Utilisation du réseau"
             },
             "photovoltaic_to_grid_power": {
-                "name": "Alimentation du réseau"
+                "name": "Injection dans le réseau"
             },
             "battery_to_grid_power": {
                 "name": "Batterie au réseau électrique"
@@ -1662,10 +1821,32 @@
                 }
             },
             "grid_import_energy": {
-                "name": "Énergie réseau consommée"
+                "name": "Énergie réseau consommée",
+                "state_attributes": {
+                    "l1_kwh": {
+                        "name": "L1 kWh"
+                    },
+                    "l2_kwh": {
+                        "name": "L2 kWh"
+                    },
+                    "l3_kwh": {
+                        "name": "L3 kWh"
+                    }
+                }
             },
             "grid_export_energy": {
-                "name": "Énergie réseau injectée"
+                "name": "Énergie réseau injectée",
+                "state_attributes": {
+                    "l1_kwh": {
+                        "name": "L1 kWh"
+                    },
+                    "l2_kwh": {
+                        "name": "L2 kWh"
+                    },
+                    "l3_kwh": {
+                        "name": "L3 kWh"
+                    }
+                }
             },
             "discharge_power_avg": {
                 "name": "Puissance de décharge ⌀"
@@ -2063,27 +2244,8 @@
                     }
                 }
             },
-            "usbc_x_power": {
-                "name": "Port USB-C {id}",
-                "state_attributes": {
-                    "port_status": {
-                        "name": "État du port",
-                        "state": {
-                            "inactive": "Inactif",
-                            "charging": "Recharge",
-                            "discharging": "Décharge"
-                        }
-                    },
-                    "voltage": {
-                        "name": "Volt"
-                    },
-                    "current": {
-                        "name": "Ampère"
-                    }
-                }
-            },
-            "usba_x_power": {
-                "name": "Port USB-A {id}",
+            "usb_x_power": {
+                "name": "USB-{id} puissance",
                 "state_attributes": {
                     "port_status": {
                         "name": "État du port",
@@ -2102,7 +2264,7 @@
                 }
             },
             "dc_12v_x_power": {
-                "name": "CC 12V port {id}",
+                "name": "CC 12V port {id} puissance",
                 "state_attributes": {
                     "port_status": {
                         "name": "État du port",
@@ -2191,6 +2353,9 @@
                     },
                     "type": {
                         "name": "Type"
+                    },
+                    "capacity": {
+                        "name": "Capacité Wh"
                     }
                 }
             },
@@ -2368,6 +2533,25 @@
             },
             "battery_voltage": {
                 "name": "Tension de la batterie"
+            },
+            "disaster_status": {
+                "name": "Situation de catastrophe",
+                "state": {
+                    "inactive": "Inactif",
+                    "progressing": "En cours",
+                    "unknown": "Inconnu"
+                },
+                "state_attributes": {
+                    "storm_guard": {
+                        "name": "Intempéries"
+                    },
+                    "manual": {
+                        "name": "Manuellement"
+                    },
+                    "details": {
+                        "name": "Détails"
+                    }
+                }
             }
         },
         "switch": {
@@ -2381,7 +2565,10 @@
                 "name": "Décharge prioritaire"
             },
             "preset_backup_option": {
-                "name": "Option charge de secours"
+                "name": "Plan de chargement d'urgence"
+            },
+            "storm_guard_switch": {
+                "name": "Protection contre les intempéries"
             },
             "allow_grid_export": {
                 "name": "Exporter vers le réseau"
@@ -2404,7 +2591,12 @@
                 "name": "Éclairage LED"
             },
             "ac_output_power_switch": {
-                "name": "Sortie CA"
+                "name": "Sortie CA",
+                "state_attributes": {
+                    "ac_output_schedule": {
+                        "name": "Horaire de sortie CA"
+                    }
+                }
             },
             "dc_output_power_switch": {
                 "name": "Sortie CC"
@@ -2415,9 +2607,6 @@
             "ac_fast_charge_switch": {
                 "name": "Charge rapide"
             },
-            "ac_charge_switch": {
-                "name": "Charge CA"
-            },
             "display_switch": {
                 "name": "Affichage"
             },
@@ -2425,10 +2614,10 @@
                 "name": "Mémoire du port"
             },
             "usbc_x_switch": {
-                "name": "Port USB-C {id}"
+                "name": "USB-{id} port"
             },
-            "usba_switch": {
-                "name": "Ports USB-A"
+            "usba_x_switch": {
+                "name": "USB-{id} port"
             },
             "ac_1_switch": {
                 "name": "Prise 1"
@@ -2447,6 +2636,9 @@
             },
             "random_delay_switch": {
                 "name": "Départ différé"
+            },
+            "ev_charger_mode_switch": {
+                "name": "Activer la recharge"
             },
             "modbus_switch": {
                 "name": "Modbus TCP"
@@ -2485,26 +2677,88 @@
             },
             "default_vehicle": {
                 "name": "Véhicule par défaut"
+            },
+            "clock_switch": {
+                "name": "Affichage de l'heure"
+            },
+            "holiday_switch": {
+                "name": "Affichage de l'heure les jours fériés"
+            },
+            "usb_x_timer_switch": {
+                "name": "USB-{id} minuterie"
+            },
+            "usb_x_start_switch": {
+                "name": "USB-{id} heure de début"
+            },
+            "usb_x_end_switch": {
+                "name": "USB-{id} heure de fin"
+            },
+            "silent_mode_switch": {
+                "name": "Mode silencieux"
+            }
+        },
+        "text":{
+            "port_x_remark": {
+                "name": "USB-{id} remarque"
+            },
+            "clock_display_weekdays": {
+                "name": "Affichage de l'heure a jours de la semaine"
+            },
+            "usb_x_start_weekdays": {
+                "name": "USB-{id} début a jours de la semaine"
+            },
+            "usb_x_end_weekdays": {
+                "name": "USB-{id} fin a jours de la semaine"
+            },
+            "silent_mode_weekdays": {
+                "name": "Mode silencieux a jours de la semaine"
             }
         },
         "time":{
             "light_off_start_time": {
-                "name": "LED éteinte début"
+                "name": "LED éteinte heure de début"
             },
             "light_off_end_time": {
-                "name": "LED éteinte fin"
+                "name": "LED éteinte heure de fin"
             },
             "week_start_time": {
-                "name": "Horaire de chargement début"
+                "name": "Horaire de chargement heure de début"
             },
             "week_end_time": {
-                "name": "Horaire de chargement fin"
+                "name": "Horaire de chargement heure de fin"
             },
             "weekend_start_time": {
-                "name": "Horaire de chargement WE début"
+                "name": "Horaire de chargement WE heure de début"
             },
             "weekend_end_time": {
-                "name": "Horaire de chargement WE fin"
+                "name": "Horaire de chargement WE heure de fin"
+            },
+            "clock_display_start_time": {
+                "name": "Affichage de l'heure début"
+            },
+            "clock_display_end_time": {
+                "name": "Affichage de l'heure fin"
+            },
+            "ac_output_timer_seconds": {
+                "name": "Minuterie de sortie CA"
+            },
+            "usb_x_timer_seconds": {
+                "name": "USB-{id} minuterie"
+            },
+            "usb_x_start_time": {
+                "name": "USB-{id} heure de début"
+            },
+            "usb_x_end_time": {
+                "name": "USB-{id} heure de fin"
+            },
+            "silent_mode_start_minutes": {
+                "name": "Mode silencieux heure de début"
+            },
+            "silent_mode_end_minutes": {
+                "name": "Mode silencieux heure de fin"
+            },
+            "ac_output_timer": {
+                "name": "Minuterie de sortie CA"
             }
         },
         "update":{
@@ -2713,11 +2967,11 @@
                 },
                 "backup_end": {
                     "name": "Fin de la sauvegarde",
-                    "description": "Date et heure de fin de la période de sauvegarde sous la forme AAAA-MM-JJ HH:MM:SS. La valeur par défaut est la fin de la période active ou maintenant + 3 heures."
+                    "description": "Date et heure de fin de la période de sauvegarde sous la forme AAAA-MM-JJ HH:MM:SS. La valeur par défaut est la fin de la période active ou maintenant plus 1 à 3 heures (selon l'appareil)."
                 },
                 "backup_duration": {
                     "name": "Durée de la sauvegarde",
-                    "description": "Durée de la période de sauvegarde sous la forme HH:MM:SS. Utilisé uniquement si aucune fin de sauvegarde n'est spécifiée au lieu de la durée par défaut de 3 heures."
+                    "description": "Durée de la période de sauvegarde sous la forme HH:MM:SS. Utilisé uniquement si aucune fin de sauvegarde n'est spécifiée au lieu de la durée par défaut de 1 à 3 heures (selon l'appareil)."
                 },
                 "enable_backup": {
                     "name": "Activer la période de sauvegarde",

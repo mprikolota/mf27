@@ -43,7 +43,7 @@ from .const import (
     LOGGER,
     MQTT_OVERLAY,
 )
-from .coordinator import AnkerSolixDataUpdateCoordinator
+from .coordinator import AnkerSolixDataUpdateCoordinator, Command
 from .entity import (
     AnkerSolixEntityRequiredKeyMixin,
     AnkerSolixEntityType,
@@ -80,12 +80,37 @@ class AnkerSolixNumberDescription(
     # Use optionally to provide function for value calculation or lookup of nested values
     value_fn: Callable[[dict, str], StateType] = lambda d, jk: d.get(jk)
     unit_fn: Callable[[dict], str | None] = lambda d: None
-    attrib_fn: Callable[[dict, str], dict | None] = lambda d, ctx: None
+    attrib_fn: Callable[[dict, str], dict | None] = lambda d, jk: None
     exclude_fn: Callable[[set, dict], bool] = lambda s, d: False
     force_creation_fn: Callable[[dict, str], bool] = lambda d, jk: False
 
 
 DEVICE_NUMBERS = [
+    AnkerSolixNumberDescription(
+        # Customizable device option for regular MQTT status requests
+        key=Command.MQTT_STATUS_INTERVAL.value,
+        translation_key=Command.MQTT_STATUS_INTERVAL.value,
+        json_key=Command.MQTT_STATUS_INTERVAL.value,
+        mode=NumberMode.SLIDER,
+        native_min_value=0,
+        native_max_value=60,
+        native_step=5,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d, jk: str(v) if (v := d.get(jk)) is not None else None,
+        attrib_fn=lambda d, jk: (
+            {"customized": c}
+            if (c := (d.get("customized") or {}).get(jk)) is not None
+            else {}
+        ),
+        exclude_fn=lambda s, d: not (({d.get("type")} - s) and not d.get("is_passive")),
+        restore=True,
+        mqtt=True,
+        # specify MQTT command to trigger control error if device is passive
+        mqtt_cmd=SolixMqttCommands.status_request,
+        # Ignore the MQTT command validation since status request has no number parameter
+        api_cmd=True,
+    ),
     AnkerSolixNumberDescription(
         # System total output setting, determined by schedule, the limits will be adopted during creation
         key="preset_system_output_power",
@@ -164,21 +189,32 @@ DEVICE_NUMBERS = [
         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
         device_class=NumberDeviceClass.ENERGY_STORAGE,
         entity_category=EntityCategory.CONFIG,
-        native_min_value=1,
+        native_min_value=0,
         native_max_value=100000,
         native_step=1,
         mode=NumberMode.BOX,
         value_fn=lambda d, jk: (d.get("customized") or {}).get(jk) or d.get(jk),
-        attrib_fn=lambda d, _: (
+        attrib_fn=lambda d, jk: (
             {
-                "expansions": d.get("sub_package_num"),
-                "calculated": d.get("battery_capacity"),
+                "calculated": d.get(jk),
             }
             | (
-                {"customized": c}
-                if (c := (d.get("customized") or {}).get("battery_capacity"))
+                {"expansions": v}
+                if (
+                    v := (
+                        str(d.get("expansion_packs", ""))
+                        or str(d.get("sub_package_num", ""))
+                    )
+                    if d.get(MQTT_OVERLAY)
+                    else (
+                        str(d.get("sub_package_num", ""))
+                        or str(d.get("expansion_packs", ""))
+                    )
+                )
                 else {}
             )
+            | ({"batteries": v} if (v := str(d.get("batCount", ""))) else {})
+            | ({"customized": c} if (c := (d.get("customized") or {}).get(jk)) else {})
         ),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         restore=True,
@@ -319,6 +355,32 @@ DEVICE_NUMBERS = [
         ignore_opt_count=True,
     ),
     AnkerSolixNumberDescription(
+        # PPS backup soc setting
+        key="pps_backup_soc",
+        translation_key="backup_soc",
+        json_key="backup_soc",
+        entity_category=EntityCategory.CONFIG,
+        native_unit_of_measurement=PERCENTAGE,
+        mode=NumberMode.SLIDER,
+        native_min_value=10,
+        native_max_value=100,
+        native_step=1,
+        # Excludde for non PPS
+        exclude_fn=lambda s, d: (
+            not (
+                ({d.get("type")} - s)
+                & {
+                    SolixDeviceType.PPS.value,
+                }
+            )
+        ),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.backup_soc,
+        mqtt_cmd_parm="set_backup_soc",
+        dynamic_options=True,
+        ignore_opt_count=True,
+    ),
+    AnkerSolixNumberDescription(
         key="ac_output_timeout",
         translation_key="ac_output_timeout",
         json_key="ac_output_timeout_seconds",
@@ -328,6 +390,17 @@ DEVICE_NUMBERS = [
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.ac_output_timeout_seconds,
+    ),
+    AnkerSolixNumberDescription(
+        key="ac_output_timeout",
+        translation_key="ac_output_timeout",
+        json_key="ac_output_timeout_minutes",
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        device_class=NumberDeviceClass.DURATION,
+        entity_category=EntityCategory.CONFIG,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.ac_output_timeout_minutes,
     ),
     AnkerSolixNumberDescription(
         key="dc_output_timeout",
@@ -346,6 +419,11 @@ DEVICE_NUMBERS = [
         json_key="ac_input_limit",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
+        attrib_fn=lambda d, jk: (
+            {"silent_charge_limit": val}
+            if str(val := d.get("silent_charge_power", ""))
+            else {}
+        ),
         exclude_fn=lambda s, d: not ({d.get("type")} - s and d.get("mqtt_data")),
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.ac_charge_limit,
@@ -436,6 +514,18 @@ DEVICE_NUMBERS = [
         dynamic_options=True,
         ignore_opt_count=True,
     ),
+    AnkerSolixNumberDescription(
+        # Display brightness
+        key="display_brightness",
+        translation_key="display_brightness",
+        json_key="display_brightness",
+        entity_category=EntityCategory.CONFIG,
+        native_unit_of_measurement=PERCENTAGE,
+        mode=NumberMode.SLIDER,
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.display_brightness,
+        ignore_opt_count=True,
+    ),
 ]
 
 SITE_NUMBERS = [
@@ -467,10 +557,8 @@ SITE_NUMBERS = [
             ((d.get("site_details") or {}).get("dynamic_price_details") or {}).get(jk)
             or None
         ),
-        attrib_fn=lambda d, _: (
-            {"customized": c}
-            if (c := (d.get("customized") or {}).get("dynamic_price_fee"))
-            else {}
+        attrib_fn=lambda d, jk: (
+            {"customized": c} if (c := (d.get("customized") or {}).get(jk)) else {}
         ),
         native_min_value=0,
         native_max_value=100,
@@ -492,10 +580,8 @@ SITE_NUMBERS = [
             ((d.get("site_details") or {}).get("dynamic_price_details") or {}).get(jk)
             or None
         ),
-        attrib_fn=lambda d, _: (
-            {"customized": c}
-            if (c := (d.get("customized") or {}).get("dynamic_price_vat"))
-            else {}
+        attrib_fn=lambda d, jk: (
+            {"customized": c} if (c := (d.get("customized") or {}).get(jk)) else {}
         ),
         native_min_value=0,
         native_max_value=100,
@@ -683,16 +769,14 @@ class AnkerSolixNumber(CoordinatorEntity, NumberEntity):
             # get the device data from device context entry of coordinator data
             data: dict = coordinator.data.get(context) or {}
             if data.get("is_subdevice"):
-                self._attr_device_info = get_AnkerSolixSubdeviceInfo(
-                    data, context, data.get("main_sn")
-                )
+                self._attr_device_info = get_AnkerSolixSubdeviceInfo(data, context)
             else:
-                self._attr_device_info = get_AnkerSolixDeviceInfo(
-                    data, context, coordinator.client.api.apisession.email
-                )
+                self._attr_device_info = get_AnkerSolixDeviceInfo(data, context)
             # Setup number ranges for MQTT command numbers
-            if self.entity_description.mqtt_cmd and (
-                mdev := self.coordinator.client.get_mqtt_device(context)
+            if (
+                self.entity_description.mqtt_cmd
+                and self._attribute_name != Command.MQTT_STATUS_INTERVAL.value
+                and (mdev := self.coordinator.client.get_mqtt_device(context))
             ):
                 self._options_update(mdev=mdev)
         elif self.entity_type == AnkerSolixEntityType.ACCOUNT:
@@ -702,15 +786,11 @@ class AnkerSolixNumber(CoordinatorEntity, NumberEntity):
         elif self.entity_type == AnkerSolixEntityType.VEHICLE:
             # get the vehicle info data from vehicle entry of coordinator data
             data = coordinator.data.get(context) or {}
-            self._attr_device_info = get_AnkerSolixVehicleInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixVehicleInfo(data, context)
         else:
             # get the site info data from site context entry of coordinator data
             data: dict = (coordinator.data.get(context, {})).get("site_info") or {}
-            self._attr_device_info = get_AnkerSolixSystemInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixSystemInfo(data, context)
 
         self._native_value = None
         self._assumed_state = False
@@ -729,7 +809,10 @@ class AnkerSolixNumber(CoordinatorEntity, NumberEntity):
                 {},
             )
         # define number range from control description
-        if self._attribute_name in ["ac_output_timeout", "dc_output_timeout"]:
+        if self._attribute_name in [
+            "ac_output_timeout",
+            "dc_output_timeout",
+        ] and self.entity_description.json_key.endswith("seconds"):
             # convert seconds to minutes for easier usage in HA
             self.native_min_value = (
                 round(num / 60)
@@ -747,9 +830,13 @@ class AnkerSolixNumber(CoordinatorEntity, NumberEntity):
                 else None
             )
         else:
-            self.native_min_value = desc.get(VALUE_MIN)
-            self.native_max_value = desc.get(VALUE_MAX)
-            self.native_step = desc.get(VALUE_STEP)
+            self.native_min_value = desc.get(
+                VALUE_MIN, self.entity_description.native_min_value
+            )
+            self.native_max_value = desc.get(
+                VALUE_MAX, self.entity_description.native_max_value
+            )
+            self.native_step = desc.get(VALUE_STEP, self.entity_description.native_step)
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -789,7 +876,7 @@ class AnkerSolixNumber(CoordinatorEntity, NumberEntity):
                 )
             with suppress(ValueError, TypeError):
                 self._attr_extra_state_attributes = self.entity_description.attrib_fn(
-                    data, self.coordinator_context
+                    data, self.entity_description.json_key
                 )
         return self._attr_extra_state_attributes
 
@@ -887,10 +974,16 @@ class AnkerSolixNumber(CoordinatorEntity, NumberEntity):
                         )
                         - 1,
                     )
-                # convert seconds to minutes
-                elif self._attribute_name in ["ac_output_timeout", "dc_output_timeout"]:
-                    if self._native_value is not None:
-                        self._native_value = round(self._native_value / 60)
+                elif (
+                    self._attribute_name
+                    in [
+                        "ac_output_timeout",
+                        "dc_output_timeout",
+                    ]
+                    and self.entity_description.json_key.endswith("seconds")
+                    and self._native_value is not None
+                ):
+                    self._native_value = round(self._native_value / 60)
         else:
             self._native_value = None
         self._assumed_state = False
@@ -1370,6 +1463,15 @@ class AnkerSolixNumber(CoordinatorEntity, NumberEntity):
                                 resp, indent=2 if len(json.dumps(resp)) < 200 else None
                             ),
                         )
+                elif (
+                    self._attribute_name == Command.MQTT_STATUS_INTERVAL.value and mdev
+                ):
+                    # schedule the status request
+                    await self.coordinator.async_execute_command(
+                        command=Command.MQTT_STATUS_INTERVAL.value,
+                        option=mdev.sn,
+                        interval=value,
+                    )
                 # Trigger MQTT commands depending on changed entity
                 elif self.entity_description.mqtt_cmd and mdev:
                     LOGGER.debug(
@@ -1382,7 +1484,7 @@ class AnkerSolixNumber(CoordinatorEntity, NumberEntity):
                     if self._attribute_name in [
                         "ac_output_timeout",
                         "dc_output_timeout",
-                    ]:
+                    ] and self.entity_description.json_key.endswith("seconds"):
                         value = round(value * 60)
                     await self._async_mqtt_value(mdev=mdev, value=value)
             else:
@@ -1502,22 +1604,22 @@ class AnkerSolixRestoreNumber(AnkerSolixNumber, RestoreNumber):
         await super().async_added_to_hass()
         if last_state := await self.async_get_last_state():
             # First try to get customization from state attributes if last state was unknown
-            if last_state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
-                if customized := last_state.attributes.get("customized"):
-                    last_state.state = customized
+            if last_state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE) and (
+                customized := last_state.attributes.get("customized")
+            ):
+                last_state.state = customized
             if (
                 last_state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
                 and self._native_value is not None
             ):
                 # set the customized value if it was modified
                 if self._native_value != last_state.state:
-                    if self._attribute_name == "battery_capacity":
-                        # skip value restore if config was changed, actual native value initially contains calculated value
-                        if (
-                            last_state.attributes.get("calculated")
-                            != self._native_value
-                        ):
-                            return
+                    # Skip the reset on new calculation, since customization can be reset with 0
+                    # if self._attribute_name == "battery_capacity" and (
+                    #     last_state.attributes.get("calculated") != self._native_value
+                    # ):
+                    #     # skip value restore if config was changed, actual native value initially contains calculated value
+                    #     return
                     self._native_value = last_state.state
                     LOGGER.info(
                         "Restored state value of entity '%s' to: %s",
@@ -1530,3 +1632,5 @@ class AnkerSolixRestoreNumber(AnkerSolixNumber, RestoreNumber):
                         value=str(last_state.state),
                     )
                     await self.coordinator.async_refresh_data_from_apidict(delayed=True)
+                else:
+                    pass

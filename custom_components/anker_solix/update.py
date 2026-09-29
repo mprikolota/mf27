@@ -44,7 +44,7 @@ class AnkerSolixUpdateDescription(
     # Use optionally to provide function for value calculation or lookup of nested values
     value_fn: Callable[[dict, str], StateType | None] = lambda d, jk: d.get(jk)
     unit_fn: Callable[[dict], str | None] = lambda d: None
-    attrib_fn: Callable[[dict], dict | None] = lambda d: None
+    attrib_fn: Callable[[dict, str], dict | None] = lambda d, jk: None
     exclude_fn: Callable[[set, dict], bool] = lambda s, d: False
 
 
@@ -166,13 +166,9 @@ class AnkerSolixUpdate(CoordinatorEntity, UpdateEntity):
             # get the device data from device context entry of coordinator data
             data: dict = coordinator.data.get(context) or {}
             if data.get("is_subdevice"):
-                self._attr_device_info = get_AnkerSolixSubdeviceInfo(
-                    data, context, data.get("main_sn")
-                )
+                self._attr_device_info = get_AnkerSolixSubdeviceInfo(data, context)
             else:
-                self._attr_device_info = get_AnkerSolixDeviceInfo(
-                    data, context, coordinator.client.api.apisession.email
-                )
+                self._attr_device_info = get_AnkerSolixDeviceInfo(data, context)
         elif self.entity_type == AnkerSolixEntityType.ACCOUNT:
             # get the account data from account context entry of coordinator data
             data = coordinator.data.get(context) or {}
@@ -180,16 +176,14 @@ class AnkerSolixUpdate(CoordinatorEntity, UpdateEntity):
         elif self.entity_type == AnkerSolixEntityType.VEHICLE:
             # get the vehicle info data from vehicle entry of coordinator data
             data = coordinator.data.get(context) or {}
-            self._attr_device_info = get_AnkerSolixVehicleInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixVehicleInfo(data, context)
         else:
             # get the site info data from site context entry of coordinator data
             data: dict = (coordinator.data.get(context) or {}).get("site_info") or {}
-            self._attr_device_info = get_AnkerSolixSystemInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
-        self._attr_title = f"{data.get('name') or data.get("alias")} ({data.get('device_pn')})"
+            self._attr_device_info = get_AnkerSolixSystemInfo(data, context)
+        self._attr_title = (
+            f"{data.get('name') or data.get('alias')} ({data.get('device_pn')})"
+        )
         self.update_state_value()
 
     @callback
@@ -225,7 +219,7 @@ class AnkerSolixUpdate(CoordinatorEntity, UpdateEntity):
                 )
             with suppress(ValueError, TypeError):
                 self._attr_extra_state_attributes = self.entity_description.attrib_fn(
-                    data, self.coordinator_context
+                    data, self.entity_description.json_key
                 )
         return self._attr_extra_state_attributes
 
@@ -286,7 +280,7 @@ class AnkerSolixUpdate(CoordinatorEntity, UpdateEntity):
             markdown += "Component|OTA-Version|Upgrade|Forced\n"
             markdown += "---|---|---|---\n"
             for child in (childs := data.get("ota_children") or []):
-                b = "**" if child.get('need_update') else ""
+                b = "**" if child.get("need_update") else ""
                 markdown += f"{child.get('device_type') or '-'}|{b}{child.get('rom_version_name') or '-'}{b}|{b}{'YES' if b else 'NO'}{b}|{'**YES**' if child.get('force_upgrade') else 'NO'}\n"
             return markdown if childs else None
         return None

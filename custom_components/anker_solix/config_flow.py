@@ -274,7 +274,7 @@ class AnkerSolixFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                         self._data["nickname"] = client.api.apisession.nickname or ""
                         self.client = client
                         # update existing config entry
-                        return self.async_update_reload_and_abort(
+                        return self.async_update_and_abort(
                             entry=config_entry,
                             unique_id=account_user,
                             title=self.client.api.apisession.nickname
@@ -654,6 +654,10 @@ async def async_check_and_remove_devices(
             SolixDeviceType.EV_CHARGER.value,
             SolixDeviceType.CHARGER.value,
             SolixDeviceType.COMBINER_BOX.value,
+            SolixDeviceType.HOME_BACKUP,
+            SolixDeviceType.POWERBANK.value,
+            SolixDeviceType.GENERATOR.value,
+            SolixDeviceType.POWERCOOLER.value,
             ApiCategories.solarbank_energy,
             ApiCategories.smartmeter_energy,
             ApiCategories.smartplug_energy,
@@ -680,6 +684,11 @@ async def async_check_and_remove_devices(
             ApiCategories.smartmeter_energy,
         } & excluded:
             excluded = excluded | {SolixDeviceType.SMARTMETER.value}
+        # Subcategories for mini Charger only
+        if {
+            ApiCategories.charger_usb_settings,
+        } & excluded:
+            excluded = excluded | {SolixDeviceType.CHARGER.value}
         # Subcategories for Power Panels only
         if {
             ApiCategories.powerpanel_avg_power,
@@ -710,8 +719,10 @@ async def async_check_and_remove_devices(
                 SolixDeviceType.EV_CHARGER.value,
                 SolixDeviceType.CHARGER.value,
                 SolixDeviceType.COMBINER_BOX.value,
+                SolixDeviceType.HOME_BACKUP,
                 SolixDeviceType.POWERBANK.value,
                 SolixDeviceType.POWERCOOLER.value,
+                SolixDeviceType.GENERATOR.value,
             }
 
     # get all device entries for a domain

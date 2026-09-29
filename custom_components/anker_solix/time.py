@@ -1,9 +1,9 @@
-"""Datetime platform for anker_solix."""
+"""Time platform for anker_solix."""
 
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import time
+from datetime import datetime, time
 import json
 from typing import Any
 
@@ -35,7 +35,8 @@ from .entity import (
     get_AnkerSolixSystemInfo,
     get_AnkerSolixVehicleInfo,
 )
-from .solixapi.apitypes import SolixDeviceType
+from .solixapi.apitypes import ApiCategories, SolixDeviceType
+from .solixapi.helpers import convert_time_minutes, convert_time_seconds
 from .solixapi.mqtt_device import SolixMqttDevice
 from .solixapi.mqttcmdmap import SolixMqttCommands
 
@@ -53,7 +54,7 @@ class AnkerSolixTimeDescription(
     # Use optionally to provide function for value calculation or lookup of nested values
     value_fn: Callable[[dict, str], StateType | None] = lambda d, jk: d.get(jk)
     unit_fn: Callable[[dict], str | None] = lambda d: None
-    attrib_fn: Callable[[dict], dict | None] = lambda d: None
+    attrib_fn: Callable[[dict, str], dict | None] = lambda d, jk: None
     exclude_fn: Callable[[set, dict], bool] = lambda s, d: False
 
 
@@ -135,6 +136,192 @@ DEVICE_TIMES = [
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.ev_charger_schedule_times,
         mqtt_cmd_parm="set_weekend_end_time",
+    ),
+    AnkerSolixTimeDescription(
+        key="clock_display_start_time",
+        translation_key="clock_display_start_time",
+        json_key="clock_display_start_hour",
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda d, jk: (
+            time(hour=v, minute=d.get("clock_display_start_minute", 0))
+            if str(v := d.get(jk, ""))
+            else None
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.clock_display_schedule,
+    ),
+    AnkerSolixTimeDescription(
+        key="clock_display_end_time",
+        translation_key="clock_display_end_time",
+        json_key="clock_display_end_hour",
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda d, jk: (
+            time(hour=v, minute=d.get("clock_display_end_minute", 0))
+            if str(v := d.get(jk, ""))
+            else None
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.clock_display_schedule,
+    ),
+    AnkerSolixTimeDescription(
+        key="ac_output_timer_seconds",
+        translation_key="ac_output_timer_seconds",
+        json_key="ac_output_timer_seconds",
+        value_fn=lambda d, jk: (
+            convert_time_seconds(v) if str(v := d.get(jk, "")) else None
+        ),
+        attrib_fn=lambda d, _,: (
+            {
+                "remaining_time": (
+                    convert_time_seconds(
+                        max(
+                            0,
+                            int(rem - datetime.now().timestamp() + ts),
+                        )
+                    )
+                )
+            }
+            if str(rem := d.get("ac_output_timer_remaining_seconds", ""))
+            and str(ts := d.get("ac_output_timer_remaining_timestamp", ""))
+            else {}
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.ac_output_timer,
+    ),
+    # repeated element
+    *[
+        AnkerSolixTimeDescription(
+            key=f"{idx}_timer_seconds",
+            translation_key="usb_x_timer_seconds",
+            translation_placeholders={
+                "id": f"{idx.strip('usb').replace('_', '').upper()}"
+            },
+            json_key=f"{idx}_timer_seconds",
+            value_fn=lambda d, jk: (
+                convert_time_seconds(v) if str(v := d.get(jk, "")) else None
+            ),
+            attrib_fn=lambda d, _, idx=idx: (
+                {
+                    "remaining_time": (
+                        convert_time_seconds(
+                            max(
+                                0,
+                                int(rem - datetime.now().timestamp() + ts),
+                            )
+                        )
+                    )
+                }
+                if str(rem := d.get(f"{idx}_timer_remaining_seconds", ""))
+                and str(ts := d.get(f"{idx}_timer_remaining_timestamp", ""))
+                else {}
+            ),
+            exclude_fn=lambda s, d: (
+                not (
+                    ({d.get("type")} - s) and ({ApiCategories.charger_usb_settings} - s)
+                )
+            ),
+            mqtt=True,
+            mqtt_cmd=getattr(SolixMqttCommands, f"{idx}_port_timer", None),
+            mqtt_cmd_parm="set_port_timer_seconds",
+        )
+        for idx in [
+            "usbc_1",
+            "usbc_2",
+            "usbc_3",
+            "usbc_4",
+            "usba",
+        ]
+    ],
+    # repeated element
+    *[
+        AnkerSolixTimeDescription(
+            key=f"{idx}_start_time",
+            translation_key="usb_x_start_time",
+            translation_placeholders={
+                "id": f"{idx.strip('usb').replace('_', '').upper()}"
+            },
+            json_key=f"{idx}_start_hour",
+            entity_category=EntityCategory.CONFIG,
+            value_fn=lambda d, jk, idx=idx: (
+                time(hour=v, minute=d.get(f"{idx}_start_minute", 0))
+                if str(v := d.get(jk, ""))
+                else None
+            ),
+            exclude_fn=lambda s, d: (
+                not (
+                    ({d.get("type")} - s) and ({ApiCategories.charger_usb_settings} - s)
+                )
+            ),
+            mqtt=True,
+            mqtt_cmd=getattr(SolixMqttCommands, f"{idx}_start_time", None),
+        )
+        for idx in [
+            "usbc_1",
+            "usbc_2",
+            "usbc_3",
+            "usbc_4",
+            "usba",
+        ]
+    ],
+    # repeated element
+    *[
+        AnkerSolixTimeDescription(
+            key=f"{idx}_end_time",
+            translation_key="usb_x_end_time",
+            translation_placeholders={
+                "id": f"{idx.strip('usb').replace('_', '').upper()}"
+            },
+            json_key=f"{idx}_end_hour",
+            entity_category=EntityCategory.CONFIG,
+            value_fn=lambda d, jk, idx=idx: (
+                time(hour=v, minute=d.get(f"{idx}_end_minute", 0))
+                if str(v := d.get(jk, ""))
+                else None
+            ),
+            exclude_fn=lambda s, d: (
+                not (
+                    ({d.get("type")} - s) and ({ApiCategories.charger_usb_settings} - s)
+                )
+            ),
+            mqtt=True,
+            mqtt_cmd=getattr(SolixMqttCommands, f"{idx}_end_time", None),
+        )
+        for idx in [
+            "usbc_1",
+            "usbc_2",
+            "usbc_3",
+            "usbc_4",
+            "usba",
+        ]
+    ],
+    AnkerSolixTimeDescription(
+        key="silent_mode_start_minutes",
+        translation_key="silent_mode_start_minutes",
+        json_key="silent_mode_start_minutes",
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda d, jk: (
+            convert_time_minutes(v) if str(v := d.get(jk, "")) else None
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.silent_schedule,
+        mqtt_cmd_parm="set_silent_mode_start_minutes",
+    ),
+    AnkerSolixTimeDescription(
+        key="silent_mode_end_minutes",
+        translation_key="silent_mode_end_minutes",
+        json_key="silent_mode_end_minutes",
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda d, jk: (
+            convert_time_minutes(v) if str(v := d.get(jk, "")) else None
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.silent_schedule,
+        mqtt_cmd_parm="set_silent_mode_end_minutes",
     ),
 ]
 
@@ -227,7 +414,7 @@ class AnkerSolixTime(CoordinatorEntity, TimeEntity):
         context: str,
         entity_type: str,
     ) -> None:
-        """Initialize the number class."""
+        """Initialize the entity class."""
         super().__init__(coordinator, context)
 
         self._attribute_name = description.key
@@ -241,13 +428,9 @@ class AnkerSolixTime(CoordinatorEntity, TimeEntity):
             # get the device data from device context entry of coordinator data
             data: dict = coordinator.data.get(context) or {}
             if data.get("is_subdevice"):
-                self._attr_device_info = get_AnkerSolixSubdeviceInfo(
-                    data, context, data.get("main_sn")
-                )
+                self._attr_device_info = get_AnkerSolixSubdeviceInfo(data, context)
             else:
-                self._attr_device_info = get_AnkerSolixDeviceInfo(
-                    data, context, coordinator.client.api.apisession.email
-                )
+                self._attr_device_info = get_AnkerSolixDeviceInfo(data, context)
         elif self.entity_type == AnkerSolixEntityType.ACCOUNT:
             # get the account data from account context entry of coordinator data
             data = coordinator.data.get(context) or {}
@@ -255,15 +438,11 @@ class AnkerSolixTime(CoordinatorEntity, TimeEntity):
         elif self.entity_type == AnkerSolixEntityType.VEHICLE:
             # get the vehicle info data from vehicle entry of coordinator data
             data = coordinator.data.get(context) or {}
-            self._attr_device_info = get_AnkerSolixVehicleInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixVehicleInfo(data, context)
         else:
             # get the site info data from site context entry of coordinator data
             data: dict = (coordinator.data.get(context) or {}).get("site_info") or {}
-            self._attr_device_info = get_AnkerSolixSystemInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixSystemInfo(data, context)
 
         self._native_value = None
         self._assumed_state = False
@@ -307,7 +486,7 @@ class AnkerSolixTime(CoordinatorEntity, TimeEntity):
                 )
             with suppress(ValueError, TypeError):
                 self._attr_extra_state_attributes = self.entity_description.attrib_fn(
-                    data, self.coordinator_context
+                    data, self.entity_description.json_key
                 )
         return self._attr_extra_state_attributes
 
@@ -410,7 +589,40 @@ class AnkerSolixTime(CoordinatorEntity, TimeEntity):
                     str(value),
                     self.entity_description.mqtt_cmd,
                 )
-                await self._async_mqtt_time(mdev=mdev, value=value)
+                if self._attribute_name.startswith(
+                    "clock"
+                ) and self._attribute_name.endswith("_time"):
+                    await self._async_mqtt_time(
+                        mdev=mdev,
+                        parm_map={
+                            f"set_{self._attribute_name.replace('_time', '')}_hour": value.hour,
+                            f"set_{self._attribute_name.replace('_time', '')}_minute": value.minute,
+                        },
+                    )
+                elif self._attribute_name.startswith(
+                    "usb"
+                ) and self._attribute_name.endswith("_time"):
+                    await self._async_mqtt_time(
+                        mdev=mdev,
+                        parm_map={
+                            "set_port_time_hour": value.hour,
+                            "set_port_time_minute": value.minute,
+                        },
+                    )
+                elif self._attribute_name.endswith("_timer_seconds"):
+                    # convert time into seconds
+                    await self._async_mqtt_time(
+                        mdev=mdev,
+                        value=convert_time_seconds(value),
+                    )
+                elif self._attribute_name.endswith("_minutes"):
+                    # convert time into minutes
+                    await self._async_mqtt_time(
+                        mdev=mdev,
+                        value=convert_time_minutes(value),
+                    )
+                else:
+                    await self._async_mqtt_time(mdev=mdev, value=value)
 
             # trigger coordinator update with api dictionary data
             await self.coordinator.async_refresh_data_from_apidict()
@@ -418,7 +630,7 @@ class AnkerSolixTime(CoordinatorEntity, TimeEntity):
     async def _async_mqtt_time(
         self,
         mdev: SolixMqttDevice,
-        value: str | time,
+        value: str | time | int | None = None,
         cmd: str | None = None,
         parm: str | None = None,
         parm_map: dict | None = None,
@@ -435,7 +647,7 @@ class AnkerSolixTime(CoordinatorEntity, TimeEntity):
             if isinstance(value, time):
                 cmdvalue = value.isoformat()
             else:
-                cmdvalue = str(value)
+                cmdvalue = value
             # Use helper methods for certain MQTT commands that require special handling
             if self._attribute_name in [
                 "week_start_time",

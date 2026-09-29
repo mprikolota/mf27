@@ -25,6 +25,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -62,7 +63,10 @@ from .solixapi.apitypes import (
     SolarbankDeviceMetrics,
     SolarbankSchedulePresetType,
     SolarbankUsageMode,
+    SolixCircuitPriority,
     SolixDeviceType,
+    SolixPpsOutputMode,
+    SolixPpsOutputModeV2,
     SolixPriceProvider,
     SolixPriceTypes,
     SolixTariffTypes,
@@ -86,6 +90,7 @@ class AnkerSolixSelectDescription(
     dynamic_options: bool = False
     api_cmd: bool | None = None
     restore: bool = False
+    ignore_opt_count: bool | None = None
     # Use optionally to provide function for value calculation or lookup of nested values
     force_creation_fn: Callable[[dict, str], bool] = lambda d, jk: False
     value_fn: Callable[[dict, str], str | None] = lambda d, jk: (
@@ -338,6 +343,11 @@ DEVICE_SELECTS = [
             not ({d.get("type")} - s - {SolixDeviceType.SOLARBANK.value})
         ),
         value_fn=lambda d, jk: None if (v := d.get(jk)) is None else str(v),
+        attrib_fn=lambda d, jk: (
+            {"silent_charge_limit": val}
+            if str(val := d.get("silent_charge_power", ""))
+            else {}
+        ),
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.ac_charge_limit,
     ),
@@ -387,6 +397,16 @@ DEVICE_SELECTS = [
         mqtt_cmd=SolixMqttCommands.device_timeout_minutes,
     ),
     AnkerSolixSelectDescription(
+        key="ac_output_timeout",
+        translation_key="ac_output_timeout",
+        json_key="ac_output_timeout_minutes",
+        unit_of_measurement=UnitOfTime.MINUTES,
+        entity_category=EntityCategory.CONFIG,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.ac_output_timeout_minutes,
+    ),
+    AnkerSolixSelectDescription(
         key="temp_unit",
         translation_key="temp_unit",
         json_key="temp_unit_fahrenheit",
@@ -427,6 +447,17 @@ DEVICE_SELECTS = [
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.display_timeout_seconds,
+    ),
+    AnkerSolixSelectDescription(
+        # Display timeout second options
+        key="display_timeout",
+        translation_key="display_timeout",
+        json_key="display_timeout_mode",
+        entity_category=EntityCategory.CONFIG,
+        unit_of_measurement=UnitOfTime.SECONDS,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.display_timeout_mode_select,
     ),
     AnkerSolixSelectDescription(
         key="display_mode",
@@ -494,7 +525,7 @@ DEVICE_SELECTS = [
         unit_of_measurement=PERCENTAGE,
         exclude_fn=lambda s, d: (
             not (
-                ({d.get("type")} - s)
+                ({d.get("type")} - s - {SolixDeviceType.PPS.value})
                 and "backup_reserve"
                 not in getattr(
                     SolarbankDeviceMetrics,
@@ -506,6 +537,31 @@ DEVICE_SELECTS = [
         mqtt=True,
         # TODO: define commands once known, mark as Api cmd for now to create entity to show state if available
         api_cmd=True,
+    ),
+    AnkerSolixSelectDescription(
+        key="pps_usage_mode",
+        translation_key="pps_usage_mode",
+        json_key="usage_mode",
+        # option values are mdev functions, depending on charger feature settings
+        value_fn=lambda d, jk: d.get(jk),
+        attrib_fn=lambda d, jk: (
+            {"mode": d.get(jk)}
+            | (
+                {"custom_mode_schedule": val}
+                if str(val := d.get("custom_mode_schedule", ""))
+                else {}
+            )
+            | (
+                {"tou_mode_schedule": val}
+                if str(val := d.get("tou_mode_schedule", ""))
+                else {}
+            )
+        ),
+        exclude_fn=lambda s, d: (
+            not (({d.get("type")} - s) & {SolixDeviceType.PPS.value})
+        ),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.pps_usage_mode,
     ),
     AnkerSolixSelectDescription(
         key="max_evcharge_current",
@@ -594,7 +650,10 @@ DEVICE_SELECTS = [
                 else {}
             )
         ),
-        force_creation_fn=lambda d, _: d.get("ev_charger_status") is not None,
+        force_creation_fn=lambda d, _: (
+            d.get("ev_charger_status") is not None
+            or d.get("mqtt_data", {}).get("ev_charger_status") is not None
+        ),
         exclude_fn=lambda s, d: not ({d.get("type")} - s and d.get("mqtt_data")),
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.ev_charger_mode_select,
@@ -690,6 +749,110 @@ DEVICE_SELECTS = [
         # Dynamic limit changes based on reported data
         dynamic_options=True,
     ),
+    AnkerSolixSelectDescription(
+        key="display_theme",
+        translation_key="display_theme",
+        json_key="display_theme",
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda d, jk: d.get(jk, {}).get("theme_name") or None,
+        attrib_fn=lambda d, jk: (
+            {
+                "id": str(val),
+            }
+            if str(val := d.get(jk, {}).get("id", ""))
+            else {}
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+    ),
+    AnkerSolixSelectDescription(
+        key="charger_usage_mode",
+        translation_key="charger_usage_mode",
+        json_key="usage_mode",
+        # option values are mdev functions, depending on charger feature settings
+        value_fn=lambda d, jk: d.get(jk),
+        attrib_fn=lambda d, jk: (
+            (
+                {
+                    "custom_mode": bool(val),
+                }
+                if str(
+                    val := d.get("device_setting", {}).get("charging_mode_status", "")
+                )
+                else {}
+            )
+            | (
+                {"custom_profile": val}
+                if (
+                    val := next(
+                        iter(
+                            v
+                            for v in d.get("custom_modes", {}).values()
+                            if str(v.get("number", ""))
+                            == str(d.get("custom_profile_number", ""))
+                        ),
+                        {},
+                    )
+                )
+                else {}
+            )
+        ),
+        exclude_fn=lambda s, d: (
+            not (({d.get("type")} - s) & {SolixDeviceType.CHARGER.value})
+        ),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.charger_usage_mode,
+    ),
+    AnkerSolixSelectDescription(
+        key="knob_mode",
+        translation_key="knob_mode",
+        json_key="knob_mode",
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda d, jk: d.get(jk),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.knob_mode_select,
+    ),
+    AnkerSolixSelectDescription(
+        key="clock_mode",
+        translation_key="clock_mode",
+        json_key="clock_mode",
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda d, jk: d.get(jk),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.clock_mode_select,
+    ),
+    AnkerSolixSelectDescription(
+        key="charger_port_priority",
+        translation_key="charger_port_priority",
+        json_key="port_priority",
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda d, jk: d.get(jk),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.port_priority,
+    ),
+    # repeated element
+    *[
+        AnkerSolixSelectDescription(
+            key=f"priority_circuit_{idx:02d}",
+            translation_key="priority_circuit_x",
+            json_key="priority",
+            entity_category=EntityCategory.CONFIG,
+            value_fn=lambda d, jk, idx=idx: (
+                v.get(jk)
+                if (v := d.get("circuit_setup", {}).get(f"{idx:02d}", {}))
+                and v.get("pair_status", 0) != 1
+                else None
+            ),
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            mqtt=True,
+            mqtt_cmd=SolixMqttCommands.circuit_priority,
+            ignore_opt_count=True,
+        )
+        for idx in range(1, 13)
+    ],
 ]
 
 SITE_SELECTS = [
@@ -858,10 +1021,13 @@ async def async_setup_entry(
                                         mdev.cmd_is_switch(
                                             cmd=desc.mqtt_cmd, parm=desc.mqtt_cmd_parm
                                         )
-                                        or not mdev.get_cmd_parm_option_map(
-                                            cmd=desc.mqtt_cmd,
-                                            parm=desc.mqtt_cmd_parm,
-                                            limit=20,
+                                        or not (
+                                            desc.ignore_opt_count
+                                            or mdev.get_cmd_parm_option_map(
+                                                cmd=desc.mqtt_cmd,
+                                                parm=desc.mqtt_cmd_parm,
+                                                limit=20,
+                                            )
                                         )
                                     )
                                 )
@@ -901,12 +1067,17 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
             "country",
             "company",
             "customized",
+            "custom_profile",
+            "custom_mode",
+            "custom_mode_schedule",
             "current_mode",
+            "id",
             "mode",
             "plug_countdown",
             "power_cutoff",
             "start_countdown",
             "tariff",
+            "tou_mode_schedule",
             "type",
         }
     )
@@ -928,21 +1099,36 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
         self.entity_type = entity_type
         self._attr_extra_state_attributes = None
 
+        mdev = self.coordinator.client.get_mqtt_device(context)
         if self.entity_type == AnkerSolixEntityType.DEVICE:
             # get the device data from device context entry of coordinator data
             data = coordinator.data.get(context) or {}
             if data.get("is_subdevice"):
-                self._attr_device_info = get_AnkerSolixSubdeviceInfo(
-                    data, context, data.get("main_sn")
-                )
+                self._attr_device_info = get_AnkerSolixSubdeviceInfo(data, context)
             else:
-                self._attr_device_info = get_AnkerSolixDeviceInfo(
-                    data, context, coordinator.client.api.apisession.email
-                )
+                self._attr_device_info = get_AnkerSolixDeviceInfo(data, context)
             # add service attribute for manageable devices
             self._attr_supported_features: AnkerSolixEntityFeature = (
-                description.feature if data.get("is_admin", False) else None
+                description.feature
+                if (data.get("is_admin", False) or (mdev and not mdev.is_passive()))
+                else None
             )
+            if description.translation_key == "priority_circuit_x" and mdev:
+                # generate the id for the circuit
+                idx = description.key[-2:]
+                self._attr_translation_placeholders = {
+                    "id": "-".join(
+                        map(
+                            str,
+                            [
+                                int(idx),
+                                *mdev.get_status(
+                                    fromFile=coordinator.client.testmode()
+                                ).get(f"peers_circuit_{idx}", []),
+                            ],
+                        )
+                    )
+                }
         elif self.entity_type == AnkerSolixEntityType.ACCOUNT:
             # get the account data from account context entry of coordinator data
             data = coordinator.data.get(context) or {}
@@ -952,17 +1138,13 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
         elif self.entity_type == AnkerSolixEntityType.VEHICLE:
             # get the vehicle info data from vehicle entry of coordinator data
             data = coordinator.data.get(context) or {}
-            self._attr_device_info = get_AnkerSolixVehicleInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixVehicleInfo(data, context)
             # add service attribute for vehicle entities
             self._attr_supported_features: AnkerSolixEntityFeature = description.feature
         else:
             # get the site info data from site context entry of coordinator data
             data = (coordinator.data.get(context) or {}).get("site_info") or {}
-            self._attr_device_info = get_AnkerSolixSystemInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixSystemInfo(data, context)
             # add service attribute for site entities
             self._attr_supported_features: AnkerSolixEntityFeature = description.feature
 
@@ -971,7 +1153,6 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
             data, self.entity_description.json_key
         )
         # Initial options update for static information not changed during Api session
-        mdev = self.coordinator.client.get_mqtt_device(context)
         number_sort = False
         if self._attribute_name == "system_price_unit":
             # merge currencies from entity description and from Api currency list
@@ -1023,7 +1204,15 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
         elif self.entity_description.mqtt_cmd and mdev:
             # Get MQTT device options for supported control
             if self._attribute_name == "ev_charger_mode":
-                self._attr_options = mdev.ev_charger_mode_options()
+                self._attr_options = mdev.ev_charger_mode_options(
+                    fromFile=self.coordinator.client.testmode()
+                )
+            elif self._attribute_name.startswith("priority_circuit_"):
+                self._attr_options = [
+                    item.name
+                    for item in SolixCircuitPriority
+                    if "unknown" not in item.name
+                ]
             else:
                 # get options from MQTT device description
                 self._attr_options = list(
@@ -1178,7 +1367,9 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
             if mdev := self.coordinator.client.get_mqtt_device(
                 self.coordinator_context
             ):
-                self._attr_options = mdev.ev_charger_mode_options()
+                self._attr_options = mdev.ev_charger_mode_options(
+                    fromFile=self.coordinator.client.testmode()
+                )
                 self._attr_options.sort()
         elif self._attribute_name == "charger_mode":
             if mdev := self.coordinator.client.get_mqtt_device(
@@ -1195,6 +1386,23 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                     self._attr_options.sort()
                 else:
                     self._attr_options = None
+        elif self._attribute_name == "charger_usage_mode":
+            if mdev := self.coordinator.client.get_mqtt_device(
+                self.coordinator_context
+            ):
+                options = set(
+                    mdev.get_cmd_parm_option_map(
+                        cmd=self.entity_description.mqtt_cmd,
+                        parm=self.entity_description.mqtt_cmd_parm,
+                    ).keys()
+                ) | {
+                    f"custom-{number}"
+                    for number in self.coordinator.client.api.get_charger_custom_mode_options(
+                        deviceSn=self.coordinator_context, by_number=True
+                    )
+                }
+                self._attr_options = list(options)
+                self._attr_options.sort()
         elif self.entity_description.mqtt_cmd == SolixMqttCommands.sb_max_load:
             # Limit the options to active setting if control is not changeable
             data = (self.coordinator.data or {}).get(self.coordinator_context) or {}
@@ -1219,6 +1427,15 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                     number_sort = True
                 else:
                     self._attr_options = [self._attr_current_option]
+        elif self._attribute_name == "display_theme":
+            if not self._attr_options or len(self._attr_options) < 2:
+                # update screensaver option list only upon init, will later be done upon state change only
+                self._attr_options = (
+                    self.coordinator.client.api.get_charger_theme_options(
+                        deviceSn=self.coordinator_context
+                    )
+                )
+                self._attr_options.sort()
         elif self.entity_description.dynamic_options:
             if mdev := self.coordinator.client.get_mqtt_device(
                 self.coordinator_context
@@ -1272,10 +1489,9 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                     api_prio=not mdev.device.get(MQTT_OVERLAY),
                     fromFile=self.coordinator.client.testmode(),
                 )
-            key = self.entity_description.json_key
             with suppress(ValueError, TypeError):
                 self._attr_extra_state_attributes = self.entity_description.attrib_fn(
-                    data, key
+                    data, self.entity_description.json_key
                 )
         return self._attr_extra_state_attributes
 
@@ -1303,8 +1519,65 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                 )
                 # convert command state value into option if available
                 if self._attribute_name == "ev_charger_mode":
-                    if state := mdev.ev_charger_mode_state():
+                    if state := mdev.ev_charger_mode_state(
+                        fromFile=self.coordinator.client.testmode()
+                    ):
                         data.update({key: state})
+                # update image url if required
+                elif self._attribute_name == "display_theme":
+                    if state := self.entity_description.value_fn(data, key):
+                        if state != self._attr_current_option:
+                            self._attr_entity_picture = (
+                                data.get("display_theme", {}).get("image_url") or None
+                            )
+                            # update screensaver option list only upon init and change of theme
+                            self._attr_options = (
+                                self.coordinator.client.api.get_charger_theme_options(
+                                    deviceSn=self.coordinator_context
+                                )
+                            )
+                            self._attr_options.sort()
+                            # trigger A2345 theme request to update MQTT theme detail settings if changed externally
+                            # wrap the async method
+                            if self.hass:
+                                self.hass.add_job(
+                                    mdev.run_command(
+                                        cmd=SolixMqttCommands.theme_request,
+                                        toFile=self.coordinator.client.testmode(),
+                                    )
+                                )
+                    else:
+                        self._attr_entity_picture = None
+                # expand charger custom mode state since that needs also different MQTT command
+                elif (
+                    self._attribute_name == "charger_usage_mode"
+                    and self.entity_description.value_fn(data, key) == 5  # custom mode
+                ):
+                    data[key] = f"custom-{data.get('custom_profile_number', '')!s}"
+                elif self._attribute_name in ["ac_output_mode", "dc_12v_output_mode"]:
+                    # These entities may have different states than the switch setting across PPS models
+                    # The entity state cannot be obtained from the command parameter values
+                    data[key] = get_enum_name(
+                        SolixPpsOutputModeV2
+                        if get_enum_name(SolixPpsOutputModeV2, mdev.pn)
+                        else SolixPpsOutputMode,
+                        str(self.entity_description.value_fn(data, key)),
+                        SolixPpsOutputMode.unknown.value,
+                    )
+                elif self._attribute_name.startswith("priority_circuit_"):
+                    # update the priority for this circuit in the data copy
+                    circuit = (
+                        data.get("circuit_setup", {})
+                        .get(self._attribute_name[-2:], {})
+                        .copy()
+                    )
+                    circuit[key] = get_enum_name(
+                        SolixCircuitPriority,
+                        str(circuit.get(key)),
+                        SolixPpsOutputMode.unknown.value,
+                    )
+                    data["circuit_setup"] = {self._attribute_name[-2:]: circuit}
+                # convert MQTT state code into descriptive option
                 elif self.entity_description.mqtt_cmd:
                     data.update(
                         mdev.get_cmd_parm_state_option(
@@ -1363,6 +1636,7 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                     "vehicle_model",
                     "vehicle_year",
                     "vehicle_variant",
+                    "display_theme",
                 ]
                 and not self.entity_description.restore
                 and not self.entity_description.mqtt_cmd
@@ -1850,7 +2124,6 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                     self.entity_id,
                     option,
                 )
-                data = (self.coordinator.data or {}).get(self.coordinator_context) or {}
                 if self._attribute_name == "vehicle_brand":
                     vehicle = SolixVehicle(brand=str(option))
                 elif self._attribute_name == "vehicle_model":
@@ -1904,6 +2177,51 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                             model_id=vehicle.model or UNDEFINED,
                             hw_version=str(vehicle.productive_year or "") or UNDEFINED,
                         )
+            elif (
+                self._attribute_name == "charger_usage_mode"
+                and option.startswith("custom")
+                and mdev
+            ):
+                # change the MQTT command if a custom usage mode is selected
+                LOGGER.debug(
+                    "'%s' selection change to option '%s' will be applied via MQTT command '%s'",
+                    self.entity_id,
+                    option,
+                    self.entity_description.mqtt_cmd,
+                )
+                await self._async_mqtt_option(
+                    mdev=mdev,
+                    option=0,  # dummy for parm validation only, real profile will be looked up by helper from name
+                    cmd=SolixMqttCommands.charger_custom_usage_mode,
+                    parm="set_custom_profile_number",
+                    parm_map={"name": option},
+                )
+
+            elif self._attribute_name == "display_theme" and mdev:
+                LOGGER.debug(
+                    "'%s' selection change to option '%s' will be applied via MQTT command '%s'",
+                    self.entity_id,
+                    option,
+                    self.entity_description.mqtt_cmd,
+                )
+                if await self._async_mqtt_option(
+                    mdev=mdev,
+                    option=option,
+                    cmd=SolixMqttCommands.charger_theme_custom,
+                    parm="set_theme_url",
+                ):
+                    # trigger a delayed theme request to get updated MQTT message
+                    async_call_later(
+                        self.hass,
+                        2.0,
+                        lambda _: self.hass.create_task(
+                            mdev.run_command(
+                                cmd=SolixMqttCommands.theme_request,
+                                toFile=self.coordinator.client.testmode(),
+                            )
+                        ),
+                    )
+
             # Trigger MQTT commands depending on changed entity
             elif self.entity_description.mqtt_cmd and mdev:
                 LOGGER.debug(
@@ -1934,16 +2252,36 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
         if not isinstance(parm_map, dict):
             parm_map = {}
         try:
-            cmdvalue = mdev.get_cmd_parm_option_map(
-                cmd=cmd,
-                parm=parm,
-            ).get(option)
+            # Use helper methods for certain MQTT commands to update complex parameter structures
+            if self._attribute_name.startswith("priority_circuit_"):
+                parm = "set_circuit_priority"
+                # update whole circuit setup strcuture
+                cmdvalue = mdev.update_circuit_priority(
+                    circuit=self._attribute_name[-2:], priority=option
+                )
+            else:
+                cmdvalue = mdev.get_cmd_parm_option_map(
+                    cmd=cmd,
+                    parm=parm,
+                ).get(option)
             # Use helper methods for certain MQTT commands that require special handling
             if self._attribute_name == "weekend_mode":
                 # change dependend times upon weekend mode changes
                 resp = await mdev.set_ev_charger_schedule(
                     weekend_mode=parm_map.get(self.entity_description.mqtt_cmd_parm)
                     or option,
+                    toFile=self.coordinator.client.testmode(),
+                )
+            elif self._attribute_name == "display_theme":
+                # change theme via helper
+                resp = await mdev.set_clock_theme(
+                    name=option,
+                    toFile=self.coordinator.client.testmode(),
+                )
+            elif cmd == SolixMqttCommands.charger_custom_usage_mode:
+                # change profile via helper
+                resp = await mdev.set_custom_usage_profile(
+                    number=(parm_map.pop("name", "").split("-")[-1:] or ["0"])[0],
                     toFile=self.coordinator.client.testmode(),
                 )
             else:

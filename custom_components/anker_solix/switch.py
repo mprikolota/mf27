@@ -1,5 +1,6 @@
 """Switch platform for anker_solix."""
 
+from asyncio import sleep
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
@@ -52,7 +53,7 @@ from .const import (
     SERVICE_EXPORT_SYSTEMS,
     SERVICE_MODIFY_SOLIX_BACKUP_CHARGE,
 )
-from .coordinator import AnkerSolixDataUpdateCoordinator
+from .coordinator import AnkerSolixDataUpdateCoordinator, Command
 from .entity import (
     AnkerSolixEntityFeature,
     AnkerSolixEntityRequiredKeyMixin,
@@ -65,7 +66,12 @@ from .entity import (
     get_AnkerSolixVehicleInfo,
 )
 from .solixapi import export
-from .solixapi.apitypes import ApiCategories, SolixConnectionStatus, SolixDeviceType
+from .solixapi.apitypes import (
+    ApiCategories,
+    SolixConnectionStatus,
+    SolixDeviceType,
+    SolixEvChargerMode,
+)
 from .solixapi.mqtt_device import SolixMqttDevice
 from .solixapi.mqttcmdmap import SolixMqttCommands
 
@@ -86,7 +92,7 @@ class AnkerSolixSwitchDescription(
 
     # Use optionally to provide function for value calculation or lookup of nested values
     value_fn: Callable[[dict, str], bool | None] = lambda d, jk: d.get(jk)
-    attrib_fn: Callable[[dict, str], dict | None] = lambda d, ctx: None
+    attrib_fn: Callable[[dict, str], dict | None] = lambda d, jk: None
     exclude_fn: Callable[[set, dict], bool] = lambda s, d: False
     force_creation_fn: Callable[[dict, str], bool] = lambda d, jk: False
 
@@ -122,6 +128,11 @@ DEVICE_SWITCHES = [
         translation_key="preset_backup_option",
         json_key="preset_backup_option",
         feature=AnkerSolixEntityFeature.AC_CHARGE,
+        value_fn=lambda d, jk: (
+            (v if (v := d.get("backup_switch")) is not None else d.get(jk))
+            if d.get(MQTT_OVERLAY)
+            else (v if (v := d.get(jk)) is not None else d.get("backup_switch"))
+        ),
         exclude_fn=lambda s, d: (
             not (
                 {d.get("type")} - s
@@ -241,6 +252,11 @@ DEVICE_SWITCHES = [
         translation_key="ac_output_power_switch",
         json_key="ac_output_power_switch",
         device_class=SwitchDeviceClass.OUTLET,
+        attrib_fn=lambda d, jk: (
+            {"ac_output_schedule": val}
+            if str(val := d.get("ac_output_schedule", ""))
+            else {}
+        ),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.ac_output_switch,
@@ -262,15 +278,6 @@ DEVICE_SWITCHES = [
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.energy_saving_switch,
-    ),
-    AnkerSolixSwitchDescription(
-        key="ac_charge_switch",
-        translation_key="ac_charge_switch",
-        json_key="ac_charge_switch",
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        device_class=SwitchDeviceClass.SWITCH,
-        mqtt=True,
-        mqtt_cmd=SolixMqttCommands.ac_charge_switch,
     ),
     AnkerSolixSwitchDescription(
         key="ac_fast_charge_switch",
@@ -300,55 +307,22 @@ DEVICE_SWITCHES = [
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.port_memory_switch,
     ),
-    AnkerSolixSwitchDescription(
-        key="usbc_1_switch",
-        translation_key="usbc_x_switch",
-        translation_placeholders={"id": "1"},
-        json_key="usbc_1_switch",
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        device_class=SwitchDeviceClass.SWITCH,
-        mqtt=True,
-        mqtt_cmd=SolixMqttCommands.usbc_1_port_switch,
-    ),
-    AnkerSolixSwitchDescription(
-        key="usbc_2_switch",
-        translation_key="usbc_x_switch",
-        translation_placeholders={"id": "2"},
-        json_key="usbc_2_switch",
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        device_class=SwitchDeviceClass.SWITCH,
-        mqtt=True,
-        mqtt_cmd=SolixMqttCommands.usbc_2_port_switch,
-    ),
-    AnkerSolixSwitchDescription(
-        key="usbc_3_switch",
-        translation_key="usbc_x_switch",
-        translation_placeholders={"id": "3"},
-        json_key="usbc_3_switch",
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        device_class=SwitchDeviceClass.SWITCH,
-        mqtt=True,
-        mqtt_cmd=SolixMqttCommands.usbc_3_port_switch,
-    ),
-    AnkerSolixSwitchDescription(
-        key="usbc_4_switch",
-        translation_key="usbc_x_switch",
-        translation_placeholders={"id": "4"},
-        json_key="usbc_4_switch",
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        device_class=SwitchDeviceClass.SWITCH,
-        mqtt=True,
-        mqtt_cmd=SolixMqttCommands.usbc_4_port_switch,
-    ),
-    AnkerSolixSwitchDescription(
-        key="usba_switch",
-        translation_key="usba_switch",
-        json_key="usba_switch",
-        exclude_fn=lambda s, d: not ({d.get("type")} - s),
-        device_class=SwitchDeviceClass.SWITCH,
-        mqtt=True,
-        mqtt_cmd=SolixMqttCommands.usba_port_switch,
-    ),
+    # repeated element
+    *[
+        AnkerSolixSwitchDescription(
+            key=f"{idx}_switch",
+            translation_key=f"{idx[:4]}_x_switch",
+            translation_placeholders={
+                "id": f"{idx.strip('usb').replace('_', '').upper()}"
+            },
+            json_key=f"{idx}_switch",
+            exclude_fn=lambda s, d: not ({d.get("type")} - s),
+            device_class=SwitchDeviceClass.SWITCH,
+            mqtt=True,
+            mqtt_cmd=getattr(SolixMqttCommands, f"{idx}_port_switch", None),
+        )
+        for idx in ["usbc_1", "usbc_2", "usbc_3", "usbc_4", "usba"]
+    ],
     AnkerSolixSwitchDescription(
         key="ac_1_switch",
         translation_key="ac_1_switch",
@@ -471,6 +445,20 @@ DEVICE_SWITCHES = [
         mqtt_cmd_parm="set_auto_phase_switch",
     ),
     AnkerSolixSwitchDescription(
+        key="ev_charger_mode_switch",
+        translation_key="ev_charger_mode_switch",
+        json_key="ev_charger_mode",
+        # state values are mdev functions, depending on charger status, must be converted into binary switch state
+        value_fn=lambda d, jk: bool(d.get(jk)),
+        force_creation_fn=lambda d, _: (
+            d.get("ev_charger_status") is not None
+            or d.get("mqtt_data", {}).get("ev_charger_status") is not None
+        ),
+        exclude_fn=lambda s, d: not ({d.get("type")} - s and d.get("mqtt_data")),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.ev_charger_mode_select,
+    ),
+    AnkerSolixSwitchDescription(
         key="charge_schedule_switch",
         translation_key="charge_schedule_switch",
         json_key="schedule_switch",
@@ -507,6 +495,145 @@ DEVICE_SWITCHES = [
         mqtt_cmd=SolixMqttCommands.device_timeout_minutes,
         mqtt_cmd_parm="set_device_timeout_switch",
     ),
+    AnkerSolixSwitchDescription(
+        key="clock_switch",
+        translation_key="clock_switch",
+        json_key="clock_switch",
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        device_class=SwitchDeviceClass.SWITCH,
+        entity_category=EntityCategory.CONFIG,
+        mqtt=True,
+        # Command may need to be changed to charger_theme_custom if custom theme active
+        mqtt_cmd=SolixMqttCommands.charger_theme,
+        mqtt_cmd_parm="set_clock_switch",
+    ),
+    AnkerSolixSwitchDescription(
+        key="holiday_switch",
+        translation_key="holiday_switch",
+        json_key="holiday_switch",
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        device_class=SwitchDeviceClass.SWITCH,
+        entity_category=EntityCategory.CONFIG,
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.clock_holiday_switch,
+    ),
+    # repeated element
+    *[
+        AnkerSolixSwitchDescription(
+            key=f"{idx}_timer_switch",
+            translation_key="usb_x_timer_switch",
+            translation_placeholders={
+                "id": f"{idx.strip('usb').replace('_', '').upper()}"
+            },
+            json_key=f"{idx}_timer_switch",
+            exclude_fn=lambda s, d: (
+                not (
+                    ({d.get("type")} - s) and ({ApiCategories.charger_usb_settings} - s)
+                )
+            ),
+            device_class=SwitchDeviceClass.SWITCH,
+            mqtt=True,
+            mqtt_cmd=getattr(SolixMqttCommands, f"{idx}_port_timer", None),
+            mqtt_cmd_parm="set_port_timer_switch",
+        )
+        for idx in [
+            "usbc_1",
+            "usbc_2",
+            "usbc_3",
+            "usbc_4",
+            "usba",
+        ]
+    ],
+    # repeated element
+    *[
+        AnkerSolixSwitchDescription(
+            key=f"{idx}_start_switch",
+            translation_key="usb_x_start_switch",
+            translation_placeholders={
+                "id": f"{idx.strip('usb').replace('_', '').upper()}"
+            },
+            json_key=f"{idx}_start_switch",
+            entity_category=EntityCategory.CONFIG,
+            # may have undefined value
+            value_fn=lambda d, jk: (v == 1) if (v := d.get(jk)) is not None else None,
+            exclude_fn=lambda s, d: (
+                not (
+                    ({d.get("type")} - s) and ({ApiCategories.charger_usb_settings} - s)
+                )
+            ),
+            device_class=SwitchDeviceClass.SWITCH,
+            mqtt=True,
+            mqtt_cmd=getattr(SolixMqttCommands, f"{idx}_start_time", None),
+            mqtt_cmd_parm="set_port_time_switch",
+        )
+        for idx in [
+            "usbc_1",
+            "usbc_2",
+            "usbc_3",
+            "usbc_4",
+            "usba",
+        ]
+    ],
+    # repeated element
+    *[
+        AnkerSolixSwitchDescription(
+            key=f"{idx}_end_switch",
+            translation_key="usb_x_end_switch",
+            translation_placeholders={
+                "id": f"{idx.strip('usb').replace('_', '').upper()}"
+            },
+            json_key=f"{idx}_end_switch",
+            entity_category=EntityCategory.CONFIG,
+            # may have undefined value
+            value_fn=lambda d, jk: (v == 1) if (v := d.get(jk)) is not None else None,
+            exclude_fn=lambda s, d: (
+                not (
+                    ({d.get("type")} - s) and ({ApiCategories.charger_usb_settings} - s)
+                )
+            ),
+            device_class=SwitchDeviceClass.SWITCH,
+            mqtt=True,
+            mqtt_cmd=getattr(SolixMqttCommands, f"{idx}_end_time", None),
+            mqtt_cmd_parm="set_port_time_switch",
+        )
+        for idx in [
+            "usbc_1",
+            "usbc_2",
+            "usbc_3",
+            "usbc_4",
+            "usba",
+        ]
+    ],
+    AnkerSolixSwitchDescription(
+        key="silent_mode_switch",
+        translation_key="silent_mode_switch",
+        json_key="silent_mode_switch",
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        device_class=SwitchDeviceClass.SWITCH,
+        entity_category=EntityCategory.CONFIG,
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.silent_schedule,
+        mqtt_cmd_parm="set_silent_mode_switch",
+    ),
+    AnkerSolixSwitchDescription(
+        key="pps_storm_guard_switch",
+        translation_key="storm_guard_switch",
+        json_key="storm_guard_switch",
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.backup_charge_storm_guard,
+        mqtt_cmd_parm="set_backup_option_switch",
+    ),
+    AnkerSolixSwitchDescription(
+        key="pps_manual_backup_switch",
+        translation_key="preset_backup_option",
+        json_key="backup_switch",
+        feature=AnkerSolixEntityFeature.AC_CHARGE,
+        exclude_fn=lambda s, d: not ({d.get("type")} - s),
+        mqtt=True,
+        mqtt_cmd=SolixMqttCommands.backup_charge_plan,
+        mqtt_cmd_parm="set_backup_option_switch",
+    ),
 ]
 
 
@@ -515,9 +642,9 @@ SITE_SWITCHES = []
 
 ACCOUNT_SWITCHES = [
     AnkerSolixSwitchDescription(
-        key="allow_refresh",
-        translation_key="allow_refresh",
-        json_key="allow_refresh",
+        key=Command.ALLOW_REFRESH.value,
+        translation_key=Command.ALLOW_REFRESH.value,
+        json_key=Command.ALLOW_REFRESH.value,
         entity_category=EntityCategory.DIAGNOSTIC,
         feature=AnkerSolixEntityFeature.ACCOUNT_INFO,
         force_creation_fn=lambda d, _: True,
@@ -633,9 +760,10 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
     _attr_has_entity_name = True
     _unrecorded_attributes = frozenset(
         {
+            "ac_output_schedule",
+            "customized",
             "requests_last_min",
             "requests_last_hour",
-            "customized",
         }
     )
 
@@ -661,16 +789,17 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
             # get the device data from device context entry of coordinator data
             data = coordinator.data.get(context) or {}
             if data.get("is_subdevice"):
-                self._attr_device_info = get_AnkerSolixSubdeviceInfo(
-                    data, context, data.get("main_sn")
-                )
+                self._attr_device_info = get_AnkerSolixSubdeviceInfo(data, context)
             else:
-                self._attr_device_info = get_AnkerSolixDeviceInfo(
-                    data, context, coordinator.client.api.apisession.email
-                )
+                self._attr_device_info = get_AnkerSolixDeviceInfo(data, context)
             # add service attribute for manageable devices
             self._attr_supported_features: AnkerSolixEntityFeature = (
-                description.feature if data.get("is_admin", False) else None
+                description.feature
+                if (
+                    data.get("is_admin", False)
+                    or (data.get("mqtt_data") and not data.get("is_passive", False))
+                )
+                else None
             )
         elif self.entity_type == AnkerSolixEntityType.ACCOUNT:
             # get the account data from account context entry of coordinator data
@@ -681,17 +810,13 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
         elif self.entity_type == AnkerSolixEntityType.VEHICLE:
             # get the vehicle info data from vehicle entry of coordinator data
             data = coordinator.data.get(context) or {}
-            self._attr_device_info = get_AnkerSolixVehicleInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixVehicleInfo(data, context)
             # add service attribute for vehicle entities
             self._attr_supported_features: AnkerSolixEntityFeature = description.feature
         else:
             # get the site info data from site context entry of coordinator data
             data = (coordinator.data.get(context, {})).get("site_info", {})
-            self._attr_device_info = get_AnkerSolixSystemInfo(
-                data, context, coordinator.client.api.apisession.email
-            )
+            self._attr_device_info = get_AnkerSolixSystemInfo(data, context)
             # add service attribute for site entities
             self._attr_supported_features: AnkerSolixEntityFeature = description.feature
 
@@ -726,7 +851,7 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
                 )
             with suppress(ValueError, TypeError):
                 self._attr_extra_state_attributes = self.entity_description.attrib_fn(
-                    data, self.coordinator_context
+                    data, self.entity_description.json_key
                 )
         return self._attr_extra_state_attributes
 
@@ -750,11 +875,14 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
 
     def update_state_value(self):
         """Update the state value of the switch based on the coordinator data."""
-        if self.coordinator and not (hasattr(self.coordinator, "data")):
-            self._attr_is_on = None
-        elif self.coordinator_context in self.coordinator.data:
+        if (
+            self.coordinator
+            and (hasattr(self.coordinator, "data"))
+            and self.coordinator_context in self.coordinator.data
+        ):
             # Api device data
             data = self.coordinator.data.get(self.coordinator_context)
+            mdev = None
             if self.entity_description.mqtt and (
                 mdev := self.coordinator.client.get_mqtt_device(
                     self.coordinator_context
@@ -766,25 +894,49 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
                     fromFile=self.coordinator.client.testmode(),
                 )
             key = self.entity_description.json_key
-            self._attr_is_on = self.entity_description.value_fn(data, key)
             if (
                 self._attribute_name == "device_switch"
                 and data.get("type") == SolixDeviceType.CHARGER.value
             ):
-                # enable reverse mode only if PPS connected via expansion cable and showing SN
+                # enable device switch only if PPS connected
                 if (
                     str(data.get("device_1_status", ""))
                     == SolixConnectionStatus.disconnected.value
                 ):
                     self._attr_is_on = None
+                else:
+                    self._attr_is_on = self.entity_description.value_fn(data, key)
+            elif self._attribute_name == "ev_charger_mode_switch":
+                if mdev:
+                    # convert command state value into option if available
+                    if (
+                        state := mdev.ev_charger_mode_state(
+                            fromFile=self.coordinator.client.testmode()
+                        )
+                    ) and SolixEvChargerMode.stop_charge.name == state:
+                        self._attr_is_on = False
+                    elif state:
+                        # All other states indicate charger was somehow activated
+                        self._attr_is_on = True
+                    else:
+                        self._attr_is_on = None
+                else:
+                    self._attr_is_on = None
+            elif self._attribute_name == "pps_manual_backup_switch":
+                if (
+                    state := self.entity_description.value_fn(data, key)
+                ) and state != self._attr_is_on:
+                    # remove any customized backup plan timestamps if switch changes to enabled
+                    data.get("customized", {}).pop("backup_plan", None)
+                self._attr_is_on = state
+            else:
+                self._attr_is_on = self.entity_description.value_fn(data, key)
         else:
-            self._attr_is_on = self.entity_description.value_fn(
-                self.coordinator.data, self.entity_description.json_key
-            )
-        if self._attr_is_on is not None:
-            # invert the state for inverted switch entity
-            self._attr_is_on ^= self.entity_description.inverted
+            self._attr_is_on = None
 
+        # invert the state for inverted switch entity
+        if self._attr_is_on is not None:
+            self._attr_is_on ^= self.entity_description.inverted
         # Mark availability based on value
         self._attr_available = self._attr_is_on is not None
 
@@ -801,7 +953,7 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
         # Skip Api calls if entity does not change
         if self._attr_is_on in [None, enable]:
             return
-        if self._attribute_name == "allow_refresh":
+        if self._attribute_name == Command.ALLOW_REFRESH.value:
             await self.coordinator.async_execute_command(
                 command=self.entity_description.key,
                 option=enable ^ self.entity_description.inverted,
@@ -833,6 +985,8 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
         # Wait until client cache is valid before applying any api change
         await self.coordinator.client.validate_cache()
         mdev = self.coordinator.client.get_mqtt_device(self.coordinator_context)
+        data = (self.coordinator.data or {}).get(self.coordinator_context)
+        resp = None
         # raise error if MQTT control but device is passive
         if self.entity_description.mqtt_cmd and mdev and mdev.is_passive():
             raise ServiceValidationError(
@@ -862,21 +1016,11 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
                     value,
                 )
             await self.coordinator.async_refresh_data_from_apidict()
-        elif self._attribute_name == "auto_upgrade":
-            resp = await self.coordinator.client.api.set_auto_upgrade(
-                devices={
-                    self.coordinator_context: enable ^ self.entity_description.inverted
-                }
+            return
+        if self._attribute_name == "default_vehicle":
+            LOGGER.debug(
+                "'%s' will be %s", self.entity_id, "enabled" if enable else "disabled"
             )
-            if isinstance(resp, dict) and ALLOW_TESTMODE:
-                LOGGER.info(
-                    "Applied upgrade settings for '%s' change to '%s':\n%s",
-                    self.entity_id,
-                    "ON" if enable else "OFF",
-                    json.dumps(resp, indent=2 if len(json.dumps(resp)) < 200 else None),
-                )
-            await self.coordinator.async_refresh_data_from_apidict()
-        elif self._attribute_name == "default_vehicle":
             # if default is disabled, another registered vehicle must be enabled or disabling being skipped
             if (enable ^ self.entity_description.inverted) or len(
                 registered := set(self.coordinator.client.get_registered_vehicles())
@@ -889,167 +1033,150 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
                 resp = await self.coordinator.client.api.manage_vehicle(
                     vehicleId=vehicle_id,
                     action="setdefault",
-                    vehicle=(self.coordinator.data or {}).get(vehicle_id) or {},
+                    vehicle=data.get(vehicle_id) or {},
                     toFile=self.coordinator.client.testmode(),
                 )
                 if isinstance(resp, dict) and ALLOW_TESTMODE:
                     LOGGER.info(
                         "Applied toggle for '%s' change to '%s' by enabling %svehicle as default:\n%s",
                         self.entity_id,
-                        "ON" if enable else "OFF",
+                        STATE_ON if enable else STATE_OFF,
                         "" if enable else "other ",
                         json.dumps(
                             resp, indent=2 if len(json.dumps(resp)) < 200 else None
                         ),
                     )
                 await self.coordinator.async_refresh_data_from_apidict()
+                return
+        elif self._attribute_name == "auto_upgrade":
+            LOGGER.debug(
+                "'%s' will be %s", self.entity_id, "enabled" if enable else "disabled"
+            )
+            resp = await self.coordinator.client.api.set_auto_upgrade(
+                devices={
+                    self.coordinator_context: enable ^ self.entity_description.inverted
+                }
+            )
+        elif self._attribute_name == "preset_backup_option":
+            LOGGER.debug(
+                "'%s' will be %s", self.entity_id, "enabled" if enable else "disabled"
+            )
+            # SB2 AC option
+            resp = await self.coordinator.client.api.set_sb2_ac_charge(
+                siteId=data.get("site_id") or "",
+                deviceSn=self.coordinator_context,
+                backup_start=datetime.fromtimestamp(
+                    data.get("preset_manual_backup_start") or 0, UTC
+                ).astimezone()
+                if enable ^ self.entity_description.inverted
+                else None,
+                backup_end=datetime.fromtimestamp(
+                    data.get("preset_manual_backup_end") or 0, UTC
+                ).astimezone()
+                if enable ^ self.entity_description.inverted
+                else None,
+                backup_switch=enable ^ self.entity_description.inverted,
+                toFile=self.coordinator.client.testmode(),
+            )
+        elif self._attribute_name == "allow_grid_export":
+            LOGGER.debug(
+                "'%s' will be %s", self.entity_id, "enabled" if enable else "disabled"
+            )
+            # First control all solarbank devices via individual MQTT device setting
+            if site_id := data.get("site_id"):
+                station_sn = (
+                    self.coordinator_context
+                    if data.get("type") == SolixDeviceType.COMBINER_BOX.value
+                    else data.get("station_sn", "")
+                )
+                for md in self.coordinator.client.get_mqtt_devices(
+                    siteId=site_id,
+                    stationSn=station_sn,
+                    extraDeviceSn=self.coordinator_context,
+                    mqttControl=self.entity_description.mqtt_cmd,
+                ):
+                    resp = (resp or {}) | {
+                        f"mqtt_control_{md.sn}": await self._async_mqtt_toggle(
+                            mdev=md,
+                            enable=not enable,  # only MQTT control is inverted
+                            # re-use same existing limit (no MQTT state)
+                            parm_map={
+                                "set_grid_export_limit": int(
+                                    mdev.device.get("grid_export_limit", 0)
+                                )
+                            },
+                        )
+                    }
+                # Last control settings via Api, set power limit will make required Api call for switch
+                resp = (resp or {}) | (
+                    await self.coordinator.client.api.set_power_limit(
+                        siteId=site_id,
+                        deviceSn=self.coordinator_context,
+                        grid_export=enable ^ self.entity_description.inverted,
+                        toFile=self.coordinator.client.testmode(),
+                    )
+                    or {}
+                )
         elif self._attribute_name in [
             "preset_allow_export",
             "preset_discharge_priority",
-            "preset_backup_option",
-            "allow_grid_export",
         ]:
-            if (
-                self.coordinator
-                and hasattr(self.coordinator, "data")
-                and self.coordinator_context in self.coordinator.data
-            ):
-                data = self.coordinator.data.get(self.coordinator_context)
-                resp = None
-                LOGGER.debug(
-                    "'%s' will be %s",
-                    self.entity_id,
-                    "enabled" if enable else "disabled",
-                )
-                if self._attribute_name == "preset_backup_option":
-                    # SB2 AC option
-                    resp = await self.coordinator.client.api.set_sb2_ac_charge(
-                        siteId=data.get("site_id") or "",
-                        deviceSn=self.coordinator_context,
-                        backup_start=datetime.fromtimestamp(
-                            data.get("preset_manual_backup_start") or 0, UTC
-                        ).astimezone()
-                        if enable ^ self.entity_description.inverted
-                        else None,
-                        backup_end=datetime.fromtimestamp(
-                            data.get("preset_manual_backup_end") or 0, UTC
-                        ).astimezone()
-                        if enable ^ self.entity_description.inverted
-                        else None,
-                        backup_switch=enable ^ self.entity_description.inverted,
-                        toFile=self.coordinator.client.testmode(),
-                    )
-                elif self._attribute_name == "allow_grid_export":
-                    # First control all solarbank devices via individual MQTT device setting
-                    if site_id := data.get("site_id"):
-                        station_sn = (
-                            self.coordinator_context
-                            if data.get("type") == SolixDeviceType.COMBINER_BOX.value
-                            else data.get("station_sn", "")
-                        )
-                        for md in self.coordinator.client.get_mqtt_devices(
-                            siteId=site_id,
-                            stationSn=station_sn,
-                            extraDeviceSn=self.coordinator_context,
-                            mqttControl=self.entity_description.mqtt_cmd,
-                        ):
-                            resp = (resp or {}) | {
-                                f"mqtt_control_{md.sn}": await self._async_mqtt_toggle(
-                                    mdev=md,
-                                    enable=not enable,  # only MQTT control is inverted
-                                    # re-use same existing limit (no MQTT state)
-                                    parm_map={
-                                        "set_grid_export_limit": int(
-                                            mdev.device.get("grid_export_limit", 0)
-                                        )
-                                    },
-                                )
-                            }
-                        # Last control settings via Api, set power limit will make required Api call for switch
-                        resp = (resp or {}) | (
-                            await self.coordinator.client.api.set_power_limit(
-                                siteId=site_id,
-                                deviceSn=self.coordinator_context,
-                                grid_export=enable ^ self.entity_description.inverted,
-                                toFile=self.coordinator.client.testmode(),
-                            )
-                            or {}
-                        )
-                else:
-                    # SB1 schedule options
-                    resp = await self.coordinator.client.api.set_home_load(
-                        siteId=data.get("site_id") or "",
-                        deviceSn=self.coordinator_context,
-                        export=(enable ^ self.entity_description.inverted)
-                        if self._attribute_name == "preset_allow_export"
-                        else None,
-                        discharge_prio=(enable ^ self.entity_description.inverted)
-                        if self._attribute_name == "preset_discharge_priority"
-                        else None,
-                        toFile=self.coordinator.client.testmode(),
-                    )
-                if isinstance(resp, dict) and ALLOW_TESTMODE:
-                    LOGGER.info(
-                        "%s: Applied settings for '%s' change to '%s':\n%s",
-                        "TESTMODE"
-                        if self.coordinator.client.testmode()
-                        else "LIVEMODE",
-                        self.entity_id,
-                        "ON" if enable else "OFF",
-                        json.dumps(
-                            resp, indent=2 if len(json.dumps(resp)) < 200 else None
-                        ),
-                    )
-                await self.coordinator.async_refresh_data_from_apidict()
-            else:
-                LOGGER.error(
-                    "'%s' cannot be toggled because entity data was not found",
-                    self.entity_id,
-                )
+            LOGGER.debug(
+                "'%s' will be %s", self.entity_id, "enabled" if enable else "disabled"
+            )
+            # SB1 schedule options
+            resp = await self.coordinator.client.api.set_home_load(
+                siteId=data.get("site_id") or "",
+                deviceSn=self.coordinator_context,
+                export=(enable ^ self.entity_description.inverted)
+                if self._attribute_name == "preset_allow_export"
+                else None,
+                discharge_prio=(enable ^ self.entity_description.inverted)
+                if self._attribute_name == "preset_discharge_priority"
+                else None,
+                toFile=self.coordinator.client.testmode(),
+            )
         elif self._attribute_name == "sb_backup_soc_switch":
+            LOGGER.debug(
+                "'%s' will be %s", self.entity_id, "enabled" if enable else "disabled"
+            )
             if (
-                self.coordinator
-                and hasattr(self.coordinator, "data")
-                and self.coordinator_context in self.coordinator.data
+                data.get("type") == SolixDeviceType.COMBINER_BOX.value
+                or data.get("station_sn") is not None
             ):
-                data = self.coordinator.data.get(self.coordinator_context)
-                resp = None
-                if (
-                    data.get("type") == SolixDeviceType.COMBINER_BOX.value
-                    or data.get("station_sn") is not None
-                ):
-                    # control only via station setting which will issue required device MQTT commands
-                    resp = await self.coordinator.client.api.set_station_parm(
+                # control only via station setting which will issue required device MQTT commands
+                resp = await self.coordinator.client.api.set_station_parm(
+                    deviceSn=self.coordinator_context,
+                    socSwitch=enable ^ self.entity_description.inverted,
+                    toFile=self.coordinator.client.testmode(),
+                )
+                # Combiner box requires additional command with type 2 to apply cloud settings only
+                if resp and data.get("type") == SolixDeviceType.COMBINER_BOX.value:
+                    resp = resp | await self.coordinator.client.api.set_station_parm(
                         deviceSn=self.coordinator_context,
                         socSwitch=enable ^ self.entity_description.inverted,
+                        cmdType=2,
                         toFile=self.coordinator.client.testmode(),
                     )
-                    # Combiner box requires additional command with type 2 to apply cloud settings only
-                    if resp and data.get("type") == SolixDeviceType.COMBINER_BOX.value:
-                        resp = resp | await self.coordinator.client.api.set_station_parm(
-                            deviceSn=self.coordinator_context,
-                            socSwitch=enable ^ self.entity_description.inverted,
-                            cmdType=2,
-                            toFile=self.coordinator.client.testmode(),
-                        )
-                if isinstance(resp, dict) and ALLOW_TESTMODE:
-                    LOGGER.info(
-                        "%s: Applied settings for '%s' change to '%s':\n%s",
-                        "TESTMODE"
-                        if self.coordinator.client.testmode()
-                        else "LIVEMODE",
-                        self.entity_id,
-                        "ON" if enable else "OFF",
-                        json.dumps(
-                            resp, indent=2 if len(json.dumps(resp)) < 200 else None
-                        ),
-                    )
-                await self.coordinator.async_refresh_data_from_apidict()
-            else:
-                LOGGER.error(
-                    "'%s' cannot be toggled because entity data was not found",
-                    self.entity_id,
+        # Hybrid PPS commands
+        elif self._attribute_name == "pps_storm_guard_switch":
+            LOGGER.debug(
+                "'%s' will be %s", self.entity_id, "enabled" if enable else "disabled"
+            )
+            # First control settings via Api for the cloud service
+            resp = (
+                await self.coordinator.client.api.powerpanelApi.set_auto_disaster(
+                    identifier=self.coordinator_context,
+                    id_type=1,
+                    enable=enable ^ self.entity_description.inverted,
+                    toFile=self.coordinator.client.testmode(),
                 )
+                or {}
+            )
+            # Finally issue the MQTT command to ensure the device also activated Storm guard setting
+            resp = (resp or {}) | {
+                "mqtt_control": await self._async_mqtt_toggle(mdev=mdev, enable=enable)
+            }
         # Trigger MQTT commands depending on changed entity
         elif self.entity_description.mqtt_cmd and mdev:
             LOGGER.debug(
@@ -1063,8 +1190,57 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
                 await self._async_mqtt_toggle(
                     mdev=mdev, value="enable" if enable else "disable"
                 )
+            elif self._attribute_name == "clock_switch":
+                # change command depending on actual theme setting category
+                # prepare parameter map and correct command
+                theme = data.get("display_theme", {})
+                category = theme.get("theme_name", "").split("-")[:1][0].strip()
+                await self._async_mqtt_toggle(
+                    mdev=mdev,
+                    enable=enable,
+                    cmd=(
+                        SolixMqttCommands.charger_theme_custom
+                        if category == "Custom"
+                        else SolixMqttCommands.charger_theme
+                    ),
+                    parm=self.entity_description.mqtt_cmd_parm,
+                    parm_map={
+                        "set_theme_hash": mdev.mqttdata.get("theme_hash")
+                        or int(theme.get("file_hash") or 0, 16),
+                        "set_theme_url": mdev.mqttdata.get("theme_url")
+                        or theme.get("image_url", ""),
+                    },
+                )
+            elif self._attribute_name == "pps_manual_backup_switch":
+                # consider cached timestamps when enabling the backup mode
+                await self._async_mqtt_toggle(
+                    mdev=mdev,
+                    enable=enable,
+                    cmd=self.entity_description.mqtt_cmd,
+                    parm=self.entity_description.mqtt_cmd_parm,
+                    parm_map={
+                        "set_backup_start_timestamp": mdev.device.get("customized", {})
+                        .get("backup_plan", {})
+                        .get("backup_start_timestamp"),
+                        "set_backup_end_timestamp": mdev.device.get("customized", {})
+                        .get("backup_plan", {})
+                        .get("backup_end_timestamp"),
+                    }
+                    if enable
+                    else {},
+                )
             else:
                 await self._async_mqtt_toggle(mdev=mdev, enable=enable)
+        # log change if in test more
+        if isinstance(resp, dict) and ALLOW_TESTMODE:
+            LOGGER.info(
+                "%s: Applied settings for '%s' change to '%s':\n%s",
+                "TESTMODE" if self.coordinator.client.testmode() else "LIVEMODE",
+                self.entity_id,
+                STATE_ON if enable else STATE_OFF,
+                json.dumps(resp, indent=2 if len(json.dumps(resp)) < 200 else None),
+            )
+        await self.coordinator.async_refresh_data_from_apidict()
 
     async def _async_mqtt_toggle(
         self,
@@ -1086,17 +1262,44 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
         try:
             if enable is not None:
                 cmdvalue = (
-                    "on" if (enable ^ self.entity_description.inverted) else "off"
+                    STATE_ON
+                    if (enable ^ self.entity_description.inverted)
+                    else STATE_OFF
                 )
             else:
                 cmdvalue = value
-            resp = await mdev.run_command(
-                cmd=cmd,
-                parm=parm,
-                value=cmdvalue,
-                parm_map=parm_map,
-                toFile=self.coordinator.client.testmode(),
-            )
+            # Use helper methods for certain MQTT commands to update complex parameter structures
+            if self._attribute_name == "ev_charger_mode_switch":
+                # convert switch into charger mode option
+                options = mdev.ev_charger_mode_options(
+                    fromFile=self.coordinator.client.testmode()
+                )
+                cmdvalue = (
+                    SolixEvChargerMode.start_charge.name
+                    if cmdvalue == STATE_ON
+                    and SolixEvChargerMode.start_charge.name in options
+                    else SolixEvChargerMode.stop_charge.name
+                    if cmdvalue == STATE_OFF
+                    and SolixEvChargerMode.stop_charge.name in options
+                    else None  # let the command fail since toggle not possible
+                )
+            # Use helper methods for certain MQTT commands that require special handling
+            if self._attribute_name == "pps_manual_backup_switch":
+                # consider cached timestamps that may have been provided
+                resp = await mdev.set_backup_charge_plan(
+                    backup_start=parm_map.get("set_backup_start_timestamp") or None,
+                    backup_end=parm_map.get("set_backup_end_timestamp") or None,
+                    backup_switch=cmdvalue == STATE_ON,
+                    toFile=self.coordinator.client.testmode(),
+                )
+            else:
+                resp = await mdev.run_command(
+                    cmd=cmd,
+                    parm=parm,
+                    value=cmdvalue,
+                    parm_map=parm_map,
+                    toFile=self.coordinator.client.testmode(),
+                )
             if isinstance(resp, dict):
                 if ALLOW_TESTMODE:
                     LOGGER.info(
@@ -1106,7 +1309,7 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
                         else "LIVEMODE",
                         cmd,
                         self.entity_id,
-                        "ON" if enable else "OFF",
+                        STATE_ON if enable else STATE_OFF,
                         json.dumps(
                             resp, indent=2 if len(json.dumps(resp)) < 200 else None
                         ),
@@ -1115,7 +1318,8 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
                 for key, val in resp.items():
                     if key in mdev.mqttdata:
                         mdev.mqttdata[key] = val
-                # trigger status request to get updated MQTT message
+                # trigger status request to get updated MQTT message after short delay
+                await sleep(1)
                 await mdev.status_request(toFile=self.coordinator.client.testmode())
             else:
                 LOGGER.error(
@@ -1344,15 +1548,35 @@ class AnkerSolixSwitch(CoordinatorEntity, SwitchEntity):
                 # backup_start = None if not isinstance(kwargs.get(BACKUP_START), datetime) else kwargs.get(BACKUP_START)
                 # backup_end = None if not isinstance(kwargs.get(BACKUP_END), datetime) else kwargs.get(BACKUP_END)
                 # duration = None if not isinstance(kwargs.get(BACKUP_DURATION), timedelta) else kwargs.get(BACKUP_DURATION)
-                result = await self.coordinator.client.api.set_sb2_ac_charge(
-                    siteId=data.get("site_id") or "",
-                    deviceSn=self.coordinator_context,
-                    backup_start=kwargs.get(BACKUP_START),
-                    backup_end=kwargs.get(BACKUP_END),
-                    backup_duration=kwargs.get(BACKUP_DURATION),
-                    backup_switch=kwargs.get(ENABLE_BACKUP),
-                    toFile=self.coordinator.client.testmode(),
-                )
+                result = None
+                if self._attribute_name == "pps_manual_backup_switch":
+                    if mdev := self.coordinator.client.get_mqtt_device(
+                        self.coordinator_context
+                    ):
+                        result = await mdev.set_backup_charge_plan(
+                            backup_start=kwargs.get(BACKUP_START),
+                            backup_end=kwargs.get(BACKUP_END),
+                            backup_duration=kwargs.get(BACKUP_DURATION),
+                            backup_switch=kwargs.get(ENABLE_BACKUP),
+                            toFile=self.coordinator.client.testmode(),
+                        )
+                    else:
+                        LOGGER.error(
+                            "Could not find MQTT device instance of %s to control '%s'",
+                            self.coordinator_context,
+                            self.entity_id,
+                        )
+                else:
+                    # Solarbank backup charge
+                    result = await self.coordinator.client.api.set_sb2_ac_charge(
+                        siteId=data.get("site_id") or "",
+                        deviceSn=self.coordinator_context,
+                        backup_start=kwargs.get(BACKUP_START),
+                        backup_end=kwargs.get(BACKUP_END),
+                        backup_duration=kwargs.get(BACKUP_DURATION),
+                        backup_switch=kwargs.get(ENABLE_BACKUP),
+                        toFile=self.coordinator.client.testmode(),
+                    )
                 if not isinstance(result, dict):
                     raise ServiceValidationError(
                         f"The action '{service_name}' failed, review log for error details",
@@ -1406,25 +1630,27 @@ class AnkerSolixRestoreSwitch(AnkerSolixSwitch, RestoreEntity):
         await super().async_added_to_hass()
         if last_state := await self.async_get_last_state():
             # First try to get customization from state attributes if last state was unknown
-            if last_state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
-                if (customized := last_state.attributes.get("customized")) is not None:
-                    last_state.state = STATE_ON if customized else STATE_OFF
+            if (
+                last_state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+                and (customized := last_state.attributes.get("customized")) is not None
+            ):
+                last_state.state = STATE_ON if customized else STATE_OFF
             if (
                 last_state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
                 and self._attr_is_on is not None
+                and self._attr_is_on != (last_state.state == STATE_ON)
             ):
                 # set the customized value if it was modified
                 # NOTE: State may have string representation of boolean according to device class
-                if self._attr_is_on != (last_state.state == STATE_ON):
-                    self._attr_is_on = last_state.state == STATE_ON
-                    LOGGER.info(
-                        "Restored state value of entity '%s' to: %s",
-                        self.entity_id,
-                        last_state.state,
-                    )
-                    self.coordinator.client.api.customizeCacheId(
-                        id=self.coordinator_context,
-                        key=self.entity_description.json_key,
-                        value=self._attr_is_on,
-                    )
-                    await self.coordinator.async_refresh_data_from_apidict(delayed=True)
+                self._attr_is_on = last_state.state == STATE_ON
+                LOGGER.info(
+                    "Restored state value of entity '%s' to: %s",
+                    self.entity_id,
+                    last_state.state,
+                )
+                self.coordinator.client.api.customizeCacheId(
+                    id=self.coordinator_context,
+                    key=self.entity_description.json_key,
+                    value=self._attr_is_on,
+                )
+                await self.coordinator.async_refresh_data_from_apidict(delayed=True)

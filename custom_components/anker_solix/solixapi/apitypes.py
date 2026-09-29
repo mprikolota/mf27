@@ -10,6 +10,13 @@ API_SERVERS: Final[dict] = {
     "eu": "https://ankerpower-api-eu.anker.com",
     "com": "https://ankerpower-api.anker.com",
 }
+# The Api preset Key may be a region-specific AES-128 key the app provisions into its stored
+# userConfig ("presetKey"). It is a constant per region/build and never returned in a response.
+# It wraps the ECDH public keys and keys the key-exchange signature.
+API_PRESET_KEYS: Final[dict] = {
+    "eu": "e8ad18f61bbd3fbd52d5ed12d14d3b9c",  # Confirmed same key work is working
+    "com": "e8ad18f61bbd3fbd52d5ed12d14d3b9c",  # Confirmed same key work is working
+}
 API_LOGIN: Final[str] = "passport/login"
 API_KEY_EXCHANGE: Final[str] = "openapi/oauth/key/exchange"
 API_HEADERS: Final[dict] = {
@@ -109,7 +116,7 @@ API_ENDPOINTS: Final[dict] = {
     "scene_info": "power_service/v1/site/get_scen_info",  # Scene info for provided site id (contains most information as the App home screen, with some but not all device details)
     "user_devices": "power_service/v1/site/list_user_devices",  # List Device details of owned devices, not all device details information included
     "charging_devices": "power_service/v1/site/get_charging_device",  # List of Portable Power Station devices?
-    "get_device_parm": "power_service/v1/site/get_site_device_param",  # Get settings of a device for the provided site id and param type (e.g. Schedules), types [1 2 3 4 5 6 7 12 13 16 18 20 23 24 25 26 27 28 29 30 31 32 33]
+    "get_device_parm": "power_service/v1/site/get_site_device_param",  # Get settings of a device for the provided site id and param type (e.g. Schedules), types [1 2 3 4 5 6 7 12 13 16 18 20 23 24 25 26 27 28 29 30 31 32 33 34 35]
     "set_device_parm": "power_service/v1/site/set_site_device_param",  # Apply provided settings to a device for the provided site id and param type (e.g. Schedules),
     "energy_analysis": "power_service/v1/site/energy_analysis",  # Fetch energy data for given time frames
     "home_load_chart": "power_service/v1/site/get_home_load_chart",  # Fetch data as displayed in home load chart for schedule adjustments for given site_id and optional device SN (empty if solarbank not connected)
@@ -149,6 +156,7 @@ API_ENDPOINTS: Final[dict] = {
     "get_device_charge_order_stats_list": "power_service/v1/app/order/get_charge_order_stats_list",  # works as member, date_type[week month year all], order_Status unknown, {"device_sn":deviceSn,"order_status":1,"date_type":"all","start_date":"","end_date":"","page":0,"page_size":10}
     "get_ocpp_endpoint_list": "power_service/v1/app/get_ocpp_endpoint_list",  # lists ocpp endpoints used by Anker, including source number per endpoint
     "get_device_ocpp_info": "power_service/v1/app/get_ocpp_info",  # works as member also for empty device SN, {"device_sn": deviceSn}, list device endpoint source number, default 0 if nothing found explicitly? (Useful only for EV charger devices)
+    "get_device_rfid_cards": "power_service/v1/rfid/get_device_cards",  # needs owner. get rfid cards (for EV charger?), {"device_sn": deviceSn}
     "get_vehicle_brands": "power_service/v1/app/get_brand_list",  # get vehicle brand list
     "get_vehicle_brand_models": "power_service/v1/app/get_models",  # get model list for given brand, {"brand_name": "BMW"}
     "get_vehicle_model_years": "power_service/v1/app/get_model_years",  # get productive year list for given model, {"brand_name": "BMW", "model_name": "iX3"}
@@ -192,13 +200,16 @@ API_ENDPOINTS: Final[dict] = {
     "get_device_pv_price": "charging_pv_svc/selectUserTieredElecPrice",  # post method to get defined price tiers for stand alone inverter (only first tier is applied for full day)
     "set_device_pv_price": "charging_pv_svc/updateUserTieredElecPrice",  # post method to set price tiers for stand alone inverter (only first tier is applied for full day)
     "set_device_pv_power": "charging_pv_svc/set_aps_power",  # post method to set stand alone inverter limit
-    "get_device_rfid_cards": "power_service/v1/rfid/get_device_cards",  # needs owner. get rfid cards (for EV charger?), {"device_sn": deviceSn}
     # Endpoints for standalone Anker power charger devices
     "charger_get_charging_modes": "mini_power/v1/app/charging/get_charging_mode_list",  # {"device_sn": deviceSn}
     "charger_get_triggers": "mini_power/v1/app/egg/get_easter_egg_trigger_list",  # {"device_sn": deviceSn}
-    "charger_get_statistics": "mini_power/v1/app/power/get_day_power_data",  # {"device_sn": deviceSn, "device_model": "A2345", "date": "2025-02-27"}
+    "charger_get_statistics": "mini_power/v1/app/power/get_day_power_data",  # {"device_sn": deviceSn, "device_model": "A2345", "date": "2025-02-27"} # working day str format unknown
     "charger_get_device_setting": "mini_power/v1/app/setting/get_device_setting",  # {"device_sn": deviceSn}
-    "charger_get_screensavers": "mini_power/v1/app/style/get_clock_screensavers",  # works for {"device_sn": deviceSn, "product_code": "A2345"} => Prime charger
+    "charger_get_screensavers": "mini_power/v1/app/style/get_clock_screensavers",  # works for {"product_code": "A2345"} => Prime charger
+    "charger_get_manual_screensavers": "mini_power/v1/app/style/get_manual_clock_screensavers",  # {"sn": deviceSn} # empty if no manual screensavers defined for device
+    "charger_get_port_remarks": "mini_power/v1/app/setting/get_port_remarks",  # list applied port labels {"device_sn": deviceSn}
+    "charger_set_port_remark": "mini_power/v1/app/setting/set_port_remark",  # label a port {"device_sn": deviceSn, "port_name": "C3", "remark": "test"}
+    "charger_get_protocol_status": "mini_power/v1/app/setting/get_protocol_status",  # get protocol details per mode {"device_sn": deviceSn})
 }
 
 """Following are the Anker Power/Solix Cloud API charging_energy_service endpoints known so far. They are used for Power Panels."""
@@ -218,10 +229,10 @@ API_CHARGING_ENDPOINTS: Final[dict] = {
     "get_sns": "charging_energy_service/get_sns",  # json={"main_sn": "POWERPANELSN","macs": ["F38001MAC001","F38002MAC002"]})) # needs owner account, Displays Serial Numbers of attached PPS in Home
     "get_monetary_units": "charging_energy_service/get_world_monetary_unit",  # monetary unit list for system, needs owner account
     # Power Panel disaster preparedness / backup mode (verified on A17B1 hardware, use type=2)
-    "get_disaster_support_func": "charging_disaster_prepared/get_support_func",  # {"identifier_id": siteId, "type": 2}
-    "get_site_device_disaster": "charging_disaster_prepared/get_site_device_disaster",  # {"identifier_id": siteId, "type": 2}
-    "get_site_device_disaster_status": "charging_disaster_prepared/get_site_device_disaster_status",  # {"identifier_id": siteId, "type": 2}
-    "set_site_device_disaster": "charging_disaster_prepared/set_site_device_disaster",  # ON: switch True + manual_disaster_detail; OFF: switch False, omit detail
+    "get_disaster_support_func": "charging_disaster_prepared/get_support_func",  # {"identifier_id": siteId, "type": 2} or {"identifier_id": deviceSn, "type": 1}
+    "get_site_device_disaster": "charging_disaster_prepared/get_site_device_disaster",  # {"identifier_id": siteId, "type": 2} or {"identifier_id": deviceSn, "type": 1}
+    "get_site_device_disaster_status": "charging_disaster_prepared/get_site_device_disaster_status",  # {"identifier_id": siteId, "type": 2} or {"identifier_id": deviceSn, "type": 1}
+    "set_site_device_disaster": "charging_disaster_prepared/set_site_device_disaster",  # Auto On/Off: switch true/false; Manual ON: switch True + manual_disaster_detail; Manual OFF: switch False, omit detail
 }
 
 """Following are the Anker Power/Solix Cloud API charging_hes_svc endpoints known so far. They are used for Home Energy Systems like X1."""
@@ -347,18 +358,22 @@ API_HES_SVC_ENDPOINTS: Final[dict] = {
     'power_service/v1/app/set_oil_consumption_reminder_plan'
     'power_service/v1/app/set_maintain_parts_ignore_reminders'
 
-related to power V2: 11 + 0 used => 11 total
+related to power V2: 14 + 0 used => 11 total
     'power_service/v2/app/get_custom_branch_icon' # get list of branch icons and url
     'power_service/v2/app/get_hardware_relation'# shows empty list, {"sn_list": [deviceSn]}
-    'power_service/v2/platform_get_pn_region_code'# shows region codes per PN, but purpose unclear, {"product_code": "A5102"}
+    'power_service/v2/platform_get_pn_region_code'# {"product_code": "AE103"})) SB4 => {"product_code": "AE103","region_codes": [{"country_code": "DE","states": [{"state_code": "DE","grid_code": 3,"grid_code_name": "VDE-AR-N 4105"}]},...]}
     'power_service/v2/site/platform_energy_analysis_options'
     'power_service/v2/app/set_device_pv_name'
     'power_service/v2/device/energy_analysis'
+    'power_service/v2/device/energy_options' # shows earliest date for device # {"device_sn": deviceSn}))
+    'power_service/v2/device/timeline/event' # {"device_sn": deviceSn})) => {"total_count": 0,"all_unlocked": false,"top_event": null,"statistics": {"stable_days": 0,"offgrid_consume": 0,"co2": 0},"list": []}
+    'power_service/v2/device/timeline/event/batch_read'
     'power_service/v2/device/report_data'
-    'power_service/v2/platform_get_user_region_param'
+    'power_service/v2/platform_get_user_region_param' # {"product_code": "A17C5", "identifier_id": deviceSn, "scenario_type": 1})) # if supported, CC, grid code, advanced params settings for grid options
     'power_service/v2/platform_set_user_region_param'
-    'power_service/v2/site/get_output_power_info'
-    'power_service/v2/site/platform_get_site_savings'
+    'power_service/v2/site/get_output_power_info' # {"device_sn": deviceSn})) # needs special owned device, maybe SB4, Max AC
+    'power_service/v2/site/platform_get_site_savings' # may need special site? {"site_id": siteId, "type": "week", "data_type": 1, "start_time": "2026-08-01, "end_time": "2026-08-04"}))
+
 
 related to micro inverter without system: 1 + 6 used => 7 total
     'charging_pv_svc/getMiStatus',
@@ -492,33 +507,29 @@ related to what, seem to work with Power Panel sites: 3 + 4 used => 7 total
     'charging_disaster_prepared/quit_disaster_prepare',
     'charging_disaster_prepared/disaster_detail', # 404 page not found (verified on A17B1)
 
-related to Prime charger models: 22 + 9 used => 31 total
+related to Prime charger models: 18 + 13 used => 31 total
     'mini_power/v1/app/charging/update_charging_mode',
     'mini_power/v1/app/charging/add_charging_mode',
     'mini_power/v1/app/charging/delete_charging_mode',
     'mini_power/v1/app/setting/set_charging_mode_status',
-    'mini_power/v1/app/setting/get_port_remark',
-    'mini_power/v1/app/setting/set_port_remark',
     'mini_power/v1/app/setting/get_charging_device_identity_new_status',
     'mini_power/v1/app/setting/set_charging_device_identity_new_status',
     'mini_power/v1/app/setting/set_charging_device_identity_status',
     'mini_power/v1/app/setting/get_charging_device_identity_status_default_true',
     'mini_power/v1/app/setting/set_charging_device_identity_status_default_true',
-    'mini_power/v1/app/setting/get_power_range_support_protocols',
-    'mini_power/v1/app/setting/get_protocol_status',
+    'mini_power/v1/app/setting/get_power_range_support_protocols',  # {"device_model": "A2345"} list empty
     'mini_power/v1/app/setting/set_protocol_status',
     'mini_power/v1/app/setting/get_port_protocol_status',
     'mini_power/v1/app/setting/set_port_protocol_status',
     'mini_power/v1/app/setting/set_mode_sub_status',
+    'mini_power/v1/app/setting/set_compatibility_status',
     'mini_power/v1/app/egg/add_easter_egg_trigger_record',
     'mini_power/v1/app/egg/report_easter_egg_trigger_status', # {"device_sn": deviceSn, "report_time": 1734969388, "egg_type": 1}
-    'mini_power/v1/app/setting/set_compatibility_status',
-    'mini_power/v1/app/style/get_manual_clock_screensavers',
     'mini_power/v1/app/style/add_manual_clock_screensavers',
     'mini_power/v1/app/style/delete_manual_clock_screensavers',
-    'mini_power/v1/app/style/get_url',
-    'mini_power/v1/app/style/get_screensaver_img_url',
-    'mini_power/v1/app/style/set_manual_clock_screensaver_name',
+    'mini_power/v1/app/style/get_url', # get long from short url {"sn": deviceSn, "short_url": "/anker_power/edge/screen_saver/2026/07/27/4724xxxxxxxAsGf1ur.cropped_image.jpg"}
+    'mini_power/v1/app/style/get_screensaver_img_url', # get long url from id {"sn": deviceSn, "id": 41043, "type": "manual"}
+    'mini_power/v1/app/style/set_manual_clock_screensaver_name', # {"sn": deviceSn, "screensaver_id": 41043, "name": "Fireworks"}
 
 Structure of the JSON response for an API Login Request:
 An unexpired token_id must be used for API request, along with the gtoken which is an MD5 hash of the returned(encrypted) user_id.
@@ -619,6 +630,9 @@ API_FILEPREFIXES: Final[dict] = {
     "charger_get_statistics": "charger_statistics",
     "charger_get_device_setting": "charger_device_setting",
     "charger_get_screensavers": "charger_screensavers",
+    "charger_get_manual_screensavers": "charger_manual_screensavers",
+    "charger_get_port_remarks": "charger_port_remarks",
+    "charger_get_protocol_status": "charger_protocol_status",
     # charging_energy_service endpoint file prefixes
     "charging_get_error_info": "charging_error_info",
     "charging_get_system_running_info": "charging_system_running_info",
@@ -684,6 +698,7 @@ Model  Name                                     Platform
 ----------------------------------------------------------------------------------------------------
 A110A  26K Prime Power Bank                     Power Bank
 A110B  20K Prime Power Bank                     Power Bank
+A110G  20K Prime Power Bank                     Power Bank
 A1722  SOLIX C300                               Portable Power Station
 A1723  SOLIX C300X                              Portable Power Station
 A1725  SOLIX C200(X)                            Portable Power Station
@@ -723,6 +738,7 @@ A17C3  Solarbank 2 E1600 Plus                   Plug-in Home Battery
 A17C5  Solarbank 3 E2700 Pro                    Plug-in Home Battery
 A17E2  Solarbank Max AC                         Plug-in Home Battery
 AE103  Solarbank 4 E5000 Pro                    Plug-in Home Battery
+AE111  Solarbank Max                            Plug-in Home Battery
 A17X7  Smart Meter                              Accessory
 A17X8  Smart Plug                               Accessory
 A1903  150W Charging Base                       Charger
@@ -744,6 +760,7 @@ AE100  SOLIX Power Dock                         Plug-in Home Battery
 AE1R0  Anker SOLIX P1 Meter                     Accessory
 AE1X0  Smart Meter Gen 2                        Accessory
 AS100  C1000 Gen 2 LE                           Portable Power Station
+AS220  SOLIX S2000                              Portable Power Station
 AS200  Alternator Charger                       Charger
 AX1S0  Power Dock Pro                           Residential Storage System
 AX170  Power Dock                               Home Backup System
@@ -1015,10 +1032,16 @@ class SolixParmType(Enum):
     SOLARBANK_TARIFF_SCHEDULE = "12"
     SOLARBANK_AUTHORIZATIONS = "13"
     SOLARBANK_POWERDOCK = "16"  # get power dock SN
-    SOLARBANK_STATION = "18"  # station settings for site, like SOC reserve and grid export switch, works for systems that support power dock
+    SOLARBANK_STATION = "18"  # station settings for site, like SOC reserve and grid export switch, works for systems that support power dock, Not used with Gen 4
     SOLARBANK_POWER_LIMIT = "19"  # cannot be queried, but only set. get_power_limit query will show active data
     # SOLARBANK_EV_CHARGER = "23" # EV Charger switch?
     SOLARBANK_3RD_PARTY_PV = "26"  # third party PV settings for site
+    SOLARBANK_SOC = "27"  # Gen 4 SOC settings (no longer in 18)
+    SOLARBANK_GRID_EXPORT = "28"  # Gen 4 grid export settings (no longer in 18)
+    SOLARBANK_CT_CONFIG = "29"  # Smartmeter Gen 2 CT configuration
+    SOLARBANK_PEAK_SHAVING = (
+        "30"  # Gen 4 peak_shaving_soc, peak_shaving_switch\, peak_shaving_upper_limit
+    )
     # SOLARBANK_BACKUP = "33" # backup install and ats setting
 
 
@@ -1156,6 +1179,7 @@ class ApiCategories:
     smartmeter_energy: str = "smartmeter_energy"
     smartplug_energy: str = "smartplug_energy"
     charger_energy: str = "charger_energy"
+    charger_usb_settings: str = "charger_usb_settings"
     powerpanel_energy: str = "powerpanel_energy"
     powerpanel_avg_power: str = "powerpanel_avg_power"
     hes_energy: str = "hes_energy"
@@ -1180,13 +1204,25 @@ class SolixDeviceCapacity:
 
     A110A: int = 100  # Anker Prime Power Bank 300 W, 25Ah, 99,75 Wh
     A110B: int = 72  # Anker Prime Power Bank 220 W, 20Ah, 72,4 Wh
+    A110G: int = 72  # Anker Prime Power Bank 220 W, 20Ah, 72,4 Wh
     A17C0: int = 1600  # SOLIX Solarbank E1600
     A17C1: int = 1600  # SOLIX Solarbank 2 E1600 Pro
+    BP1600: int = 1600  # Solarbank 2 Expansion BP1600 (This has no SN or product code)
+    _C1: int = 1600  # Solarbank 2 Expansion BP1600 type byte
+    _C2: int = 1600  # Solarbank 2 Expansion BP1600 type byte
     A17C2: int = 1600  # SOLIX Solarbank 2 E1600 AC
     A17C3: int = 1600  # SOLIX Solarbank 2 E1600 Plus
     A17C5: int = 2688  # SOLIX Solarbank 3 E2700 Pro
+    DJF: int = 2688  # Solarbank 3 Expansion BP2700 product code
+    _C5: int = 2688  # Solarbank 3 Expansion BP2700 type byte
     AE103: int = 5024  # SOLIX Solarbank 4 E5000 Pro
+    _AE: int = 5024  # Solarbank 4 Expansion BP5000 type byte
+    DMVS: int = 5024 # Solarbank 4 Expansion BP5000 product code
+    BS2: int = 5024 # Solarbank 4 Expansion BP5000 product code
+    BM2: int = 5024 # Solarbank 4 Expansion BP5000 product code
     A17E2: int = 7000  # Solarbank Max AC
+    AE111: int = 7000  # Solarbank Max
+    BP7000: int = 7000 # TODO: Add product code for Solarbank Max AC Expansion
     A1720: int = 256  # Anker PowerHouse 521 Portable Power Station
     A1722: int = 288  # SOLIX C300 Portable Power Station
     A1723: int = 288  # SOLIX C300X Portable Power Station
@@ -1205,6 +1241,7 @@ class SolixDeviceCapacity:
     A1763: int = 1024  # SOLIX C1000 Gen 2 Portable Power Station
     A1765: int = 1024  # SOLIX C1000X Gen 2 Portable Power Station
     AS100: int = 1024  # SOLIX C1000 Gen 2 LE Portable Power Station
+    AS220: int = 2010  # SOLIX S2000 Portable Power Station
     A1770: int = 1229  # Anker PowerHouse 757 Portable Power Station
     A1771: int = 1229  # SOLIX F1200 Portable Power Station
     A1772: int = 1536  # SOLIX F1500 Portable Power Station
@@ -1225,7 +1262,8 @@ class SolixDeviceCapacity:
     A1790_1: int = 3840  # SOLIX BP3800 Expansion Battery for F3800
     A1790P: int = 3840  # SOLIX F3800 Plus Portable Power Station
     A5220: int = 5000  # SOLIX X1 Battery module
-    A17E1: int = 6144  # SOLIX E10 Battery module, Controller has no battery?
+    A17E1: int = 6144  # SOLIX E10 Controller, has no battery
+    DJXM: int = 6144  # SOLIX E10 Expansion Battery,
 
 
 @dataclass(frozen=True)
@@ -1259,8 +1297,9 @@ class SolixSiteType:
         SolixDeviceType.HOME_BACKUP.value
     )  # Only AX170: Power Dock US market to connect multiple E10
     t_18 = SolixDeviceType.SOLARBANK.value  # Main AE100 Power Dock for SB2+, A17C1, A17C3, A17C5, A17X7, AE1X0, AE1R0, SHEM3, SHEMP3, ECOIR, A17X8, SHPPS, A5191
-    t_19 = SolixDeviceType.SOLARBANK.value  # Main A17E2 Solarbank Max AC with A17X7, AE1X0, AE1R0, SHEM3, SHEMP3, ECOIR, A17X8, SHPPS
+    t_19 = SolixDeviceType.SOLARBANK.value  # Main A17E2 Solarbank Max AC with AE120, A17X7, AE1X0, AE1R0, SHEM3, SHEMP3, ECOIR, A17X8, SHPPS
     t_20 = SolixDeviceType.SOLARBANK.value  # Main AE103 Solarbank 4 Pro with A17X7, AE1X0, AE1R0, SHEM3, SHEMP3, ECOIR, A17X8, SHPPS
+    t_21 = SolixDeviceType.SOLARBANK.value  # Main AE111 Solarbank Max with AE120, A17X7, AE1X0, AE1R0, SHEM3, SHEMP3, ECOIR, A17X8, SHPPS
 
 
 @dataclass(frozen=True)
@@ -1290,6 +1329,9 @@ class SolixDeviceCategory:
         SolixDeviceType.SOLARBANK.value + "_4"
     )  # SOLIX Solarbank 4 E5000 Pro, generation 4
     # Station
+    AE111: str = (
+        SolixDeviceType.SOLARBANK.value + "_4"
+    )  # SOLIX Solarbank Max, generation 4
     AE100: str = SolixDeviceType.COMBINER_BOX.value  # SOLIX Power Dock Solarbanks
     AX1S0: str = SolixDeviceType.COMBINER_BOX.value  # Power Dock Pro HES system
     AX170: str = SolixDeviceType.COMBINER_BOX.value  # Power Dock Home Backup
@@ -1308,56 +1350,43 @@ class SolixDeviceCategory:
     A17X8: str = SolixDeviceType.SMARTPLUG.value  # SOLIX Smart Plug Gen 1/2
     SHPPS: str = SolixDeviceType.SMARTPLUG.value  # Shelly Smart Plug
     # Portable Power Stations (PPS)
-    A1720: str = (
-        SolixDeviceType.PPS.value
-    )  # Anker PowerHouse 521 Portable Power Station
-    A1722: str = SolixDeviceType.PPS.value  # SOLIX C300 Portable Power Station
-    A1723: str = SolixDeviceType.PPS.value  # SOLIX C300X Portable Power Station
-    A1725: str = SolixDeviceType.PPS.value  # SOLIX C200(X) Portable Power Station
-    A1726: str = SolixDeviceType.PPS.value  # SOLIX C300 DC Portable Power Station
-    A1727: str = SolixDeviceType.PPS.value  # SOLIX C200 DC Portable Power Station
-    A1728: str = SolixDeviceType.PPS.value  # SOLIX C300X DC Portable Power Station
-    A1729: str = SolixDeviceType.PPS.value  # SOLIX C200X DC Portable Power Station
-    A1751: str = (
-        SolixDeviceType.PPS.value
-    )  # Anker PowerHouse 535 Portable Power Station
-    A1753: str = SolixDeviceType.PPS.value  # SOLIX C800 Portable Power Station
-    A1754: str = SolixDeviceType.PPS.value  # SOLIX C800 Plus Portable Power Station
-    A1755: str = SolixDeviceType.PPS.value  # SOLIX C800X Portable Power Station
-    A1760: str = (
-        SolixDeviceType.PPS.value
-    )  # Anker PowerHouse 555 Portable Power Station
-    A1761: str = SolixDeviceType.PPS.value  # SOLIX C1000(X) Portable Power Station
-    A1762: str = SolixDeviceType.PPS.value  # SOLIX Portable Power Station 1000
-    A1763: str = SolixDeviceType.PPS.value  # SOLIX C1000 Gen 2 Portable Power Station
-    A1765: str = SolixDeviceType.PPS.value  # SOLIX C1000X Gen 2 Portable Power Station
-    AS100: str = (
-        SolixDeviceType.PPS.value
-    )  # SOLIX C1000X Gen 2 LE Portable Power Station
-    A1770: str = (
-        SolixDeviceType.PPS.value
-    )  # Anker PowerHouse 757 Portable Power Station
-    A1771: str = SolixDeviceType.PPS.value  # SOLIX F1200 Portable Power Station
-    A1772: str = SolixDeviceType.PPS.value  # SOLIX F1500 Portable Power Station
-    A1780: str = (
-        SolixDeviceType.PPS.value
-    )  # SOLIX F2000 Portable Power Station (PowerHouse 767) with Wifi
-    A1780P: str = (
-        SolixDeviceType.PPS.value
-    )  # SOLIX F2000 Plus Portable Power Station (PowerHouse 767)
-    A1781: str = SolixDeviceType.PPS.value  # SOLIX F2600 Portable Power Station
+    A1720: str = SolixDeviceType.PPS.value  # Anker PowerHouse 521 PPS
+    A1722: str = SolixDeviceType.PPS.value  # SOLIX C300 PPS
+    A1723: str = SolixDeviceType.PPS.value  # SOLIX C300X PPS
+    A1725: str = SolixDeviceType.PPS.value  # SOLIX C200(X) PPS
+    A1726: str = SolixDeviceType.PPS.value  # SOLIX C300 DC PPS
+    A1727: str = SolixDeviceType.PPS.value  # SOLIX C200 DC PPS
+    A1728: str = SolixDeviceType.PPS.value  # SOLIX C300X DC PPS
+    A1729: str = SolixDeviceType.PPS.value  # SOLIX C200X DC PPS
+    A1751: str = SolixDeviceType.PPS.value  # Anker PowerHouse 535 PPS
+    A1753: str = SolixDeviceType.PPS.value  # SOLIX C800 PPS
+    A1754: str = SolixDeviceType.PPS.value  # SOLIX C800 Plus PPS
+    A1755: str = SolixDeviceType.PPS.value  # SOLIX C800X PPS
+    A1760: str = SolixDeviceType.PPS.value  # Anker PowerHouse 555 PPS
+    A1761: str = SolixDeviceType.PPS.value  # SOLIX C1000(X) PPS
+    A1762: str = SolixDeviceType.PPS.value  # SOLIX PPS 1000
+    A1763: str = SolixDeviceType.PPS.value  # SOLIX C1000 Gen 2 PPS
+    A1765: str = SolixDeviceType.PPS.value  # SOLIX C1000X Gen 2 PPS
+    AS100: str = SolixDeviceType.PPS.value  # SOLIX C1000X Gen 2 LE PPS
+    AS220: str = SolixDeviceType.PPS.value  # SOLIX S2000 PPS
+    A1770: str = SolixDeviceType.PPS.value  # Anker PowerHouse 757 PPS
+    A1771: str = SolixDeviceType.PPS.value  # SOLIX F1200 PPS
+    A1772: str = SolixDeviceType.PPS.value  # SOLIX F1500 PPS
+    A1780: str = SolixDeviceType.PPS.value  # SOLIX F2000 PPS (PowerHouse 767) with Wifi
+    A1780P: str = SolixDeviceType.PPS.value  # SOLIX F2000 Plus PPS (PowerHouse 767)
+    A1781: str = SolixDeviceType.PPS.value  # SOLIX F2600 PPS
     A1783: str = (
         SolixDeviceType.PPS.value
-    )  # SOLIX C2000 Gen 2 Portable Power Station with Smart Meter support
+    )  # SOLIX C2000 Gen 2 PPS with Smart Meter support
     A1785: str = (
         SolixDeviceType.PPS.value
-    )  # SOLIX C2000X Gen 2 Portable Power Station with Smart Meter support
-    A1790: str = SolixDeviceType.PPS.value  # SOLIX F3800 Portable Power Station
-    A1790P: str = SolixDeviceType.PPS.value  # SOLIX F3800 Plus Portable Power Station
+    )  # SOLIX C2000X Gen 2 PPS with Smart Meter support
+    A1790: str = SolixDeviceType.PPS.value  # SOLIX F3800 PPS
+    A1790P: str = SolixDeviceType.PPS.value  # SOLIX F3800 Plus PPS
     # Solarbank PPS devices
     A1782: str = (
         SolixDeviceType.SOLARBANK_PPS.value
-    )  # SOLIX F3000 Portable Power Station with SM support (US Market)
+    )  # SOLIX F3000 PPS with SM support (US Market)
     # Power Panels (Home_backup)
     A17B1: str = (
         SolixDeviceType.POWERPANEL.value
@@ -1393,6 +1422,9 @@ class SolixDeviceCategory:
         SolixDeviceType.POWERBANK.value
     )  # Anker Prime Power Bank 300 W, 25Ah, 92 Wh
     A110B: str = (
+        SolixDeviceType.POWERBANK.value
+    )  # Anker Prime Power Bank 220 W, 20Ah, 74 Wh
+    A110G: str = (
         SolixDeviceType.POWERBANK.value
     )  # Anker Prime Power Bank 220 W, 20Ah, 74 Wh
     # EV Charger
@@ -1459,6 +1491,64 @@ class SolarbankDeviceMetrics:
         "solar_power_2",
         "solar_power_3",
         "solar_power_4",
+        "ac_power",
+        "to_home_load",
+        "pei_heating_power",
+        "grid_to_battery_power",
+        "other_input_power",  # This is AC input for charging typically
+        "power_limit",
+        "pv_power_limit",
+        "ac_input_limit",
+        "power_limit_option",
+        "charge_upper_limit",
+        "discharge_lower_limit",
+        "backup_reserve",
+        "backup_reserve_switch",
+    }
+    # SOLIX Solarbank 4 E5000, with 4 MPPT channel and AC socket
+    AE103: ClassVar[set[str]] = {
+        "sub_package_num",
+        "solar_power_1",
+        "solar_power_2",
+        "solar_power_3",
+        "solar_power_4",
+        "ac_power",
+        "to_home_load",
+        "pei_heating_power",
+        "grid_to_battery_power",
+        "other_input_power",  # This is AC input for charging typically
+        "power_limit",
+        "pv_power_limit",
+        "ac_input_limit",
+        "power_limit_option",
+        "charge_upper_limit",
+        "discharge_lower_limit",
+        "backup_reserve",
+        "backup_reserve_switch",
+    }
+    # SOLIX Solarbank Max AC
+    A17E2: ClassVar[set[str]] = {
+        "sub_package_num",
+        "ac_power",
+        "to_home_load",
+        "pei_heating_power",
+        "grid_to_battery_power",
+        "other_input_power",  # This is AC input for charging typically
+        "power_limit",
+        "pv_power_limit",
+        "ac_input_limit",
+        "power_limit_option",
+        "charge_upper_limit",
+        "discharge_lower_limit",
+        "backup_reserve",
+        "backup_reserve_switch",
+    }
+    # SOLIX Solarbank Max, with 3 high voltage MPPT channel and AC socket
+    AE111: ClassVar[set[str]] = {
+        "sub_package_num",
+        "solar_power_1",
+        "solar_power_2",
+        "solar_power_3",
         "ac_power",
         "to_home_load",
         "pei_heating_power",
@@ -1708,6 +1798,44 @@ class SolixBatteryStatus(StrEnum):
     unknown = "unknown"
 
 
+class SolixPpsBatteryStatus(StrEnum):
+    """Str Enumeration for Anker Solix PPS battery status."""
+
+    inactive = "0"
+    discharging = "1"
+    charging = "2"
+    unknown = "unknown"
+
+
+class SolixPpsWorkStatus(StrEnum):
+    """Str Enumeration for Anker Solix PPS working status."""
+
+    # 0: Idle; 1: Discharge; 2: Charging; 3: Sleep, 4: Shutdown
+    idle = "0"
+    discharging = "1"
+    charging = "2"
+    sleep = "3"
+    shutdown = "4"
+    unknown = "unknown"
+
+
+class SolixBackupStatus(StrEnum):
+    """Str Enumeration for Anker Solix backup status."""
+
+    inactive = "0"
+    planned_charge = "1"
+    storm_guard = "2"
+    unknown = "unknown"
+
+
+class SolixDisasterStatus(StrEnum):
+    """Str Enumeration for Anker Solix disaster status."""
+
+    progressing = "1"
+    inactive = "2"
+    unknown = "unknown"
+
+
 class SolixRoleStatus(StrEnum):
     """Str Enumeration for Anker Solix role status of devices."""
 
@@ -1740,6 +1868,55 @@ class SolixMode(StrEnum):
     off = "0"
     on = "1"
     auto = "2"
+    unknown = "unknown"
+
+
+class SolixPpsUsageMode(StrEnum):
+    """Str Enumeration for Anker Solix PPS usage mode."""
+
+    # 0=Standard, 1=Time-of-Use, 2=Self-Consumption, 3=Custom
+    standard = "0"  # UPS mode
+    time_of_use = "1"
+    self_consumption = "2"
+    custom = "3"
+    unknown = "unknown"
+
+
+class SolixChargerUsageMode(StrEnum):
+    """Str Enumeration for Anker Solix charger usage mode."""
+
+    ai_power = "1"
+    port_priority = "2"
+    dual_laptop = "3"
+    low_power = "4"
+    custom = "5"  # Only available if charging_mode_status enabled in device settings of A2345
+    unknown = "unknown"
+
+
+class SolixKnobMode(StrEnum):
+    """Str Enumeration for Anker Solix Knob mode."""
+
+    forward = "0"
+    backward = "1"
+    unknown = "unknown"
+
+
+class SolixClockMode(StrEnum):
+    """Str Enumeration for Anker Solix Clock mode."""
+
+    _12h = "0"
+    _24h = "1"
+    unknown = "unknown"
+
+
+class SolixDisplayTimeoutMode(StrEnum):
+    """Str Enumeration for Anker Solix display timeout mode."""
+
+    _0 = "0"
+    _30 = "1"
+    _60 = "2"
+    _300 = "3"
+    _1800 = "4"
     unknown = "unknown"
 
 
@@ -1776,10 +1953,24 @@ class SolixPpsOutputMode(StrEnum):
 
 
 class SolixPpsOutputModeV2(StrEnum):
-    """Str Enumeration for Anker Solix PPS output modes."""
+    """Str Enumeration for new Anker Solix PPS output modes including models that use it."""
 
     normal = "0"
     smart = "1"
+    unknown = "unknown"
+    A1763 = "A1763"
+    A1765 = "A1765"
+    A1782 = "A1782"
+    A1783 = "A1783"
+    A1785 = "A1785"
+
+
+class SolixPpsLoadMode(StrEnum):
+    """Str Enumeration for Anker Solix PPS load mode."""
+
+    # 1: Charge; 2: Discharge
+    charge = "1"
+    discharge = "2"
     unknown = "unknown"
 
 
@@ -1974,6 +2165,42 @@ class SolixPlugTimerMode(StrEnum):
     start = "1"
     paused = "2"
     running = "3"
+    unknown = "unknown"
+
+
+class SolixPortId(StrEnum):
+    """Str Enumeration for Solix Port Identifiers."""
+
+    usbc_1 = "0"
+    usbc_2 = "1"
+    usbc_3 = "2"
+    usbc_4 = "3"
+    usba = "4"
+    unknown = "unknown"
+
+
+class SolixPortPriority(StrEnum):
+    """Str Enumeration for Solix Port Priorities."""
+
+    off = "0"
+    c1 = "1"
+    c2 = "2"
+    c1_c2 = "3"
+    c3 = "4"
+    c1_c3 = "5"
+    c2_c3 = "6"
+    c4 = "8"
+    c1_c4 = "9"
+    c2_c4 = "10"
+    c3_c4 = "12"
+    unknown = "unknown"
+
+
+class SolixCircuitPriority(StrEnum):
+    """Str Enumeration for Solix Circuit Priority."""
+
+    must_have = "1"
+    nice_to_have = "2"
     unknown = "unknown"
 
 

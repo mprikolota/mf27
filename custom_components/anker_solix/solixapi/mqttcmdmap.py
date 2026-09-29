@@ -1,9 +1,16 @@
 """Define mapping for MQTT command messages and field conversions."""
 
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from typing import Final
 
 from .apitypes import DeviceHexDataTypes
+from .helpers import (
+    convert_circuit_setup,
+    convert_port_protocols,
+    convert_pps_tou_schedule,
+    convert_weekdays,
+)
 
 # common mapping keys to be used for status and command descriptions
 EMBEDDED: Final[str] = (
@@ -29,6 +36,12 @@ LENGTH: Final[str] = (
 MASK: Final[str] = (
     "mask"  # Define a bit mask value to be used for decoding the data value. Required if a single byte may reflect multiple data fields/settings
 )
+MASK_STATE: Final[str] = (
+    "mask_state"  # Define a state name to obtain initial bitmask field value
+)
+MASK_VALUE: Final[str] = (
+    "mask_value"  # Field to save the last state found as defined with mask_state value
+)
 OFFSET: Final[str] = (
     "offset"  # Key word to indicate byte offset to use from beginning of field
 )
@@ -53,7 +66,10 @@ VALUE_OPTIONS: Final[str] = (
 )
 VALUE_DEFAULT: Final[str] = "value_default"  # Defines a default value for the field
 VALUE_FOLLOWS: Final[str] = (
-    "value_follows"  # defines setting name the value depends on, the options need to define a map for the dependencies
+    "value_follows"  # defines setting name the value depends on, the options may define a map for the dependencies or the state converter
+)
+VALUE_SKIP: Final[str] = (
+    "value_skip"  # optional lambda function (value, cache) to skip the value if function is true
 )
 VALUE_STATE: Final[str] = (
     "value_state"  # Defines a state name that should be used to obtain the value if found
@@ -77,17 +93,19 @@ class SolixMqttCommands:
     """Dataclass for used Anker Solix MQTT command names."""
 
     status_request: str = "status_request"
+    theme_request: str = "theme_request"
     realtime_trigger: str = "realtime_trigger"
     timer_request: str = "timer_request"
     temp_unit_switch: str = "temp_unit_switch"
     device_max_load: str = "device_max_load"
     device_timeout_minutes: str = "device_timeout_minutes"
-    ac_charge_switch: str = "ac_charge_switch"
     ac_fast_charge_switch: str = "ac_fast_charge_switch"
     ac_charge_limit: str = "ac_charge_limit"
     ac_output_switch: str = "ac_output_switch"
     ac_output_mode_select: str = "ac_output_mode_select"
     ac_output_timeout_seconds: str = "ac_output_timeout_seconds"
+    ac_output_timeout_minutes: str = "ac_output_timeout_minutes"
+    ac_output_timer: str = "ac_output_timer"
     dc_output_switch: str = "dc_output_switch"
     dc_12v_output_mode_select: str = "dc_12v_output_mode_select"
     dc_output_timeout_seconds: str = "dc_output_timeout_seconds"
@@ -95,6 +113,7 @@ class SolixMqttCommands:
     display_switch: str = "display_switch"
     display_mode_select: str = "display_mode_select"
     display_timeout_seconds: str = "display_timeout_seconds"
+    display_timeout_mode_select: str = "display_timeout_mode_select"
     display_brightness: str = "display_brightness"
     light_switch: str = "light_switch"
     light_mode_select: str = "light_mode_select"
@@ -106,7 +125,28 @@ class SolixMqttCommands:
     usba_port_switch: str = "usba_port_switch"
     ac_1_port_switch: str = "ac_1_port_switch"
     ac_2_port_switch: str = "ac_2_port_switch"
+    usbc_1_port_timer: str = "usbc_1_port_timer"
+    usbc_2_port_timer: str = "usbc_2_port_timer"
+    usbc_3_port_timer: str = "usbc_3_port_timer"
+    usbc_4_port_timer: str = "usbc_4_port_timer"
+    usba_port_timer: str = "usba_port_timer"
+    usbc_1_start_time: str = "usbc_1_start_time"
+    usbc_2_start_time: str = "usbc_2_start_time"
+    usbc_3_start_time: str = "usbc_3_start_time"
+    usbc_4_start_time: str = "usbc_4_start_time"
+    usba_start_time: str = "usba_start_time"
+    usbc_1_end_time: str = "usbc_1_end_time"
+    usbc_2_end_time: str = "usbc_2_end_time"
+    usbc_3_end_time: str = "usbc_3_end_time"
+    usbc_4_end_time: str = "usbc_4_end_time"
+    usba_end_time: str = "usba_end_time"
     soc_limits: str = "soc_limits"
+    backup_soc: str = "backup_soc"
+    pps_usage_mode: str = "pps_usage_mode"
+    pps_tou_schedule: str = "tou_schedule"
+    pps_custom_schedule: str = "pps_custom_schedule"
+    pps_output_schedule: str = "pps_output_schedule"
+    silent_schedule: str = "silent_schedule"
     sb_status_check: str = "sb_status_check"
     sb_power_cutoff_select: str = "sb_power_cutoff_select"
     sb_min_soc_select: str = "sb_min_soc_select"  # Old command: Does not change App station wide setting, needs Api request as well
@@ -155,7 +195,19 @@ class SolixMqttCommands:
     battery_charge_limits: str = "battery_charge_limits"
     reverse_charge_limits: str = "reverse_charge_limits"
     charger_usage_mode: str = "charger_usage_mode"
+    charger_custom_usage_mode: str = "charger_custom_usage_mode"
     port_priority: str = "port_priority"
+    knob_mode_select: str = "knob_mode_select"
+    clock_mode_select: str = "clock_mode_select"
+    clock_display_schedule: str = "clock_display_schedule"
+    clock_holiday_switch: str = "clock_holiday_switch"
+    charger_theme: str = "charger_theme"
+    charger_theme_custom: str = "charger_theme_custom"
+    circuit_priority: str = "circuit_priority"
+    backup_charge_plan: str = "backup_charge_plan"
+    backup_charge_storm_guard: str = "backup_charge_storm_guard"
+    backup_charge_timestamps: str = "backup_charge_timestamps"
+    tbd_switch: str = "tbd_switch"
 
     def asdict(self) -> dict:
         """Return a dictionary representation of the class fields."""
@@ -196,7 +248,7 @@ TIMESTAMP_FE_NOTYPE = {
 }
 
 TIME_SILE = {
-    # Time format in 2 byte value min;hour
+    # Time format in 2 byte value min:hour
     # 00:00 - 23:59, step 1 min, encoded as hour * 256 + minute
     TYPE: DeviceHexDataTypes.sile.value,
     VALUE_MIN: 0,
@@ -205,7 +257,7 @@ TIME_SILE = {
 }
 
 TIME_VAR = {
-    # Time format in 3 byte value sec;min;hour
+    # Time format in 3 byte value sec:min:hour
     # 00:00:00 - 23:59:59, step 1 sec, encoded as hour * 256 * 256 + minute * 256 + second
     TYPE: DeviceHexDataTypes.var.value,
     LENGTH: 3,
@@ -269,7 +321,7 @@ CMD_TEMP_UNIT = CMD_COMMON | {
 CMD_TEMP_UNIT_V2 = CMD_COMMON_V2 | {
     # Command: Set temperature unit
     COMMAND_NAME: SolixMqttCommands.temp_unit_switch,
-    "b2": {
+    "a5": {
         NAME: "set_temp_unit_fahrenheit",  # Celsius (0) | Fahrenheit (1)
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "temp_unit_fahrenheit",
@@ -295,17 +347,6 @@ CMD_DEVICE_TIMEOUT_MIN = CMD_COMMON | {
         TYPE: DeviceHexDataTypes.sile.value,
         STATE_NAME: "device_timeout_minutes",
         VALUE_OPTIONS: [0, 30, 60, 120, 240, 360, 720, 1440],
-    },
-}
-
-CMD_AC_CHARGE_SWITCH = CMD_COMMON | {
-    # Command: Enable AC backup charge
-    COMMAND_NAME: SolixMqttCommands.ac_charge_switch,
-    "a2": {
-        NAME: "set_ac_charge_switch",  # Disable (0) | Enable (1)
-        TYPE: DeviceHexDataTypes.ui.value,
-        STATE_NAME: "backup_charge_switch",
-        VALUE_OPTIONS: {"off": 0, "on": 1},
     },
 }
 
@@ -336,7 +377,7 @@ CMD_AC_FAST_CHARGE_SWITCH = CMD_COMMON | {
     "a2": {
         NAME: "set_ac_fast_charge_switch",  # Disable (0) | Enable (1)
         TYPE: DeviceHexDataTypes.ui.value,
-        STATE_NAME: "fast_charge_switch",
+        STATE_NAME: "ac_fast_charge_switch",
         VALUE_OPTIONS: {"off": 0, "on": 1},
     },
 }
@@ -345,17 +386,34 @@ CMD_AC_OUTPUT_MODE = CMD_COMMON | {
     # Command: PPS AC output mode setting
     COMMAND_NAME: SolixMqttCommands.ac_output_mode_select,
     "a2": {
+        NAME: "set_ac_output_mode",  # Normal (0), Smart (1)
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "ac_output_mode",
+        STATE_CONVERTER: lambda value, state, _: (
+            {1: 2, 0: 1}.get(value, 1)  # switch to state conversion for mocked state
+            if value is not None
+            else state  # do not convert state, since that is the provided switch value
+        ),  # Convert value back for mocked state: Normal state (1), Smart state (2)
+        VALUE_OPTIONS: {"smart": 1, "normal": 0},
+    },
+}
+
+CMD_AC_OUTPUT_MODE_INV = CMD_COMMON | {
+    # Command: PPS AC output mode setting
+    COMMAND_NAME: SolixMqttCommands.ac_output_mode_select,
+    "a2": {
         NAME: "set_ac_output_mode",  # Normal (1), Smart (0)
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "ac_output_mode",
-        STATE_CONVERTER: lambda value, state: (
-            {0: 2, 1: 1}.get(value, 2)
+        STATE_CONVERTER: lambda value, state, _: (
+            {0: 2, 1: 1}.get(value, 1)  # switch to state conversion for mocked state
             if value is not None
-            else {2: 0, 1: 1}.get(state, 0)
-        ),  # Smart setting represented with state 2
+            else state  # do not convert state, since that is the provided switch value
+        ),  # Convert value back for mocked state: Normal state (1), Smart state (2)
         VALUE_OPTIONS: {"smart": 0, "normal": 1},
     },
 }
+
 
 CMD_AC_OUTPUT_TIMEOUT_SEC = (
     CMD_COMMON
@@ -388,14 +446,30 @@ CMD_DC_12V_OUTPUT_MODE = CMD_COMMON | {
     # Command: PPS 12V DC output mode setting
     COMMAND_NAME: SolixMqttCommands.dc_12v_output_mode_select,
     "a2": {
+        NAME: "set_dc_12v_output_mode",  # Normal (0), Smart (1)
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "dc_12v_output_mode",
+        STATE_CONVERTER: lambda value, state, _: (
+            {1: 2, 0: 1}.get(value, 1)  # switch to state conversion for mocked state
+            if value is not None
+            else state
+        ),  # Convert value back for mocked state: Normal state (1), Smart state (2)
+        VALUE_OPTIONS: {"smart": 1, "normal": 0},
+    },
+}
+
+CMD_DC_12V_OUTPUT_MODE_INV = CMD_COMMON | {
+    # Command: PPS 12V DC output mode setting inverted
+    COMMAND_NAME: SolixMqttCommands.dc_12v_output_mode_select,
+    "a2": {
         NAME: "set_dc_12v_output_mode",  # Normal (1), Smart (0)
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "dc_12v_output_mode",
-        STATE_CONVERTER: lambda value, state: (
-            {0: 2, 1: 1}.get(value, 2)
+        STATE_CONVERTER: lambda value, state, _: (
+            {0: 2, 1: 1}.get(value, 1)  # switch to state conversion for mocked state
             if value is not None
-            else {2: 0, 1: 1}.get(state, 0)
-        ),  # Smart setting represented with state 2
+            else state
+        ),  # Convert value back for mocked state: Normal state (1), Smart state (2)
         VALUE_OPTIONS: {"smart": 0, "normal": 1},
     },
 }
@@ -493,30 +567,36 @@ CMD_PORT_MEMORY_SWITCH = CMD_COMMON | {
     },
 }
 
-CMD_USB_PORT_SWITCH = CMD_COMMON | {
-    # Command: Charger USB port switch setting
-    # COMMAND_NAME: Must be added depdning on which port is to be switched,
-    "a2": {
-        NAME: "set_port_switch_select",
-        TYPE: DeviceHexDataTypes.ui.value,
-        VALUE_OPTIONS: {
-            "usbc_1_switch": 0,
-            "usbc_2_switch": 1,
-            "usbc_3_switch": 2,
-            "usbc_4_switch": 3,
-            "usba_switch": 4,
+CMD_USB_PORT_SWITCH = {
+    port: CMD_COMMON
+    | {
+        # Command: Charger USB port switch setting
+        # COMMAND_NAME: Must be added depending on which port is to be selected,
+        "a2": {
+            NAME: "set_port_switch_select",
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_OPTIONS: {
+                "usbc_1": 0,
+                "usbc_2": 1,
+                "usbc_3": 2,
+                "usbc_4": 3,
+                "usba": 4,
+            },
+            VALUE_DEFAULT: idx,  # same pattern but different default option for port
         },
-    },
-    "a3": {
-        NAME: "set_port_switch",
-        TYPE: DeviceHexDataTypes.ui.value,
-        VALUE_OPTIONS: {"off": 0, "on": 1},
-    },
+        "a3": {
+            NAME: "set_port_switch",
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_OPTIONS: {"off": 0, "on": 1},
+            STATE_NAME: f"{port}_switch",
+        },
+    }
+    for idx, port in enumerate(["usbc_1", "usbc_2", "usbc_3", "usbc_4", "usba"])
 }
 
 CMD_AC_PORT_SWITCH = CMD_COMMON | {
     # Command: Charger AC port switch setting
-    # COMMAND_NAME: Must be added depdning on which port is to be switched,
+    # COMMAND_NAME: Must be added depending on which port is to be switched,
     "a2": {
         NAME: "set_ac_port_switch_select",
         TYPE: DeviceHexDataTypes.ui.value,
@@ -668,23 +748,28 @@ CMD_SB_SOC_LIMITS = CMD_COMMON | {
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "backup_soc",
         VALUE_MIN: 0,
-        VALUE_MAX: 99,
+        VALUE_MAX: 100,
+        VALUE_MIN_STATE: "power_cutoff",
+        VALUE_MAX_STATE: "max_soc",
         VALUE_FOLLOWS: "backup_soc",
         STATE_CONVERTER: lambda value, state, cache: (
             value
             if value is not None
-            # ensure backup is min < backup < max if not specified
+            # ensure backup is min + 1 < backup < max -1
             else min(
                 int(cache.get("set_max_soc", cache.get("max_soc") or 1)) - 1,
                 max(
                     int(cache.get("set_min_soc", cache.get("power_cutoff") or -1)) + 1,
-                    int(cache.get("backup_soc")),
+                    # int(cache.get("backup_soc") or 0),
+                    state,
                 ),
             )
-            if cache.get("backup_soc") and state is None
-            else 0
-            if state is None
-            else state
+            if state is not None
+            else int(cache.get("backup_soc") or 0)
+            # if cache.get("backup_soc") and state is None
+            # else 0
+            # if state is None
+            # else state
         ),
     },
     "a7": {
@@ -818,7 +903,7 @@ CMD_SB_DISABLE_GRID_EXPORT_SWITCH = CMD_COMMON | {
 }
 
 CMD_SB_PV_LIMIT = CMD_COMMON | {
-    # Command: Solarbank Set max photovoltaik input limit (MPPT limit)
+    # Command: Solarbank Set max photovoltaic input limit (MPPT limit)
     COMMAND_NAME: SolixMqttCommands.sb_pv_limit_select,
     "a7": {
         NAME: "set_sb_pv_limit_select",  # 2000 or 3600
@@ -939,6 +1024,7 @@ CMD_SB_USAGE_MODE = (
         "a6": {
             NAME: "set_timestamp_backup_start",
             TYPE: DeviceHexDataTypes.var.value,
+            SIGNED: False,
             STATE_NAME: "timestamp_backup_start",
         },
         "a6_mode_8": {
@@ -999,6 +1085,7 @@ CMD_SB_USAGE_MODE = (
         "a7": {
             NAME: "set_timestamp_backup_end",
             TYPE: DeviceHexDataTypes.var.value,
+            SIGNED: False,
             STATE_NAME: "timestamp_backup_end",
         },
     }
@@ -1027,7 +1114,7 @@ CMD_PLUG_SCHEDULE = (
         },
         "a5": TIME_SILE
         | {
-            NAME: "set_plug_schedule_time",  # min;hour as byte pair
+            NAME: "set_plug_schedule_time",  # min:hour as byte pair
         },
         "a6": {
             NAME: "set_plug_schedule_switch",  # Off (0), On (1)
@@ -1120,22 +1207,35 @@ CMD_PLUG_DELAYED_TOGGLE = (
     }
 )
 
-CMD_EV_CHARGER_MODE = CMD_COMMON | {
-    # Command: EV Charger mode selection
-    COMMAND_NAME: SolixMqttCommands.ev_charger_mode_select,
-    COMMAND_ENCODING: 2,  # encoding_type 2 seems to be required for this command message
-    # Charger Status: Standby(0), Preparing(1), Charging(2), Charger_Paused(3), Vehicle_Paused(4), Completed (5), Reserving(6), Disabled(7), Error(8)
-    "a2": {
-        NAME: "set_ev_charger_mode",  # Start(1), Stop(2), Skip Delay (3), Boost(4)
-        TYPE: DeviceHexDataTypes.ui.value,
-        VALUE_OPTIONS: {
-            "start_charge": 1,
-            "stop_charge": 2,
-            "skip_delay": 3,
-            "boost_charge": 4,
+CMD_EV_CHARGER_MODE = (
+    CMD_COMMON
+    | {
+        # Command: EV Charger mode selection
+        COMMAND_NAME: SolixMqttCommands.ev_charger_mode_select,
+        COMMAND_ENCODING: 2,  # encoding_type 2 seems to be required for this command message
+        # Charger Status: Standby(0), Preparing(1), Charging(2), Charger_Paused(3), Vehicle_Paused(4), Completed (5), Reserving(6), Disabled(7), Error(8)
+        "a2": {
+            NAME: "set_ev_charger_mode",  # Start(1), Stop(2), Skip Delay (3), Boost(4)
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_OPTIONS: {
+                "start_charge": 1,
+                "stop_charge": 2,
+                "skip_delay": 3,
+                "boost_charge": 4,
+            },
+            # Convert value back for mocked and different value state:
+            # Standby(0), Preparing(1), Charging(2), Charger_Paused(3), Vehicle_Paused(4), Completed (5), Reserving(6), Disabled(7), Error(8)
+            STATE_NAME: "ev_charger_status",
+            STATE_CONVERTER: lambda value, state, _: (
+                {1: 2, 2: 0, 3: 2, 4: 2}.get(
+                    value, 0
+                )  # switch to state conversion for mocked state. Boost uses different name and cannot be mocked
+                if value is not None
+                else state  # do not convert state, since that is the provided command value
+            ),
         },
-    },
-}
+    }
+)
 
 CMD_DEVICE_POWER_MODE = CMD_COMMON | {
     # Command: EV Charger device power mode
@@ -1574,7 +1674,7 @@ CMD_DISPLAY_BRIGHTNESS = CMD_COMMON | {
 }
 
 CMD_CHARGER_USAGE_MODE = CMD_COMMON | {
-    # Command: Set charger mode: 1 (AI Power mode), 2 (Connection Prio), 3 (Dual Laptop mode), 4 (Low power mode)
+    # Command: Set charger mode: 1 (AI Power mode), 2 (Connection Prio), 3 (Dual Laptop mode), 4 (Low power mode), 5 (Custom)
     COMMAND_NAME: SolixMqttCommands.charger_usage_mode,
     "a2": {
         NAME: "set_usage_mode",
@@ -1582,16 +1682,482 @@ CMD_CHARGER_USAGE_MODE = CMD_COMMON | {
         STATE_NAME: "usage_mode",
         VALUE_OPTIONS: {
             "ai_power": 1,
-            "connection_priority": 2,
+            "port_priority": 2,
             "dual_laptop": 3,
             "low_power": 4,
         },
     },
 }
 
+CMD_CHARGER_CUSTOM_USAGE_MODE = CMD_CHARGER_USAGE_MODE | {
+    # Command: Set charger custom usage mode: 5 with additional port settings
+    COMMAND_NAME: SolixMqttCommands.charger_custom_usage_mode,
+    "a2": {
+        NAME: "set_usage_mode",
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "usage_mode",
+        VALUE_OPTIONS: {"custom": 5},
+        VALUE_DEFAULT: 5,
+    },
+    "a3": {
+        TYPE: DeviceHexDataTypes.bin.value,
+        # Byte pattern: profile_number:auto_exit:c1_pwr:c2_pwr:c3_pwr:c4_pwr:a_pwr
+        # Example: 02:01:1e:1c:2c:35:18
+        LENGTH: 7,
+        BYTES: {
+            "00": {
+                NAME: "set_custom_profile_number",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_MIN: 0,
+                VALUE_MAX: 255,
+                STATE_NAME: "custom_profile_number",
+            },
+            "01": {
+                NAME: "set_auto_exit_switch",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_OPTIONS: {"on": 1, "off": 0},
+                STATE_NAME: "auto_exit_switch",
+            },
+            "02": {
+                NAME: "set_usb_c1_power_limit",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_MIN: 0,
+                VALUE_MAX: 140,
+                VALUE_DEFAULT: 0,
+                STATE_NAME: "custom_usb_c1_power_limit",
+            },
+            "03": {
+                NAME: "set_usb_c2_power_limit",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_MIN: 0,
+                VALUE_MAX: 100,
+                VALUE_DEFAULT: 0,
+                STATE_NAME: "custom_usb_c2_power_limit",
+            },
+            "04": {
+                NAME: "set_usb_c3_power_limit",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_MIN: 0,
+                VALUE_MAX: 100,
+                VALUE_DEFAULT: 0,
+                STATE_NAME: "custom_usb_c3_power_limit",
+            },
+            "05": {
+                NAME: "set_usb_c4_power_limit",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_MIN: 0,
+                VALUE_MAX: 100,
+                VALUE_DEFAULT: 0,
+                STATE_NAME: "custom_usb_c4_power_limit",
+            },
+            "06": {
+                NAME: "set_usb_a_power_limit",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_MIN: 0,
+                VALUE_MAX: 24,
+                VALUE_DEFAULT: 0,
+                STATE_NAME: "custom_usb_a_power_limit",
+            },
+        },
+    },
+    "a4": {
+        TYPE: DeviceHexDataTypes.bin.value,
+        # USB-C Port protocols, 3 bytes each port
+        # Protocol bitmask: xiaomi:huawei:pps20v:pps16v:pps11v:pd12v:ufcs:scp
+        # Example: 08:00:00:0b:00:00:0b:00:00:02:00:00
+        LENGTH: 12,
+        BYTES: {
+            f"{0 + idx * 3:02d}": {
+                NAME: f"set_usb_{port}_protocols",
+                TYPE: DeviceHexDataTypes.bin.value,
+                LENGTH: 1,
+                STATE_NAME: f"custom_usb_{port}_protocols",
+                STATE_CONVERTER: lambda value, state, cache: (
+                    convert_port_protocols(value)
+                    if value is not None
+                    else convert_port_protocols(state)
+                ),
+            }
+            for idx, port in enumerate(["c1", "c2", "c3", "c4"])
+        },
+    },
+}
+
+
+CMD_CHARGER_CLOCK_MODE = CMD_COMMON | {
+    # Command: Set charger clock mode: 0 (12h), 1 (24h)
+    COMMAND_NAME: SolixMqttCommands.clock_mode_select,
+    "a2": {
+        NAME: "set_clock_mode",
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "clock_mode",
+        VALUE_OPTIONS: {
+            "12h": 0,
+            "24h": 1,
+        },
+    },
+}
+
+CMD_CHARGER_CLOCK_DISPLAY = (
+    CMD_COMMON
+    | {
+        # Command: Charger clock display schedule
+        COMMAND_NAME: SolixMqttCommands.clock_display_schedule,
+        "a2": {
+            TYPE: DeviceHexDataTypes.bin.value,
+            LENGTH: 5,
+            BYTES: {
+                "00": {
+                    NAME: "set_clock_display_start_hour",  # hour
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    VALUE_MIN: 0,
+                    VALUE_MAX: 23,
+                    STATE_NAME: "clock_display_start_hour",
+                    VALUE_STATE: "clock_display_start_hour",
+                },
+                "01": {
+                    NAME: "set_clock_display_start_minute",  # min
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    VALUE_MIN: 0,
+                    VALUE_MAX: 59,
+                    STATE_NAME: "clock_display_start_minute",
+                    VALUE_STATE: "clock_display_start_minute",
+                },
+                "02": {
+                    NAME: "set_clock_display_end_hour",  # hour
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    VALUE_MIN: 0,
+                    VALUE_MAX: 23,
+                    STATE_NAME: "clock_display_end_hour",
+                    VALUE_STATE: "clock_display_end_hour",
+                },
+                "03": {
+                    NAME: "set_clock_display_end_minute",  # min
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    VALUE_MIN: 0,
+                    VALUE_MAX: 59,
+                    STATE_NAME: "clock_display_end_minute",
+                    VALUE_STATE: "clock_display_end_minute",
+                },
+                "04": {
+                    NAME: "set_clock_display_weekdays",  # Bitmask: 0:sun:sat:fri:thu:wed:tue:mon
+                    TYPE: DeviceHexDataTypes.bin.value,
+                    LENGTH: 1,
+                    STATE_CONVERTER: lambda value, state, cache: (
+                        convert_weekdays(value)
+                        if value is not None
+                        else convert_weekdays(state)
+                    ),
+                    STATE_NAME: "clock_display_weekdays",
+                    VALUE_STATE: "clock_display_weekdays",
+                },
+            },
+        },
+    }
+)
+
+CMD_CHARGER_THEME = CMD_COMMON | {
+    # Command: Set charger theme and display options
+    "a2": {
+        TYPE: DeviceHexDataTypes.ui.value,
+        BYTES: {
+            "00": [
+                {
+                    NAME: "set_clock_switch",
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                    MASK: 0x80,
+                    MASK_STATE: "clock_settings",
+                    STATE_NAME: "clock_switch",
+                    VALUE_STATE: "clock_switch",
+                },
+                {
+                    NAME: "set_holiday_switch",
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                    MASK: 0x40,
+                    MASK_STATE: "clock_settings",
+                    STATE_NAME: "holiday_switch",
+                    VALUE_STATE: "holiday_switch",
+                },
+                {
+                    NAME: "set_theme_type",
+                    VALUE_OPTIONS: {"stock": 1, "custom": 2},
+                    MASK: 0x06,  # Stock is bit 1, custom is bit 2
+                    MASK_STATE: "clock_settings",
+                    STATE_NAME: "theme_type",
+                    VALUE_DEFAULT: 1,
+                },
+            ]
+        },
+    },
+    "a3": {
+        NAME: "set_theme_id",
+        TYPE: DeviceHexDataTypes.var.value,
+        SIGNED: False,
+        STATE_NAME: "theme_id",
+        VALUE_STATE: "theme_id",
+        VALUE_MIN: 0,
+        VALUE_MAX: 0xFFFFFFFF,
+    },
+    "a4": {
+        NAME: "set_theme_hash",
+        TYPE: DeviceHexDataTypes.var.value,
+        SIGNED: False,
+        STATE_NAME: "theme_hash",
+        VALUE_STATE: "theme_hash",
+        VALUE_MIN: 0,
+        VALUE_MAX: 0xFFFFFFFF,
+    },
+    "a5": {
+        NAME: "set_unknown_a5",  # only FFFFFFFF seen
+        TYPE: DeviceHexDataTypes.var.value,
+        SIGNED: False,
+        VALUE_MIN: 0,
+        VALUE_MAX: 0xFFFFFFFF,
+        VALUE_DEFAULT: 0xFFFFFFFF,
+    },
+    "a6": {
+        TYPE: DeviceHexDataTypes.bin.value,
+        BYTES: {
+            "00": {
+                NAME: "set_theme_url",
+                TYPE: DeviceHexDataTypes.str.value,
+                STATE_NAME: "theme_url",
+                VALUE_STATE: "theme_url",
+            }
+        },
+    },
+}
+
+CMD_CHARGER_CLOCK_HOLIDAY = CMD_COMMON | {
+    # Command: Enable / disable clock holiday switch
+    COMMAND_NAME: SolixMqttCommands.clock_holiday_switch,
+    "a2": {
+        NAME: "set_holiday_switch",  # Disable (0) | Enable (1)
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "holiday_switch",
+        VALUE_OPTIONS: {"off": 0, "on": 1},
+    },
+}
+
+CMD_CHARGER_KNOB_MODE = CMD_COMMON | {
+    # Command: Set charger know mode: 0 forward, 1 backward
+    COMMAND_NAME: SolixMqttCommands.knob_mode_select,
+    "a2": {
+        NAME: "set_knob_mode",
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "knob_mode",
+        VALUE_OPTIONS: {
+            "forward": 0,
+            "backward": 1,
+        },
+    },
+}
+
+CMD_DISPLAY_TIMEOUT_MODE = CMD_COMMON | {
+    # Command: Set charger display timeout mode: 0 (Never), 1 (30 sec), 2 (60 sec), 3 (5 min), 4 (30 min)
+    COMMAND_NAME: SolixMqttCommands.display_timeout_mode_select,
+    "a2": {
+        NAME: "set_display_timeout_mode",
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "display_timeout_mode",
+        VALUE_OPTIONS: {
+            "0": 0,
+            "30": 1,
+            "60": 2,
+            "300": 3,
+            "1800": 4,
+        },
+    },
+}
+
+CMD_PORT_TIMER = {
+    port: CMD_COMMON
+    | {
+        # Command: USB Port Timer setting
+        # COMMAND_NAME: Must be added depending on which port is to be selected,
+        "a2": {
+            NAME: "set_port_timer_select",
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_OPTIONS: {
+                "usbc_1": 0,
+                "usbc_2": 1,
+                "usbc_3": 2,
+                "usbc_4": 3,
+                "usba": 4,
+            },
+            VALUE_DEFAULT: idx,  # same pattern but different default option for port
+        },
+        "a3": {
+            TYPE: DeviceHexDataTypes.bin.value,
+            LENGTH: 5,
+            BYTES: {
+                "00": {
+                    NAME: "set_port_timer_switch",
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    VALUE_OPTIONS: {"off": 0, "on": 1},
+                    STATE_NAME: f"{port}_timer_switch",
+                    VALUE_STATE: f"{port}_timer_switch",
+                },
+                "01": {
+                    NAME: "set_port_timer_seconds",  # Timer seconds, custom range: 0-86100, step 300
+                    TYPE: DeviceHexDataTypes.var.value,
+                    VALUE_MIN: 0,
+                    VALUE_MAX: 86100,
+                    VALUE_STEP: 300,
+                    STATE_NAME: f"{port}_timer_seconds",
+                    VALUE_STATE: f"{port}_timer_seconds",
+                },
+            },
+        },
+    }
+    for idx, port in enumerate(["usbc_1", "usbc_2", "usbc_3", "usbc_4", "usba"])
+}
+
+CMD_PORT_SCHEDULE = CMD_COMMON | {
+    # Command: USB Port start time setting
+    # COMMAND_NAME: Must be added depending on which port and time type is to be selected,
+    "a2": {
+        NAME: "set_port_time_select",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {
+            "usbc_1": 0,
+            "usbc_2": 1,
+            "usbc_3": 2,
+            "usbc_4": 3,
+            "usba": 4,
+        },
+    },
+    "a3": {
+        NAME: "set_port_time_type_select",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {
+            "end": 0,
+            "start": 1,
+        },
+    },
+    "a4": {
+        TYPE: DeviceHexDataTypes.var.value,
+        BYTES: {
+            "00": {
+                NAME: "set_port_time_switch",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_OPTIONS: {"off": 0, "on": 1, "undefined": 255},
+            },
+            "01": {
+                NAME: "set_port_time_hour",  # hour
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_MIN: 0,
+                VALUE_MAX: 23,
+            },
+            "02": {
+                NAME: "set_port_time_minute",  # min
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_MIN: 0,
+                VALUE_MAX: 59,
+            },
+            "03": {
+                NAME: "set_port_time_weekdays",  # Bitmask: 0:sun:sat:fri:thu:wed:tue:mon
+                TYPE: DeviceHexDataTypes.bin.value,
+                LENGTH: 1,
+                STATE_CONVERTER: lambda value, state, cache: (
+                    convert_weekdays(value)
+                    if value is not None
+                    else convert_weekdays(state)
+                ),
+            },
+        },
+    },
+}
+
+CMD_PORT_START = {
+    port: {
+        **CMD_PORT_SCHEDULE
+        | {
+            "a2": {
+                **CMD_PORT_SCHEDULE["a2"],
+                VALUE_DEFAULT: idx,  # same pattern but different default option for port
+            },
+            "a3": {
+                **CMD_PORT_SCHEDULE["a3"],
+                VALUE_DEFAULT: 1,  # same pattern but different default option for start time
+            },
+            "a4": {
+                **CMD_PORT_SCHEDULE["a4"],
+                BYTES: {
+                    **CMD_PORT_SCHEDULE["a4"][BYTES],
+                    "00": {
+                        **CMD_PORT_SCHEDULE["a4"][BYTES]["00"],
+                        STATE_NAME: f"{port}_start_switch",
+                        VALUE_STATE: f"{port}_start_switch",
+                    },
+                    "01": {
+                        **CMD_PORT_SCHEDULE["a4"][BYTES]["01"],
+                        STATE_NAME: f"{port}_start_hour",
+                        VALUE_STATE: f"{port}_start_hour",
+                    },
+                    "02": {
+                        **CMD_PORT_SCHEDULE["a4"][BYTES]["02"],
+                        STATE_NAME: f"{port}_start_minute",
+                        VALUE_STATE: f"{port}_start_minute",
+                    },
+                    "03": {
+                        **CMD_PORT_SCHEDULE["a4"][BYTES]["03"],
+                        STATE_NAME: f"{port}_start_weekdays",
+                        VALUE_STATE: f"{port}_start_weekdays",
+                    },
+                },
+            },
+        },
+    }
+    for idx, port in enumerate(["usbc_1", "usbc_2", "usbc_3", "usbc_4", "usba"])
+}
+
+CMD_PORT_END = {
+    port: {
+        **CMD_PORT_SCHEDULE
+        | {
+            "a2": {
+                **CMD_PORT_SCHEDULE["a2"],
+                VALUE_DEFAULT: idx,  # same pattern but different default option for port
+            },
+            "a3": {
+                **CMD_PORT_SCHEDULE["a3"],
+                VALUE_DEFAULT: 0,  # same pattern but different default option for start time
+            },
+            "a4": {
+                **CMD_PORT_SCHEDULE["a4"],
+                BYTES: {
+                    **CMD_PORT_SCHEDULE["a4"][BYTES],
+                    "00": {
+                        **CMD_PORT_SCHEDULE["a4"][BYTES]["00"],
+                        STATE_NAME: f"{port}_end_switch",
+                        VALUE_STATE: f"{port}_end_switch",
+                    },
+                    "01": {
+                        **CMD_PORT_SCHEDULE["a4"][BYTES]["01"],
+                        STATE_NAME: f"{port}_end_hour",
+                        VALUE_STATE: f"{port}_end_hour",
+                    },
+                    "02": {
+                        **CMD_PORT_SCHEDULE["a4"][BYTES]["02"],
+                        STATE_NAME: f"{port}_end_minute",
+                        VALUE_STATE: f"{port}_end_minute",
+                    },
+                    "03": {
+                        **CMD_PORT_SCHEDULE["a4"][BYTES]["03"],
+                        STATE_NAME: f"{port}_end_weekdays",
+                        VALUE_STATE: f"{port}_end_weekdays",
+                    },
+                },
+            },
+        },
+    }
+    for idx, port in enumerate(["usbc_1", "usbc_2", "usbc_3", "usbc_4", "usba"])
+}
+
 CMD_PORT_PRIORITY = CMD_COMMON | {
     # Command: Set charger port priority 4 Bit mask
-    # Bitmask 0000 1111 to activate prio (usb c1, c2, c3, c4)
+    # Bitmask 0000 1111 to activate prio (usb c1, c2, c3, c4), only 2 ports possible at a time
     COMMAND_NAME: SolixMqttCommands.port_priority,
     "a2": {
         NAME: "set_port_priority",  # 4 Bit mask
@@ -1599,21 +2165,313 @@ CMD_PORT_PRIORITY = CMD_COMMON | {
         STATE_NAME: "port_priority",
         VALUE_OPTIONS: {
             "off": 0,
-            "c4": 1,
-            "c3": 2,
-            "c3c4": 3,
-            "c2": 4,
-            "c2c4": 5,
-            "c2c3": 6,
-            "c2c3c4": 7,
-            "c1": 8,
-            "c1c4": 9,
-            "c1c3": 10,
-            "c1c3c4": 11,
-            "c1c2": 12,
-            "c1c2c4": 13,
-            "c1c2c3": 14,
-            "c1c2c3c4": 15,
+            "c1": 1,
+            "c2": 2,
+            "c1_c2": 3,
+            "c3": 4,
+            "c1_c3": 5,
+            "c2_c3": 6,
+            "c4": 8,
+            "c1_c4": 9,
+            "c2_c4": 10,
+            "c3_c4": 12,
         },
+    },
+}
+
+CMD_CIRCUIT_PRIORITY = CMD_COMMON | {
+    # Command: AX170 power dock circuit priority
+    COMMAND_NAME: SolixMqttCommands.circuit_priority,
+    "a2": {
+        NAME: "set_low_backup_soc",
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "low_backup_soc",
+        VALUE_MIN: 10,  # Range to be confirmed!
+        VALUE_MAX: 99,
+        VALUE_MAX_STATE: "high_backup_soc",
+        VALUE_STATE: "low_backup_soc",
+    },
+    "a3": {
+        TYPE: DeviceHexDataTypes.bin.value,
+        # Circuit Priority, group ID per circuit
+        # group ID must be assigned by algorithm (helper method)
+        # Counting starts from last to first circuit, each priority/circuit group start counting from 1
+        # Example: 01:08 01:07 01:06 01:05 01:04 01:04 02:01 01:03 01:02 01:02 01:01 01:01
+        LENGTH: 24,
+        NAME: "set_circuit_priority",
+        STATE_CONVERTER: lambda value, state, cache: (
+            convert_circuit_setup(
+                value, merge=(cache or {}).get("set_circuit_priority")
+            )  # provide old setup to merge mocked state
+            if value is not None
+            else convert_circuit_setup(state)
+        ),
+        STATE_NAME: "circuit_setup",
+        VALUE_STATE: "circuit_setup",
+    },
+    "a4": {
+        NAME: "set_high_backup_soc",
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "high_backup_soc",
+        VALUE_MIN: 11,  # Range to be confirmed!
+        VALUE_MAX: 100,
+        VALUE_MIN_STATE: "low_backup_soc",
+        VALUE_STATE: "high_backup_soc",
+    },
+}
+
+CMD_BACKUP_CHARGE_PLAN = CMD_COMMON | {
+    # Command: backup charge plan
+    COMMAND_NAME: SolixMqttCommands.backup_charge_plan,
+    "a2": {
+        NAME: "set_plan_id",  # 4: backup_plan
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {"backup": 4},
+        VALUE_DEFAULT: 4,
+    },
+    "a3": {
+        NAME: "set_backup_option_select",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {"backup_switch": 0, "storm_guard_switch": 1},
+        # VALUE_DEFAULT must be set by corresponding command
+    },
+    "a4": {
+        NAME: "set_backup_option_switch",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {"off": 0, "on": 1},
+        # VALUE_STATE must be set by corresponding command
+    },
+    "a5": {
+        NAME: "set_backup_timestamps",  # Must provide a6 timestamps if enabled
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {"off": 0, "on": 1},
+        VALUE_DEFAULT: 1,
+    },
+    "a6": {
+        TYPE: DeviceHexDataTypes.bin.value,
+        # backup_max_soc, backup_min_soc,start_time,end_time
+        # Example: 64: 18: a8:bb:7c:6a: b8:c9:7c:6a
+        LENGTH: 10,
+        BYTES: {
+            "00": {
+                STATE_NAME: "set_target_backup_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_STATE: "high_backup_soc",
+                VALUE_MIN: 80,  # Range to be confirmed!
+                VALUE_MAX: 100,
+            },
+            "01": {
+                STATE_NAME: "set_unknown_backup_soc?",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_STATE: "unknown_backup_soc",
+                VALUE_MIN: 10,  # Range to be confirmed!
+                VALUE_MAX: 50,
+            },
+            "02": {
+                NAME: "set_backup_start_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+                VALUE_MIN: 0,
+                VALUE_MAX: 0xFFFFFFFF,
+                STATE_NAME: "backup_start_timestamp",
+                VALUE_STATE: "backup_start_timestamp",
+            },
+            "06": {
+                NAME: "set_backup_end_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+                VALUE_MIN: 0,
+                VALUE_MAX: 0xFFFFFFFF,
+                STATE_NAME: "backup_end_timestamp",
+                VALUE_DEFAULT: 0xFFFFFFFF,
+            },
+        },
+    },
+}
+
+BACKUP_CHARGE_COMMON_V2 = CMD_COMMON_V2 | {
+    # Backup charge plan common fields as used for AS220, A1785
+    "a3": {
+        NAME: "set_plan_id",  # is this the actual usage plan ID being modified?
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {  # 3=backup_plan
+            "backup": 3,
+        },
+        VALUE_DEFAULT: 3,
+    },
+    "a4": {
+        NAME: "set_backup_option_select",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {"backup_switch": 0, "storm_guard_switch": 1},
+        # VALUE_DEFAULT must be set by corresponding command
+    },
+    "a5": {
+        NAME: "set_backup_option_switch",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {"off": 0, "on": 1},
+        # VALUE_STATE must be set by corresponding command
+    },
+}
+
+CMD_BACKUP_STORM_GUARD_SWITCH_V2 = BACKUP_CHARGE_COMMON_V2 | {
+    "a4": BACKUP_CHARGE_COMMON_V2["a4"]
+    | {
+        VALUE_DEFAULT: 1,  # Storm Guard switch option
+    },
+    "a5": BACKUP_CHARGE_COMMON_V2["a5"]
+    | {
+        STATE_NAME: "storm_guard_switch",
+        VALUE_STATE: "storm_guard_switch",
+    },
+}
+
+CMD_BACKUP_SWITCH_V2 = BACKUP_CHARGE_COMMON_V2 | {
+    "a4": BACKUP_CHARGE_COMMON_V2["a4"]
+    | {
+        VALUE_DEFAULT: 0,  # backup switch option
+    },
+    "a5": BACKUP_CHARGE_COMMON_V2["a5"]
+    | {
+        STATE_NAME: "backup_switch",
+        VALUE_STATE: "backup_switch",
+    },
+}
+
+CMD_BACKUP_PLAN_TIMESTAMPS_V2 = CMD_BACKUP_SWITCH_V2 | {
+    "a6": {
+        NAME: "set_backup_timestamps",  # Must provide a7 timestamps if enabled
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {"off": 0, "on": 1},
+        VALUE_DEFAULT: 1,
+    },
+    "a7": {
+        TYPE: DeviceHexDataTypes.bin.value,
+        # backup_max_soc, backup_min_soc,start_time,end_time
+        # Example: 64: 18: a8:bb:7c:6a: b8:c9:7c:6a
+        # NOTE: Field is skipped completely if a6 = 0
+        LENGTH: 10,
+        BYTES: {
+            "00": {
+                NAME: "set_backup_charge_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+                VALUE_STATE: "max_soc",
+                VALUE_MIN: 80,
+                VALUE_MAX: 100,
+                VALUE_MAX_STATE: "max_soc",
+            },
+            "01": {
+                NAME: "set_backup_discharge_soc",  # 00 if not changeable for device
+                TYPE: DeviceHexDataTypes.ui.value,
+                # VALUE_FOLLOWS: "backup_soc",
+                VALUE_DEFAULT: 0,
+            },
+            "02": {
+                NAME: "set_backup_start_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+                VALUE_MIN: 0,
+                VALUE_MAX: 0xFFFFFFFF,
+                STATE_CONVERTER: lambda value, state, cache: (
+                    value
+                    if value is not None
+                    else int(max(datetime.now().astimezone().timestamp(), state))
+                    if state is not None
+                    else state
+                ),
+                STATE_NAME: "backup_start_timestamp",
+                VALUE_STATE: "backup_start_timestamp",
+            },
+            "06": {
+                NAME: "set_backup_end_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+                VALUE_MIN: 0,
+                VALUE_MAX: 0xFFFFFFFF,
+                VALUE_MIN_STATE: "backup_start_timestamp",
+                STATE_CONVERTER: lambda value, state, cache: (
+                    value
+                    if value is not None
+                    else int(
+                        max(
+                            (
+                                cache.get("set_backup_start_timestamp")
+                                or cache.get("backup_start_timestamp")
+                            )
+                            + 60,
+                            datetime.now().astimezone().timestamp() + 60,
+                            v,
+                        )
+                    )
+                    if (v := state or cache.get("backup_end_timestamp") or 0xFFFFFFFF)
+                    else state
+                ),
+                STATE_NAME: "backup_end_timestamp",
+            },
+        },
+    },
+}
+
+CMD_PPS_USAGE_MODE_V2 = CMD_COMMON_V2 | {
+    # PPS Usage mode and plan settings
+    "a2": {  # 0=Standard, 1=Time-of-Use, 2=Self-Consumption, 3=Custom
+        NAME: "set_usage_mode",
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "usage_mode",
+        VALUE_OPTIONS: {
+            "standard": 0,  # UPS mode
+            "time_of_use": 1,
+            "self_consumption": 2,
+            "custom": 3,
+        },
+    },
+}
+
+CMD_TOU_PLAN_V2 = CMD_PPS_USAGE_MODE_V2 | {
+    # TOU plan for AS220, A1785, typically sent via cloud
+    "a2": CMD_PPS_USAGE_MODE_V2["a2"]
+    | {
+        VALUE_DEFAULT: 1,  # 0=Standard, 1=Time-of-Use, 2=Self-Consumption, 3=Custom
+    },
+    "a3": {
+        NAME: "set_unknown_a3",  # is this the actual usage plan ID being modified?
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_DEFAULT: 0,
+    },
+    "a4": {
+        NAME: "set_unknown_a4",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_DEFAULT: 0,
+    },
+    "a6": {
+        NAME: "set_unknown_a6",
+        TYPE: DeviceHexDataTypes.ui.value,
+        VALUE_OPTIONS: {
+            "4": 4,
+            "3": 3,
+        },
+    },
+    "a7": {
+        # 1st Byte is the tou schedule slot count and rest holds the TOU schedule with up to 6 slots a 3 bytes:
+        # (tariff(1=Peak,2=Mid,3=Off), start_hr, end_hr) * tou_slot_count
+        NAME: "set_tou_mode_schedule",
+        TYPE: DeviceHexDataTypes.bin.value,
+        STATE_NAME: "tou_mode_schedule",
+        STATE_CONVERTER: lambda value, state, cache: (
+            # Define both conversions since length of schedule is flexible within binary
+            convert_pps_tou_schedule(value)
+            if value is not None
+            else convert_pps_tou_schedule(state)
+        ),
+    },
+}
+
+CMD_TBD_SWITCH = CMD_COMMON | {
+    # Command: Generic switch command with unknown effect
+    COMMAND_NAME: SolixMqttCommands.tbd_switch,
+    "a2": {
+        NAME: "set_tbd_switch",  # Disable (0) | Enable (1)
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "tbd_switch",
+        VALUE_OPTIONS: {"off": 0, "on": 1},
     },
 }

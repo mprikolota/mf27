@@ -1,5 +1,5 @@
 """Class for interacting with the Anker Power / Solix API."""
-# ruff: noqa: N806
+# ruff: noqa: PLC0415, N806
 
 import contextlib
 from datetime import datetime, timedelta
@@ -56,7 +56,20 @@ class AnkerSolixApi(AnkerSolixBaseApi):
     """Define the API class to handle API data for Anker balcony power sites and devices using power_service endpoints."""
 
     # import outsourced methods
-    from .energy import (  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
+    from .charger import (  # pylint: disable=import-outside-toplevel
+        get_charger_custom_mode_list,
+        get_charger_custom_mode_options,
+        get_charger_custom_mode_profile,
+        get_charger_device_setting,
+        get_charger_manual_screensavers,
+        get_charger_port_remarks,
+        get_charger_protocol_status,
+        get_charger_screensavers,
+        get_charger_theme_options,
+        get_charger_themes,
+        set_charger_port_remark,
+    )
+    from .energy import (  # pylint: disable=import-outside-toplevel
         device_pv_energy_daily,
         energy_analysis,
         energy_daily,
@@ -66,7 +79,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
         home_load_chart,
         refresh_pv_forecast,
     )
-    from .schedule import (  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
+    from .schedule import (  # pylint: disable=import-outside-toplevel
         get_device_load,
         get_device_parm,
         set_device_load,
@@ -76,7 +89,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
         set_sb2_home_load,
         set_sb2_use_time,
     )
-    from .vehicle import (  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
+    from .vehicle import (  # pylint: disable=import-outside-toplevel
         create_vehicle,
         get_brand_list,
         get_brand_models,
@@ -143,6 +156,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                 if value := devData.get("owner_user_id"):
                     device["owner_user_id"] = value
             calc_capacity = False  # Flag whether capacity may need recalculation
+            cap_change = False  # Flag whether capacity change was identified
             for key, value in devData.items():
                 try:
                     if key in ["product_code", "device_pn"] and value:
@@ -166,6 +180,10 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             # update customizable setting whether MQTT values should overlay Api values upon cache merge
                             device["mqtt_overlay"] = bool(
                                 device.get("mqtt_overlay") or False
+                            )
+                            # update customizable setting for desired MQTT status request interval
+                            device["mqtt_status_interval"] = device.get(
+                                "mqtt_status_interval", 0
                             )
                             # check once if device supports status requests from description
                             if "mqtt_status_request" not in device:
@@ -304,14 +322,27 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             "time_zone",
                             "grid_export_limit",
                             "owner_user_id",
+                            "img_url",
                         ]
                         and value
                     ):
                         device[key] = str(value)
-                    elif key == "mqtt_overlay" and value is not None:
+                    elif (
+                        key in ["mqtt_overlay", "mqtt_status_interval"]
+                        and value is not None
+                    ):
                         # keys that are customized
                         custom = (device.get("customized") or {}).get(key)
                         device[key] = custom if custom is not None else value
+                        # If mqtt_status_interval is 0, clear customization
+                        if (
+                            key == "mqtt_status_interval"
+                            and custom is not None
+                            and float(custom) == 0
+                        ):
+                            device.get("customized", {}).pop(
+                                "mqtt_status_interval", None
+                            )
                     elif key == "bt_ble_id" and value and not devData.get("bt_ble_mac"):
                         # Make sure that BT ID is added if mac not in data
                         device["bt_ble_mac"] = str(value).replace(":", "")
@@ -429,7 +460,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                     elif key == "battery_capacity" and str(value).isdigit():
                         # This key is only used as trigger for customization to recalculate modified capacity dependent values
                         device[key] = value
-                        calc_capacity = True
+                        cap_change = True
                     # solarbank info shows the load preset per device, which is identical to device parallel_home_load for 2 solarbanks, or current homeload for single solarbank
                     elif key in ["set_load_power", "parallel_home_load"] and value:
                         # Value may include unit, remove unit to have content consistent
@@ -472,7 +503,6 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                     ):
                         # handle Solarbank PPS charging status
                         device[key] = str(value)
-                        # TODO: Use proper status definitions once all state descriptions are known
                         description = get_enum_name(
                             SolarbankPpsStatus,
                             str(value),
@@ -711,13 +741,20 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                         tz_offset = (
                             self.sites.get(device.get("site_id") or "") or {}
                         ).get("energy_offset_tz") or 0
-                        now = datetime.now() + timedelta(seconds=tz_offset)
+                        now = datetime.now().astimezone() + timedelta(seconds=tz_offset)
                         now_time = now.time().replace(microsecond=0)
                         sys_power = None
                         dev_power = None
                         # set now to new daytime if close to end of day
-                        if now_time >= datetime.strptime("23:59:58", "%H:%M:%S").time():
-                            now_time = datetime.strptime("00:00", "%H:%M").time()
+                        if (
+                            now_time
+                            >= datetime.strptime("23:59:58", "%H:%M:%S")
+                            .astimezone()
+                            .time()
+                        ):
+                            now_time = (
+                                datetime.strptime("00:00", "%H:%M").astimezone().time()
+                            )
                         if generation >= 2:
                             # Solarbank 2+ schedule, weekday starts with 0=Sunday)
                             # datetime isoweekday starts with 1=Monday - 7 = Sunday, strftime('%w') starts also 0 = Sunday
@@ -745,19 +782,27 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             )
                             for slot in day_ranges:
                                 with contextlib.suppress(ValueError):
-                                    start_time = datetime.strptime(
-                                        slot.get("start_time") or "00:00", "%H:%M"
-                                    ).time()
+                                    start_time = (
+                                        datetime.strptime(
+                                            slot.get("start_time") or "00:00", "%H:%M"
+                                        )
+                                        .astimezone()
+                                        .time()
+                                    )
                                     end_time = slot.get("end_time") or "00:00"
                                     # "24:00" format not supported in strptime
                                     if end_time == "24:00":
-                                        end_time = datetime.strptime(
-                                            "23:59:59", "%H:%M:%S"
-                                        ).time()
+                                        end_time = (
+                                            datetime.strptime("23:59:59", "%H:%M:%S")
+                                            .astimezone()
+                                            .time()
+                                        )
                                     else:
-                                        end_time = datetime.strptime(
-                                            end_time, "%H:%M"
-                                        ).time()
+                                        end_time = (
+                                            datetime.strptime(end_time, "%H:%M")
+                                            .astimezone()
+                                            .time()
+                                        )
                                     if start_time <= now_time < end_time:
                                         sys_power = slot.get("power")
                                         device["preset_system_output_power"] = sys_power
@@ -851,19 +896,27 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             # Solarbank 1 schedule
                             for slot in value.get("ranges") or []:
                                 with contextlib.suppress(ValueError):
-                                    start_time = datetime.strptime(
-                                        slot.get("start_time") or "00:00", "%H:%M"
-                                    ).time()
+                                    start_time = (
+                                        datetime.strptime(
+                                            slot.get("start_time") or "00:00", "%H:%M"
+                                        )
+                                        .astimezone()
+                                        .time()
+                                    )
                                     end_time = slot.get("end_time") or "00:00"
                                     # "24:00" format not supported in strptime
                                     if end_time == "24:00":
-                                        end_time = datetime.strptime(
-                                            "23:59:59", "%H:%M:%S"
-                                        ).time()
+                                        end_time = (
+                                            datetime.strptime("23:59:59", "%H:%M:%S")
+                                            .astimezone()
+                                            .time()
+                                        )
                                     else:
-                                        end_time = datetime.strptime(
-                                            end_time, "%H:%M"
-                                        ).time()
+                                        end_time = (
+                                            datetime.strptime(end_time, "%H:%M")
+                                            .astimezone()
+                                            .time()
+                                        )
                                     if start_time <= now_time < end_time:
                                         preset_power = (
                                             slot.get("appliance_loads") or [{}]
@@ -1115,34 +1168,62 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                                 }
                             )
 
-                except Exception as err:  # pylint: disable=broad-exception-caught  # noqa: BLE001
-                    self._logger.error(
-                        "Api %s error %s occurred when updating device details for key '%s' with value %s: %s",
+                    # Mini charger specific keys
+                    elif key in [
+                        "protocol_status",
+                        "port_remarks",
+                        "device_setting",
+                        "custom_modes",
+                        "screensaver",
+                        "modes",
+                    ]:
+                        device[key] = value
+                        # update selected theme if custom theme
+                        if (
+                            key == "screensaver"
+                            and (
+                                theme_id := device.get("mqtt_data", {}).get("theme_id")
+                            )
+                            and (theme := (value or {}).get(str(theme_id), {}))
+                        ):
+                            device["display_theme"] = theme
+                    elif key == "theme_id" and value is not None:
+                        # update only if cached value different
+                        if str(value) != str(
+                            device.get("display_theme", {}).get("id", "")
+                        ):
+                            device["display_theme"] = self.get_charger_themes(
+                                deviceSn=sn
+                            ).get(str(value), {})
+                except Exception:  # pylint: disable=broad-exception-caught
+                    self._logger.exception(
+                        "Api %s exception occurred when updating device details for key %s with value %s",
                         self.apisession.nickname,
-                        type(err),
                         key,
                         value,
-                        err,
                     )
 
             # generate extra values when certain conditions are met
-            if calc_capacity:
+            if calc_capacity or cap_change:
                 # generate battery values when soc updated or device name changed or PN is known or exp packs changed
                 # recalculate only with valid data, otherwise init extra fields with 0
                 if device.get("data_valid", True):
                     # get some data optionally from mqtt data
                     mqtt = device.get("mqtt_data") or {}
-                    cap_change = False
                     # calculate size only once based on PN
-                    if not (size := device.get("battery_size")):
+                    if (size := device.get("battery_size")) is None:
                         size = getattr(
                             SolixDeviceCapacity, str(device.get("device_pn")), 0
                         )
                         device["battery_size"] = size
                         cap_change = True
                     if (
-                        exp := device.get("sub_package_num")
-                        or mqtt.get("expansion_packs")
+                        exp := (
+                            mqtt.get("expansion_packs") or device.get("sub_package_num")
+                            if device.get("mqtt_overlay")
+                            else device.get("sub_package_num")
+                            or mqtt.get("expansion_packs")
+                        )
                         or 0
                     ) != device.get("expansion_packs"):
                         # update calculated exp number in Api cache
@@ -1150,13 +1231,41 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                         cap_change = True
                     # recalculate capacity if required
                     if cap_change and str(size).isdigit() and str(exp).isdigit():
-                        # NOTE: Expansions for SB2 + 3 can have mixed capacity, which cannot be identified
+                        # NOTE: Expansions for SB2 + 3 can have mixed capacity, which may be identified only by MQTT battery serials
                         # NOTE: E10 controller has no battery, but needs 1-5 battery expansions
-                        controller_bat = 0 if device.get("device_pn") == "A17E1" else 1
-                        device["battery_capacity"] = (
-                            f"{size * (controller_bat + exp):.0f}"
+                        # TODO: Solarbank gen 4 devices may show expansions differently in MQTT data, data to be merged once understood
+                        controller_cap = (
+                            0
+                            if device.get("device_pn") == "A17E1"
+                            else size
+                            * min(
+                                100,
+                                float(
+                                    device.get("mqtt_data", {}).get("battery_soh")
+                                    or 100
+                                ),
+                            )
+                            / 100
                         )
-                    cap = device.get("battery_capacity")
+                        expansion_cap = sum(
+                            [
+                                float(device.get(f"exp_{i}_size", 0))
+                                * min(
+                                    100,
+                                    float(
+                                        device.get("mqtt_data", {}).get(f"exp_{i}_soh")
+                                        or 100
+                                    ),
+                                )
+                                / 100
+                                for i in range(1, 1 + exp)
+                            ]
+                        )
+                        # use determined expansion size or assume same size for all expansions
+                        device["battery_capacity"] = (
+                            f"{(expansion_cap or (size * exp)) + controller_cap:.0f}"
+                        )
+                    cap = int(device.get("battery_capacity") or 0)
                     # get total SOC, prefer value depending on overlay
                     soc = (
                         (mqtt.get("battery_soc", "") or device.get("battery_soc", ""))
@@ -1187,11 +1296,12 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             }
                         )
                 else:
-                    # init calculated fields with 0 if not existing
+                    # init calculated fields if not existing
                     if "battery_capacity" not in device:
                         device["battery_capacity"] = "0"
                     if "battery_energy" not in device:
-                        device["battery_energy"] = "0"
+                        # leave energy empty until it can be calculated
+                        device["battery_energy"] = ""
 
             self.devices[str(sn)] = device
         return sn
@@ -1235,28 +1345,31 @@ class AnkerSolixApi(AnkerSolixBaseApi):
         """Create/Update device details in api devices cache structure."""
         resp = await poll_device_details(self, fromFile=fromFile, exclude=exclude)
         # Clean up other api class devices cache if used
+        devices = set(self.devices.keys())
         if self.powerpanelApi:
-            self.powerpanelApi.recycleDevices(activeDevices=set(self.devices.keys()))
+            self.powerpanelApi.recycleDevices(
+                activeDevices=devices, extraDevices=devices
+            )
         if self.hesApi:
-            self.hesApi.recycleDevices(activeDevices=set(self.devices.keys()))
+            self.hesApi.recycleDevices(activeDevices=devices, extraDevices=devices)
         return resp
 
     def customizeCacheId(self, id: str, key: str, value: Any) -> None:
         """Customize a cache identifier with a key and value pair."""
         if isinstance(id, str) and isinstance(key, str):
-            # make sure to customize caches of sub instances and merge them again with Api
+            # make sure to customize shared caches of sub instances through that class
             if self.powerpanelApi and id in self.powerpanelApi.getCaches():
                 self.powerpanelApi.customizeCacheId(id=id, key=key, value=value)
                 if id in self.sites:
                     (self.sites.get(id)).update(self.powerpanelApi.sites.get(id))
-                elif id in self.devices:
-                    (self.devices.get(id)).update(self.powerpanelApi.devices.get(id))
+                # elif id in self.devices:
+                #     (self.devices.get(id)).update(self.powerpanelApi.devices.get(id))
             elif self.hesApi and id in self.hesApi.getCaches():
                 self.hesApi.customizeCacheId(id=id, key=key, value=value)
                 if id in self.sites:
                     (self.sites.get(id)).update(self.hesApi.sites.get(id))
-                elif id in self.devices:
-                    (self.devices.get(id)).update(self.hesApi.devices.get(id))
+                # elif id in self.devices:
+                #     (self.devices.get(id)).update(self.hesApi.devices.get(id))
             else:
                 super().customizeCacheId(id=id, key=key, value=value)
 
