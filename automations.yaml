@@ -317,3 +317,51 @@
             sensor.qcells_cloud is still unavailable after restarting the REST
             platform. Check the QCells API endpoint.
   mode: single
+- id: tibber_price_socket_control
+  alias: 'Tibber Price Control: Soul & Niro Sockets'
+  description: >-
+    Controls Soul Charger (ON when price < 90% of daily avg) and Niro Charger
+    (ON when price < 80% of daily avg) based on Tibber electricity prices.
+  triggers:
+    - trigger: state
+      entity_id: sensor.electricity_price_mf27
+  conditions: []
+  actions:
+    - choose:
+        # Both green: price below both thresholds
+        - conditions:
+            - condition: template
+              value_template: >-
+                {% set price = states('sensor.electricity_price_mf27') | float %}
+                {% set avg = state_attr('sensor.electricity_price_mf27', 'avg_price') | float %}
+                {{ price < 0.8 * avg }}
+          sequence:
+            - action: switch.turn_on
+              target:
+                entity_id: switch.smart_plug_2212092775568151080548e1e9b27a77_outlet
+            - action: switch.turn_on
+              target:
+                entity_id: switch.smart_plug_1908213466478425185548e1e9022289_outlet
+        # Soul green, Niro red: price below Soul threshold but at/above Niro threshold
+        - conditions:
+            - condition: template
+              value_template: >-
+                {% set price = states('sensor.electricity_price_mf27') | float %}
+                {% set avg = state_attr('sensor.electricity_price_mf27', 'avg_price') | float %}
+                {{ price < 0.9 * avg }}
+          sequence:
+            - action: switch.turn_on
+              target:
+                entity_id: switch.smart_plug_2212092775568151080548e1e9b27a77_outlet
+            - action: switch.turn_off
+              target:
+                entity_id: switch.smart_plug_1908213466478425185548e1e9022289_outlet
+        # Both red: price at/above both thresholds
+      default:
+        - action: switch.turn_off
+          target:
+            entity_id: switch.smart_plug_2212092775568151080548e1e9b27a77_outlet
+        - action: switch.turn_off
+          target:
+            entity_id: switch.smart_plug_1908213466478425185548e1e9022289_outlet
+  mode: single
