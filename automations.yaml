@@ -320,8 +320,9 @@
 - id: tibber_price_socket_control
   alias: 'Tibber Price Control: Soul & Niro Sockets'
   description: >-
-    Controls Soul Charger (ON when price < 90% of daily avg) and Niro Charger
-    (ON when price < 80% of daily avg) based on Tibber electricity prices.
+    Controls Soul Charger (ON when price < coefficient * daily avg) and Niro
+    Charger (ON when price < coefficient * daily avg) based on Tibber prices.
+    Coefficients are dynamically adjustable via input_number helpers.
   triggers:
     - trigger: state
       entity_id: sensor.electricity_price_mf27
@@ -334,7 +335,8 @@
               value_template: >-
                 {% set price = states('sensor.electricity_price_mf27') | float %}
                 {% set avg = state_attr('sensor.electricity_price_mf27', 'avg_price') | float %}
-                {{ price < 0.8 * avg }}
+                {% set niro_coeff = states('input_number.niro_charger_coefficient') | float %}
+                {{ price < avg * niro_coeff }}
           sequence:
             - action: switch.turn_on
               target:
@@ -348,7 +350,8 @@
               value_template: >-
                 {% set price = states('sensor.electricity_price_mf27') | float %}
                 {% set avg = state_attr('sensor.electricity_price_mf27', 'avg_price') | float %}
-                {{ price < 0.9 * avg }}
+                {% set soul_coeff = states('input_number.soul_charger_coefficient') | float %}
+                {{ price < avg * soul_coeff }}
           sequence:
             - action: switch.turn_on
               target:

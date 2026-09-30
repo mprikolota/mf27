@@ -1,8 +1,15 @@
 set_vehicle_plan:
-  name: Set a departure plan for a vehicle connected to a loadpoint [SOC (%)]
+  name: Set a departure plan for a vehicle [SOC (%)]
   description: Charging plan only works in solar mode. The configured CO₂ limit of NaN g will be ignored during this period.
   fields:
     # Key of the field
+    config_entry_id:
+      name: evcc instance
+      description: Only needed when more than one evcc instance is configured
+      required: false
+      selector:
+        config_entry:
+          integration: evcc_intg
     startdate:
       name: Departure
       description: Please select a date in the future (seconds will be ignored)
@@ -10,16 +17,13 @@ set_vehicle_plan:
       selector:
         datetime:
       # Selector (https://www.home-assistant.io/docs/blueprint/selectors/) to control the input UI for this field
-    loadpoint:
-      name: Loadpoint ID
-      description: A number starting from 1...n (where 1'st your first configured loadpoint)
+    vehicle:
+      name: Vehicle Name/ID
+      description: Select or enter vehicle name from your evcc configuration (vehicle_1 or db:7)
       required: true
-      default: 1
+      example: "db:7"
       selector:
-        number:
-          min: 1
-          max: 10
-          mode: box
+        text:
     soc:
       name: Charging goal
       description: Target state of charge
@@ -34,14 +38,14 @@ set_vehicle_plan:
           mode: slider
     precondition:
       name: Preconditioning in Seconds
-      description: Duration for preconditioning in seconds (e.g., 3600 for 1 hour)
+      description: Duration for preconditioning in seconds (900s = 15min, 1200s = 20min, etc.)
       required: false
-      default: 0
+      default: 900
       selector:
         number:
-          min: 0
+          min: 900
           max: 14400
-          step: 600
+          step: 300
           unit_of_measurement: "s"
           mode: slider
 
@@ -50,6 +54,13 @@ set_loadpoint_plan:
   description: Charging plan only works in solar mode. The configured CO₂ limit of NaN g will be ignored during this period.
   fields:
     # Key of the field
+    config_entry_id:
+      name: evcc instance
+      description: Only needed when more than one evcc instance is configured
+      required: false
+      selector:
+        config_entry:
+          integration: evcc_intg
     startdate:
       name: Departure
       description: Please select a date in the future (seconds will be ignored)
@@ -78,4 +89,89 @@ set_loadpoint_plan:
           max: 200
           step: 1
           unit_of_measurement: "kWh"
+          mode: box
+
+del_vehicle_plan:
+  name: Delete a departure plan for a vehicle [SOC (%)]
+  description: Delete a existing Charging plan for a Vehicle
+  fields:
+    config_entry_id:
+      name: evcc instance
+      description: Only needed when more than one evcc instance is configured
+      required: false
+      selector:
+        config_entry:
+          integration: evcc_intg
+    vehicle:
+      name: Vehicle Name/ID
+      description: Select or enter vehicle name from your evcc configuration (vehicle_1 or db:7)
+      required: true
+      example: "db:7"
+      selector:
+        text:
+
+del_loadpoint_plan:
+  name: Delete a departure plan for a loadpoint [Energy (kWh)]
+  description: Delete a existing Charging plan for a Loadpoint
+  fields:
+    config_entry_id:
+      name: evcc instance
+      description: Only needed when more than one evcc instance is configured
+      required: false
+      selector:
+        config_entry:
+          integration: evcc_intg
+    loadpoint:
+      name: Loadpoint ID
+      description: A number starting from 1...n (where 1'st your first configured loadpoint)
+      required: true
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+
+activate_loadpoint:
+  name: Enable evcc loadpoint
+  description: Activate a previously deactivated loadpoint in your evcc configuration. This service restarts your evcc server after 5 seconds and then restarts this HA-evcc integration in Home Assistant after another 20 seconds.
+  fields:
+    config_entry_id:
+      name: evcc instance
+      description: Only needed when more than one evcc instance is configured
+      required: false
+      selector:
+        config_entry:
+          integration: evcc_intg
+    loadpoint:
+      name: Loadpoint ID
+      description: A number starting from 1...n (where 1'st your first configured loadpoint)
+      required: true
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+
+deactivate_loadpoint:
+  name: Disable evcc loadpoint
+  description: The selected loadpoint will be disabled in your evcc configuration. This service restarts your evcc server after 5 seconds and then restarts this HA-evcc integration in Home Assistant after another 20 seconds.
+  fields:
+    config_entry_id:
+      name: evcc instance
+      description: Only needed when more than one evcc instance is configured
+      required: false
+      selector:
+        config_entry:
+          integration: evcc_intg
+    loadpoint:
+      name: Loadpoint ID
+      description: A number starting from 1...n (where 1'st your first configured loadpoint)
+      required: true
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 10
           mode: box

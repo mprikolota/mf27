@@ -7,17 +7,33 @@
     },
     "step": {
       "user": {
-        "description": "Wenn Du Hilfe bei der Einrichtung benötigst, findest du sie hier: https://github.com/marq24/ha-evcc.\n-- --\n### Du musst die Addresse Deines EVCC-Servers angeben und nicht die von Deinem Home-Assistent Server!\n-- --\nJeder der seine Home-Assistent Addresse einträgt (weil er das vielleicht so auf YouTube gesehen hat) und sich dann bei mir wegen dem *Fehler* meldet, möge bitte wahlweise in die USA oder nach Russland auswandern (Nordkorea wäre auch noch 'ne Option)!\n-- --\nAn alle anderen: bitte entschuldigt diesen Rant \uD83E\uDD2E - Seit **Monaten** bekomme ich immer wieder die gleiche Support-Anfrage von der Generation TikTok.",
+        "descri_rant": "Wenn Du Hilfe bei der Einrichtung benötigst, findest du sie hier: {repo}.\n-- --\n### Du musst die IP-Addresse & Port Deines evcc-Servers angeben und nicht die IP & Port von Deinem Home-Assistent Server!\n-- --\nJeder der seine Home-Assistent Addresse einträgt (weil er das vielleicht so auf YouTube gesehen hat) und sich dann bei mir wegen dem *Fehler* meldet, möge bitte wahlweise in die USA oder nach Russland auswandern (Nordkorea wäre auch noch 'ne Option)!\n-- --\nAn alle anderen: bitte entschuldigt diesen Rant \uD83E\uDD2E - Seit **Monaten** bekomme ich immer wieder die gleiche Support-Anfrage von der Generation TikTok.",
+        "description": "Wenn Du Hilfe bei der Einrichtung benötigst, findest du sie hier: {repo}.\n-- --\n### Es wird eine evcc Server Installation benötigt\n-- --\nBevor Du diese Integration einrichten und verwenden kannst, musst Du __zuvor__ evcc selbst installiert haben!\nDies geht z.B. über die Installation des HA _evcc AddOn's_ oder aber die Installation von evcc in einen separaten Docker Container oder auf einem anderen Server in Deinem Netzwerk.\nBitte installiere die Integration nur dann, wenn Du die URL Deines evcc Servers kennst – also die URL die Du in Deinem Browser angibst, um das evcc Weboberfläche direkt zu erreichen.\n-- --\nDu musst hier also die IP-Addresse & Port Deines evcc Servers angeben (und nicht die IP & Port von Deinem Home-Assistent Server)!",
         "data": {
-          "host": "Deine lokale EVCC-Server Addresse (einschließlich des Ports)",
-          "use_websocket": "Websocket verwenden - Aktualisierungsintervall wird ignoriert",
-          "scan_interval": "Aktualisierungsintervall in Sekunden [min: 5sek]",
-          "include_evcc": "Allen Namen der Sensoren den Präfix '[evcc]' voranstellen"
+          "host": "Deine lokale evcc-Server Addresse (einschließlich des Ports)",
+          "password": "Admin Passwort für den evcc-Server (optional)",
+          "use_websocket": "WebSocket Verbindung verwenden",
+          "scan_interval": "Haupt-Aktualisierungsintervall in Sekunden [min: 5sek]",
+          "include_evcc": "Allen Namen der Sensoren den Präfix '[evcc]' voranstellen",
+          "extended_vehicle_data": "Erweiterte Fahrzeugdaten von der evcc Konfiguration abrufen",
+          "extended_meter_data": "Zählerdaten von der evcc Konfiguration abrufen",
+          "purge_all_devices": "Alle Geräte (Devices) Löschen und neu Erstellen"
+        },
+        "data_description": {
+          "use_websocket": "Die WebSocket Verbindung stellt sicher, dass die Sensoren mehr oder weniger sofort aktualisiert werden, sobald sich in Daten in evcc ändern. Wenn diese Option aktiviert ist, wird das Aktualisierungsintervall ignoriert.",
+          "scan_interval": "Wenn Du die WebSocket Verbindung aktiviert hast, ist das Haupt-Aktualisierungsintervall irrelevant.",
+          "password": "Die Angabe Deines evcc Admin-Passwort ist __optional__ und nur für erweiterte Features der Integration notwendig. Wenn Du Dir unsicher bist, lass dieses Feld bitte leer.\nDu kannst das Passwort auch jederzeit nachträglich hinzufügen, wenn Du feststellst, dass Du die erweiterten Funktionen der Integration verwendne möchtest (z.B. Neustart des evcc-Servers via HA).\n\nWenn Du Dein aktuelles Passwort __entfernen__ möchtest, dann mußt Du ein __LEERZEICHEN__ eingeben (sonst erkennt HA keine Änderung)!",
+          "extended_vehicle_data": "Erfordert Zugriff auf die evcc Konfigurations-API (Admin Passwort notwendig). Wenn aktiviert, sammelt die Integration zusätzliche Fahrzeugdaten wie Ladestatus, Reichweite, Kilometerstand oder Ladestand für jedes konfigurierte Fahrzeug.\nNormalerweise (ohne diese aktivierte Option) sind diese Informationen nur dann in der Integration verfügbar, wenn ein Fahrzeug an einen evcc Ladepunkt angeschlossen ist.\n\n**Warnung**: Der Abruf der erweiterten Fahrzeugdaten _kann_ dazu führen, das mit jedem Aktualisierungsinterval, evcc die Daten direkt von Deinem Fahrzeug abruft. Je nach Fahrzeug-Herstellers-API-Design [wie bei der _Hyundai Bluelink (EU)_] kann dies eine Entladung der 12V Batterie zur Folge haben. Ebenso kann ein mögliches API-Request-Limit schneller aufgebraucht sein (z.B. bei Testa). Also AugenAuf!",
+          "extended_vehicle_data_interval": "Wenn die Option '_Erweiterte Fahrzeugdaten von der evcc Konfiguration abrufen_' aktiviert ist, werden diese _zusätzlichen_ Fahrzeugdaten in dem eingestellten Interval aktualisiert. Bitte beachte auch die zusätzliche **Warnung** oben (Default-Wert: 3600 Sekunden = jede Stunde).",
+          "extended_meter_data": "Erfordert Zugriff auf die evcc Konfigurations-API (Admin Passwort notwendig). Wenn aktiviert, sammelt die Integration zusätzliche Zählerdaten wie Leistung, Energie, Phasenströme, Phasenspannungen oder Ladestand/Temperaturen für jeden konfigurierten Zähler.",
+          "extended_meter_data_interval": "Wenn die Option '_Zählerdaten von der evcc Konfiguration abrufen_' aktiviert ist, werden die erweiterte Zählerdaten in dem eingestellten Interval aktualisiert (Default-Wert: 3600 Sekunden = jede Stunde).",
+          "purge_all_devices": "Dies kann notwendig werden, wenn Du verwaiste Geräte (Einträge) bei Dir in HA hast. Diese Einstellung wird automatisch zurückgesetzt."
         }
       }
     },
     "error": {
-      "auth": "Unter dieser URL konnte Deine HA Instanz keinen EVCC-Server erreichen. **Bitte ließ doch noch einmal die Anleitung oben** Das Schwarze ist die Schrift!"
+      "auth": "Unter dieser URL konnte Deine HA Instanz keinen evcc-Server erreichen. **Bitte ließ doch noch einmal die Anleitung oben** Das Schwarze ist die Schrift!",
+      "pwd": "Das Admin-Passwort für den evcc-Server scheint nicht korrekt. Bitte überprüfe Deine Eingabe (oder lass dieses Feld leer, wenn Du Dir unsicher bist)."
     }
   },
   "services": {
@@ -25,19 +41,53 @@
       "name": "Abfahrt Ladeplanung für einen Ladepunkt erstellen [Energie (kWh)]",
       "description": "Ladeplanung ist nur im PV-Modus aktiv. Die eingestellte CO₂-Grenze von NaN g wird in diesem Zeitraum ignoriert.",
       "fields": {
+        "config_entry_id": {"name": "evcc Instanz", "description": "Nur nötig, wenn mehr als eine evcc Instanz eingerichtet ist"},
         "startdate": {"name": "Abfahrt", "description": "Bitte gib das Datum und die Uhrzeit Deiner geplanten Abreise an (die Sekunden werden ignoriert)"},
         "loadpoint": {"name": "Ladepunkt ID", "description": "Eine Zahl beginnend mit 1...n (wobei 1 Dein erster konfigurierter Ladepunkt ist)"},
         "energy": {"name": "Ladeziel", "description": "Ziel Energiemenge"}
       }
     },
     "set_vehicle_plan": {
-      "name": "Abfahrt Ladeplanung für einen am Ladepunkt verbundens Fahrzeug erstellen [SOC (%)]",
+      "name": "Abfahrt Ladeplanung für ein Fahrzeug erstellen [SOC (%)]",
       "description": "Ladeplanung ist nur im PV-Modus aktiv. Die eingestellte CO₂-Grenze von NaN g wird in diesem Zeitraum ignoriert.",
       "fields": {
+        "config_entry_id": {"name": "evcc Instanz", "description": "Nur nötig, wenn mehr als eine evcc Instanz eingerichtet ist"},
         "startdate": {"name": "Abfahrt", "description": "Bitte gib das Datum und die Uhrzeit Deiner geplanten Abreise an (die Sekunden werden ignoriert)"},
-        "loadpoint": {"name": "Ladepunkt ID", "description": "Eine Zahl beginnend mit 1...n (wobei 1 Dein erster konfigurierter Ladepunkt ist)"},
+        "vehicle": {"name": "Fahrzeugname/ID", "description": "Gib den Fahrzeugnamen aus Deiner evcc Konfiguration ein (z.B.: vehicle_1 oder db:7)"},
         "soc": {"name": "Ladeziel", "description": "Ziel Ladezustand (SOC)"},
-        "precondition": {"name": "Batterie Vorkonditionierung", "description": "Dauer der Batterie Vorkonditionierung in Sekunden (z.b: 3600 Sekunden für eine Stunden)"}
+        "precondition": {"name": "Batterie Vorkonditionierung", "description": "Dauer der Batterie Vorkonditionierung in Sekunden (900s = 15min, 1200s = 20min, etc.)"}
+      }
+    },
+    "del_loadpoint_plan": {
+      "name": "Abfahrt Ladeplanung für einen Ladepunkt löschen [Energie (kWh)]",
+      "description": "Löschen der Energie-basierten Ladeplanung für ein Ladepunkt",
+      "fields": {
+        "config_entry_id": {"name": "evcc Instanz", "description": "Nur nötig, wenn mehr als eine evcc Instanz eingerichtet ist"},
+        "loadpoint": {"name": "Ladepunkt ID", "description": "Eine Zahl beginnend mit 1...n (wobei 1 Dein erster konfigurierter Ladepunkt ist)"}
+      }
+    },
+    "del_vehicle_plan": {
+      "name": "Abfahrt Ladeplanung für ein Fahrzeug löschen [SOC (%)]",
+      "description": "Löschen der SOC-basierten Ladeplanung für eine Fahrzeug",
+      "fields": {
+        "config_entry_id": {"name": "evcc Instanz", "description": "Nur nötig, wenn mehr als eine evcc Instanz eingerichtet ist"},
+        "vehicle": {"name": "Fahrzeugname/ID", "description": "Gib den Fahrzeugnamen aus Deiner evcc Konfiguration ein (z.B.: vehicle_1 oder db:7)"}
+      }
+    },
+    "activate_loadpoint": {
+      "name": "Aktiviert einen Ladepunkt in Deiner evcc Konfiguration",
+      "description": "Aktiviert einen zuvor deaktivierten Ladepunkt in der evcc-Konfiguration. Dieser Service startet nach 5 Sekunden Deinen evcc-Server und nach weiteren 20 Sekunden diese HA-evcc Integration in HomeAssistant neu.",
+      "fields": {
+        "config_entry_id": {"name": "evcc Instanz", "description": "Nur nötig, wenn mehr als eine evcc Instanz eingerichtet ist"},
+        "loadpoint": {"name": "Ladepunkt ID", "description": "Eine Zahl beginnend mit 1...n (wobei 1 Dein erster konfigurierter Ladepunkt ist)"}
+      }
+    },
+    "deactivate_loadpoint": {
+      "name": "Deaktiviert einen Ladepunkt in Deiner evcc Konfiguration",
+      "description": "Der ausgewählte Ladepunkt wird in Deiner evcc-Konfiguration deaktiviert. Dieser Service startet nach 5 Sekunden Deinen evcc-Server und nach weiteren 20 Sekunden diese HA-evcc Integration in HomeAssistant neu.",
+      "fields": {
+        "config_entry_id": {"name": "evcc Instanz", "description": "Nur nötig, wenn mehr als eine evcc Instanz eingerichtet ist"},
+        "loadpoint": {"name": "Ladepunkt ID", "description": "Eine Zahl beginnend mit 1...n (wobei 1 Dein erster konfigurierter Ladepunkt ist)"}
       }
     }
   },
@@ -46,19 +96,29 @@
       "charging": {"name": "Lädt"},
       "connected": {"name": "Verbunden"},
       "enabled": {"name": "Aktiviert"},
+      "disabled_in_config": {"name": "Deaktiviert in evcc Konfiguration",
+        "state": {
+          "on": "Ja",
+          "off": "Nein"
+        }},
       "smartcostactive": {"name": "Smartes Netzladen"},
+      "smartfeedinpriorityactive": {"name": "Smarte Einspeisegrenze"},
       "vehicledetectionactive": {"name": "Fahrzeugerkennung"},
       "batterygridchargeactive": {"name": "Hausbatterie: Netzladen"},
       "vehicleclimateractive": {"name": "Fahrzeug Klimatisierung"},
       "vehiclewelcomeactive": {"name": "Fahrzeug Willkommensfunktion"},
       "planactive": {"name": "Plan aktiviert"},
-      "planactivealt": {"name": "Plan aktiviert (alt)"}
+      "planactivealt": {"name": "Plan aktiviert (alt)"},
+      "circuits_dimmed": {"name": "Lastmanagement Begrenzung"},
+      "circuits_curtailed": {"name": "Lastmanagement 'gekürzt'"}
     },
     "button": {
+      "evcc_shutdown": {"name": "Server stoppen"},
       "vehicleplansdelete": {"name": "Ladeplanung: Abfahrt löschen (Fahrzeug/SOC)"},
       "plandelete": {"name": "Ladeplanung: Abfahrt löschen (Ladepunkt/Energie)"},
       "detectvehicle": {"name": "Fahrzeugerkennung starten"},
-      "smartcostlimit": {"name": "@@@ Limit entfernen"}
+      "smartcostlimit": {"name": "@@@ Limit entfernen"},
+      "smartfeedinprioritylimit": {"name": "@@@ Einspeisegrenze entfernen"}
     },
     "number": {
       "limitsoc": {"name": "Standard Ladelimit (SOC)"},
@@ -68,11 +128,26 @@
       "residualpower": {"name": "Restleistung"},
       "smartcostlimit_co2": {"name": "CO₂ Limit ≤"},
       "smartcostlimit": {"name": "@@@ Limit ≤"},
+      "smartfeedinprioritylimit_co2": {"name": "CO₂ Einspeisegrenze ≤"},
+      "smartfeedinprioritylimit": {"name": "@@@ Einspeisegrenze ≤"},
       "batterygridchargelimit": {"name": "Hausbatterie: Netzladen @@@ Limit ≤"},
       "enabledelay": {"name": "Verzögerung Aktivierung"},
-      "disabledelay": {"name": "Verzögerung Deaktivierung"}
+      "disabledelay": {"name": "Verzögerung Deaktivierung"},
+      "priority": {"name": "Priorität"},
+      "solarshare": {"name": "Sonnenanteil (Solarüberschuss)"}
     },
     "select": {
+      "batterymode": {
+        "name": "Batterie Modus (Auto-reset nach 60 sek)",
+        "state": {
+          "null": "löschen",
+          "unknown": "unbekannt",
+          "normal": "normal",
+          "hold": "entladen sperren",
+          "charge": "laden",
+          "holdcharge": "laden sperren"
+        }
+      },
       "prioritysoc": {
         "name": "Hausbatterie: Haus hat Priorität",
         "state": {
@@ -150,6 +225,32 @@
           "0": "nur mit genug PV-Überschuss laden"
         }
       },
+      "batteryboostlimit": {
+        "name": "Schnell aus Hausbatterie laden Limit",
+        "state": {
+          "0": "bis zur Vollentladung",
+          "5": "bis 5 %",
+          "10": "bis 10 %",
+          "15": "bis 15 %",
+          "20": "bis 20 %",
+          "25": "bis 25 %",
+          "30": "bis 30 %",
+          "35": "bis 35 %",
+          "40": "bis 40 %",
+          "45": "bis 45 %",
+          "50": "bis 50 %",
+          "55": "bis 55 %",
+          "60": "bis 60 %",
+          "65": "bis 65 %",
+          "70": "bis 70 %",
+          "75": "bis 75 %",
+          "80": "bis 80 %",
+          "85": "bis 85 %",
+          "90": "bis 90 %",
+          "95": "bis 95 %",
+          "100": "deaktiviert"
+        }
+      },
       "vehiclename": {
         "name": "Fahrzeug",
         "state": {
@@ -166,9 +267,18 @@
         "name": "Modus",
         "state": {
           "off": "Aus",
+          "smart": "Smart",
+          "now": "Schnell",
           "pv": "PV",
-          "minpv": "Min+PV",
-          "now": "Schnell"
+          "minpv": "Min+PV"
+        }
+      },
+      "alwayscharge":{
+        "name": "Mit min. laden \u267e\ufe0f",
+        "state": {
+          "off": "Aus",
+          "on": "Ein",
+          "once": "Einmalig"
         }
       },
       "phasesconfigured": {
@@ -187,13 +297,27 @@
         }
       },
       "mincurrent": {"name": "Min. Ladestrom"},
-      "maxcurrent": {"name": "Max. Ladestrom"}
+      "maxcurrent": {"name": "Max. Ladestrom"},
+      "planstrategyprecondition": {
+        "name": "Ladeplanung: Spätes Laden",
+        "state": {
+          "0": "Nein",
+          "900": "15 Minuten",
+          "1800": "30 Minuten",
+          "3600": "1 Stunde",
+          "7200": "2 Stunden",
+          "604800": "Alles"
+        }
+      }
     },
     "sensor": {
       "chargecurrent": {"name": "Ladestrom"},
       "chargecurrents_0": {"name": "Ladestrom P1"},
       "chargecurrents_1": {"name": "Ladestrom P2"},
       "chargecurrents_2": {"name": "Ladestrom P3"},
+      "chargevoltages_0": {"name": "Ladespannung P1"},
+      "chargevoltages_1": {"name": "Ladespannung P2"},
+      "chargevoltages_2": {"name": "Ladespannung P3"},
       "chargeduration": {"name": "Ladedauer"},
       "chargeremainingduration": {"name": "Laderestzeit"},
       "chargepower": {"name": "Ladeleistung"},
@@ -204,6 +328,7 @@
       "connectedduration": {"name": "Angeschlossen seit"},
 
       "effectivelimitsoc": {"name": "Effektives Ladelimit (SOC)"},
+      "vehiclelimitsoc": {"name": "Fahrzeug Ladelimit"},
 
       "phaseaction": {"name": "Phasen Aktivität [CODE]"},
       "phaseaction_value": {"name": "Phasen Aktivität"},
@@ -233,6 +358,16 @@
 
       "auxpower": {"name": "Leistung AUX"},
       "batterycapacity": {"name": "Batterie Kapazität"},
+      "batteryenergy": {"name": "Batterie Entlade-Energie"},
+      "battery_0_energy": {"name": "Batterie 1 Entlade-Energie"},
+      "battery_1_energy": {"name": "Batterie 2 Entlade-Energie"},
+      "battery_2_energy": {"name": "Batterie 3 Entlade-Energie"},
+      "battery_3_energy": {"name": "Batterie 4 Entlade-Energie"},
+      "batteryreturnenergy": {"name": "Batterie Lade-Energie"},
+      "battery_0_returnenergy": {"name": "Batterie 1 Lade-Energie"},
+      "battery_1_returnenergy": {"name": "Batterie 2 Lade-Energie"},
+      "battery_2_returnenergy": {"name": "Batterie 3 Lade-Energie"},
+      "battery_3_returnenergy": {"name": "Batterie 4 Lade-Energie"},
       "batterymode": {"name": "Batterie Modus [CODE]"},
       "batterymode_value": {"name": "Batterie Modus"},
       "batterypower": {"name": "Leistung Batterie"},
@@ -245,10 +380,12 @@
       "battery_1_soc": {"name": "Batterie Ladezustand 2"},
       "battery_2_soc": {"name": "Batterie Ladezustand 3"},
       "battery_3_soc": {"name": "Batterie Ladezustand 4"},
-      "gridcurrents_0": {"name": "Netz Phase 1"},
-      "gridcurrents_1": {"name": "Netz Phase 2"},
-      "gridcurrents_2": {"name": "Netz Phase 3"},
+      "gridcurrents_0": {"name": "Netzstrom P1"},
+      "gridcurrents_1": {"name": "Netzstrom P2"},
+      "gridcurrents_2": {"name": "Netzstrom P3"},
       "gridpower": {"name": "Leistung Netz"},
+      "gridenergy": {"name": "Netzbezug"},
+      "gridreturnenergy": {"name": "Einspeisung"},
       "homepower": {"name": "Leistung Heim"},
       "pvpower": {"name": "Leistung PV"},
       "pv_0_power": {"name": "Leistung PV 1"},
@@ -261,42 +398,100 @@
       "pv_2_energy": {"name": "Energie PV 3"},
       "pv_3_energy": {"name": "Energie PV 4"},
 
-      "tariffgrid": {"name": "Kosten Netz"},
-      "tariffpricehome": {"name": "Kosten Verbrauch"},
+      "tariffgrid":           {"name": "Kosten Netz [Standort]"},
+      "tariffpricehome":      {"name": "Kosten Verbrauch [Standort]"},
+      "tariffco2":            {"name": "Kosten CO² [Standort]"},
+      "tariffco2home":        {"name": "Kosten CO² Verbrauch [Standort]"},
+      "tariffco2loadpoints":  {"name": "Kosten CO² Ladepunkte [Standort]"},
+      "tarifffeedin":         {"name": "Kosten Einspeisung [Standort]"},
+      "tariffpriceloadpoints":{"name": "Kosten Ladepunkte [Standort]"},
+      "tariffsolar":          {"name": "Solar Prognose [Standort]"},
 
       "stattotalsolarpercentage": {"name": "Statistik: gesamt Sonnenenergie"},
+      "stattotalsolarkwhtemplate": {"name": "Statistik: gesamt Solar-kWh"},
       "stattotalchargedkwh": {"name": "Statistik: gesamt Ladeenergie"},
       "stattotalavgprice": {"name": "Statistik: gesamt Ø Preis"},
       "stattotalavgco2": {"name": "Statistik: gesamt Ø CO₂"},
       "statthisyearsolarpercentage": {"name": "Statistik: dieses Jahr Sonnenenergie"},
+      "statthisyearsolarkwhtemplate": {"name": "Statistik: dieses Jahr Solar-kWh"},
       "statthisyearchargedkwh": {"name": "Statistik: dieses Jahr Ladeenergie"},
       "statthisyearavgprice": {"name": "Statistik: dieses Jahr Ø Preis"},
       "statthisyearavgco2": {"name": "Statistik: dieses Jahr Ø CO₂"},
       "stat365solarpercentage": {"name": "Statistik: letzten 365 Tage Sonnenenergie"},
+      "stat365solarkwhtemplate": {"name": "Statistik: letzten 365 Tage Solar-kWh"},
       "stat365chargedkwh": {"name": "Statistik: letzten 365 Tage Ladeenergie"},
       "stat365avgprice": {"name": "Statistik: letzten 365 Tage Ø Preis"},
       "stat365avgco2": {"name": "Statistik: letzten 365 Tage Ø CO₂"},
       "stat30solarpercentage": {"name": "Statistik: letzten 30 Tage Sonnenenergie"},
+      "stat30solarkwhtemplate": {"name": "Statistik: letzten 30 Tage Solar-kWh"},
       "stat30chargedkwh": {"name": "Statistik: letzten 30 Tage Ladeenergie"},
       "stat30avgprice": {"name": "Statistik: letzten 30 Tage Ø Preis"},
       "stat30avgco2": {"name": "Statistik: letzten 30 Tage Ø CO₂"},
 
       "tariff_api_solar": {"name": "Solar Prognose [Tariff-API]"},
-      "tariff_api_grid": {"name": "Strom Tarife [Tariff-API]"},
+      "tariff_api_grid": {"name": "Stromtarife [Tariff-API]"},
+      "tariff_api_feedin": {"name": "Einspeisetarife [Tariff-API]"},
+      "tariff_api_planner": {"name": "Planertarife [Tariff-API]"},
       "forecast_solar": {"name": "Solar Prognose"},
-      "forecast_grid": {"name": "Strom Tarife"},
+      "forecast_grid": {"name": "Stromtarife"},
+      "forecast_feedin": {"name": "Einspeisetarife"},
+      "forecast_planner": {"name": "Planertarife"},
 
       "pvaction": {"name": "PV Aktivität [CODE]"},
       "pvaction_value": {"name": "PV Aktivität"},
       "pvremaining": {"name": "PV verbleibend"},
 
       "charging_sessions": {"name": "Ladevorgänge"},
-      "charging_sessions_vehicles": {"name": "Ladevorgänge je Fahrzeug"},
-      "charging_sessions_loadpoints": {"name": "Ladevorgänge je Ladepunkt"}
+      "charging_sessions_vehicles": {"name": "Ladevorgänge: Anzahl Fahrzeuge"},
+      "charging_sessions_vehicle_cost": {"name": "Ladevorgänge: Kosten [Fzg.]"},
+      "charging_sessions_vehicle_chargedenergy": {"name": "Ladevorgänge: Energie [Fzg.]"},
+      "charging_sessions_vehicle_chargeduration": {"name": "Ladevorgänge: Dauer [Fzg.]"},
+      "charging_sessions_loadpoints": {"name": "Ladevorgänge: Anzahl Ladepunkte"},
+      "charging_sessions_loadpoint_cost": {"name": "Ladevorgänge: Kosten [LP]"},
+      "charging_sessions_loadpoint_chargedenergy": {"name": "Ladevorgänge: Energie [LP]"},
+      "charging_sessions_loadpoint_chargeduration": {"name": "Ladevorgänge: Dauer [LP]"},
+
+      "circuits_power": {"name": "Lastmanagement Leistung"},
+      "circuits_current": {"name": "Lastmanagement Strom"},
+
+      "configvehicle_soc": {"name": "Ladestand"},
+      "configvehicle_limitsoc": {"name": "Ladelimit"},
+      "configvehicle_odometer": {"name": "Kilometerstand"},
+      "configvehicle_range": {"name": "Reichweite"},
+
+      "configmeter_power": {"name": "Leistung"},
+      "configmeter_energy": {"name": "Bezug"},
+      "configmeter_return_energy": {"name": "Einspeisung"},
+      "configmeter_soc": {"name": "Ladestand"},
+      "configmeter_temp": {"name": "Temperatur"},
+      "configmeter_phasecurrents_0": {"name": "Strom P1"},
+      "configmeter_phasecurrents_1": {"name": "Strom P2"},
+      "configmeter_phasecurrents_2": {"name": "Strom P3"},
+      "configmeter_phasevoltages_0": {"name": "Spannung P1"},
+      "configmeter_phasevoltages_1": {"name": "Spannung P2"},
+      "configmeter_phasevoltages_2": {"name": "Spannung P3"},
+      "configmeter_phasepowers_0": {"name": "Leistung P1"},
+      "configmeter_phasepowers_1": {"name": "Leistung P2"},
+      "configmeter_phasepowers_2": {"name": "Leistung P3"}
     },
     "switch": {
       "batterydischargecontrol": {"name": "Hausbatterie: Entladesperre"},
-      "batteryboost": {"name": "Schnell aus Hausbatterie laden."}
+      "batteryboost": {"name": "Schnell aus Hausbatterie laden."},
+      "planstrategycontinuous": {"name": "Ladeplanung: Optimierung",
+        "state": {
+          "on": "Kontinuierlich",
+          "off": "Günstigste"
+        }
+      },
+      "repeating_plan_2": {"name": "Ladeplan 2 (wiederholend)"},
+      "repeating_plan_3": {"name": "Ladeplan 3 (wiederholend)"},
+      "repeating_plan_4": {"name": "Ladeplan 4 (wiederholend)"},
+      "repeating_plan_5": {"name": "Ladeplan 5 (wiederholend)"},
+      "repeating_plan_6": {"name": "Ladeplan 6 (wiederholend)"},
+      "repeating_plan_7": {"name": "Ladeplan 7 (wiederholend)"},
+      "repeating_plan_8": {"name": "Ladeplan 8 (wiederholend)"},
+      "repeating_plan_9": {"name": "Ladeplan 9 (wiederholend)"},
+      "repeating_plan_10": {"name": "Ladeplan 10 (wiederholend)"}
     }
   }
 }

@@ -1,0 +1,21 @@
+title: Energy Management
+path: energy-management
+icon: mdi:lightning-bolt
+type: vertical-stack
+cards:
+  - type: entities
+    title: "Tibber Price"
+    entities:
+      - entity: sensor.electricity_price_mf27
+        name: "Current Price"
+      - type: markdown
+        content: >-
+          **Daily avg:** {{ state_attr('sensor.electricity_price_mf27', 'avg_price') }} EUR/kWh
+
+  - type: entities
+    title: "Charger Status"
+    entities:
+      - entity: switch.smart_plug_2212092775568151080548e1e9b27a77_outlet
+        name: "Soul Charger"
+      - entity: switch.smart_plug_1908213466478425185548e1e9022289_outlet
+        name: "Niro Charger"

@@ -1,0 +1,37 @@
+- trigger:
+    - trigger: time_pattern
+      hours: /1
+    - trigger: homeassistant
+      event: start
+  action:
+    - action: tibber.get_prices
+      data:
+        start: "{{ today_at('00:00') }}"
+        end: "{{ today_at('00:00') + timedelta(days=2) }}"
+      response_variable: tibber_response
+  sensor:
+    - name: "Tibber Price Forecast"
+      unique_id: tibber_price_forecast
+      unit_of_measurement: "EUR/kWh"
+      state: >
+        {% set home_data = tibber_response.prices.MF27 if tibber_response is defined and 'prices' in tibber_response and 'MF27' in tibber_response.prices else [] %}
+        {{ home_data | map(attribute='price') | list | first | default(0) }}
+      attributes:
+        today: >
+          {% set home_data = tibber_response.prices.MF27 if tibber_response is defined and 'prices' in tibber_response and 'MF27' in tibber_response.prices else [] %}
+          {% set today_str = now().strftime('%Y-%m-%d') %}
+          {% set ns = namespace(items=[]) %}
+          {% for item in home_data if today_str in item.start_time %}
+            {% set ns.items = ns.items + [item.price] %}
+          {% endfor %}
+          {{ ns.items }}
+        tomorrow: >
+          {% set home_data = tibber_response.prices.MF27 if tibber_response is defined and 'prices' in tibber_response and 'MF27' in tibber_response.prices else [] %}
+          {% set tomorrow_str = (now() + timedelta(days=1)).strftime('%Y-%m-%d') %}
+          {% set ns = namespace(items=[]) %}
+          {% for item in home_data if tomorrow_str in item.start_time %}
+            {% set ns.items = ns.items + [item.price] %}
+          {% endfor %}
+          {{ ns.items }}
+        friendly_name: "Tibber Price Forecast"
+        icon: mdi:chart-line
