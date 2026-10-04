@@ -1,0 +1,86 @@
+# OpenCode decision notes
+#
+# Decisions and constraints about this Home Assistant installation, recorded by
+# the OpenCode add-on only when you approve them. OpenCode reads a short digest
+# of the active notes at the start of every session.
+#
+# Safe to edit or delete by hand. Keep the shape below; OpenCode refuses to add
+# notes while the file cannot be parsed, so nothing is silently overwritten.
+#
+# Set a note's status to "superseded" (or delete it) to drop it from the digest.
+# Add "pin: true" to a note to keep it in the digest when older notes no longer
+# fit — use it for the decisions that must never be reversed by accident.
+
+version: 1
+notes:
+  - id: 2026-10-03-charger-automation-uses-dynamic
+    date: 2026-10-03
+    title: Charger automation uses dynamic coefficients
+    decision: The Tibber price-based charger control automation uses input_number helpers for
+      dynamic coefficients instead of hardcoded values. Soul Charger coefficient defaults
+      to 0.9, Niro Charger coefficient defaults to 0.8.
+    rationale: Allows on-the-fly adjustment of price thresholds via dashboard sliders without
+      editing automation YAML.
+    entities:
+      - automation.tibber_price_control_soul_niro_sockets
+      - input_number.soul_charger_coefficient
+      - input_number.niro_charger_coefficient
+    files:
+      - automations.yaml
+      - configuration.yaml
+    integrations:
+      - input_number
+    status: active
+  - id: 2026-10-03-solax-modbus-installed-but-not
+    date: 2026-10-03
+    title: solax_modbus installed but not configured
+    decision: The SolaX Inverter Modbus integration is installed but not yet configured. The
+      inverter dongle IP is 192.168.179.37, port 502.
+    rationale: User wants to configure it later. Network connectivity to the dongle needs to
+      be verified first.
+    entities:
+      - update.solax_inverter_modbus_update
+    files:
+      - configuration.yaml
+    integrations:
+      - solax_modbus
+    status: active
+  - id: 2026-10-03-tibber-prices-custom-integration
+    date: 2026-10-03
+    title: tibber_prices custom integration installed
+    decision: The hass.tibber_prices custom integration is installed and configured. It
+      provides advanced charting, price analysis, and automation blueprints beyond the
+      standard Tibber integration.
+    rationale: Provides get_apexcharts_yaml action for dynamic rolling window charts,
+      chart_metadata sensor for Y-axis scaling, and advanced price analysis sensors.
+    entities:
+      - sensor.mf27_chart_metadata
+      - binary_sensor.mf27_tibber_api_connection
+    files:
+      - configuration.yaml
+    integrations:
+      - tibber_prices
+    status: active
+  - id: 2026-10-03-tibber-graph-integration-removed
+    date: 2026-10-03
+    title: tibber-graph integration removed
+    decision: The tibber_graph custom integration was removed from configuration because it
+      required matplotlib which could not be installed in the HA container.
+    rationale: The integration failed to load due to missing matplotlib dependency. The system
+      Python (3.13) and HA Python (3.14) are separate environments, making installation
+      difficult.
+    files:
+      - configuration.yaml
+    integrations:
+      - tibber_graph
+    status: active
+  - id: 2026-10-03-energy-management-dashboard-created
+    date: 2026-10-03
+    title: Energy management dashboard created
+    decision: An Energy Management dashboard exists as a storage-mode dashboard with sections
+      for price trends, charger controls, and price timeline.
+    rationale: Provides centralized monitoring and control for Tibber prices, charger sockets,
+      and automation toggles.
+    files:
+      - lovelace/dashboards/energy-management.yaml
+    status: active
