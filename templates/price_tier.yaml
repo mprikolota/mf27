@@ -1,0 +1,27 @@
+- sensor:
+    - name: "Current Price Tier"
+      unique_id: mf27_current_price_tier
+      icon: mdi:cash-clock
+      state: >
+        {% set level = state_attr('sensor.mf27_current_electricity_price', 'today')[now().hour].level %}
+        {% if level in ['VERY_CHEAP', 'CHEAP'] %}LOW
+        {% elif level in ['EXPENSIVE', 'VERY_EXPENSIVE'] %}HIGH
+        {% else %}NORMAL{% endif %}
+
+    - name: "Next Price Tier"
+      unique_id: mf27_next_price_tier
+      icon: mdi:cash-fast
+      state: >
+        {% set next_hr = now().hour + 1 %}
+        {% if next_hr < 24 %}
+          {% set level = state_attr('sensor.mf27_current_electricity_price', 'today')[next_hr].level %}
+        {% elif state_attr('sensor.mf27_current_electricity_price', 'tomorrow') %}
+          {% set level = state_attr('sensor.mf27_current_electricity_price', 'tomorrow')[0].level %}
+        {% else %}
+          UNKNOWN
+        {% endif %}
+
+        {% if level in ['VERY_CHEAP', 'CHEAP'] %}LOW
+        {% elif level in ['EXPENSIVE', 'VERY_EXPENSIVE'] %}HIGH
+        {% elif level == 'NORMAL' %}NORMAL
+        {% else %}UNKNOWN{% endif %}

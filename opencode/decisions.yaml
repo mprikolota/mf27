@@ -84,3 +84,24 @@ notes:
     files:
       - lovelace/dashboards/energy-management.yaml
     status: active
+  - id: 2026-10-29-solix-home-preset-is-price-driven-solar
+    date: 2026-10-29
+    title: Solix home preset is price-driven; solar-based preset automation stays off
+    decision: The Solarbank 2 system load preset
+      (number.solarbank_2_e1600_pro_system_output_preset) is driven only by Tibber price
+      level via automation solix_preset_price_based (300/200/100/0/0 W). The solar-based
+      automation solix_preset_auto must stay disabled; both write the same preset.
+    rationale: Two automations writing one setting overwrite each other. Price-based control
+      was chosen deliberately, with conservative values (max 300 W) and no SOC guard
+      because the station already enforces discharge_lower_limit (soc_min, currently 10%).
+    entities:
+      - number.solarbank_2_e1600_pro_system_output_preset
+      - automation.solix_preset_price_based
+      - automation.solix_auto_adjust_home_preset_based_on_solar_power
+      - sensor.mf27_current_price_level
+    files:
+      - automations.yaml
+    integrations:
+      - anker_solix
+      - tibber_prices
+    status: active
