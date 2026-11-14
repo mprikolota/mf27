@@ -19,7 +19,7 @@ from homeassistant.const import (
 )
 from homeassistant.helpers.entity import EntityCategory  # type: ignore[attr-defined]  # HA stubs incomplete
 
-from custom_components.solax_modbus.const import (  # type: ignore[attr-defined]  # UnitOfReactivePower conditional import
+from custom_components.solax_modbus.const import (
     CONF_READ_DCB,
     CONF_READ_EPS,
     CONF_READ_PM,
@@ -47,7 +47,6 @@ from custom_components.solax_modbus.const import (  # type: ignore[attr-defined]
     base_battery_config,
     plugin_base,
     value_function_2byte_timestamp,
-    value_function_disabled_enabled,
     value_function_rtc_ymd,
 )
 
@@ -357,6 +356,7 @@ BUTTON_TYPES = [
         key="IV_curve_scan",
         register=0x1027,
         command=1,
+        write_method=WRITE_MULTISINGLE_MODBUS,
         icon="mdi:chart-bell-curve",
         allowedtypes=HYBRID,
     ),
@@ -3360,7 +3360,10 @@ SENSOR_TYPES: list[SofarModbusSensorEntityDescription] = [
         name="Battery Active Control",
         key="battery_active_control",
         register=0x102B,
-        scale=value_function_disabled_enabled,
+        scale={
+            0: "Disabled",
+            1: "Enabled",
+        },
         entity_registry_enabled_default=False,
         allowedtypes=HYBRID,
     ),
@@ -3368,7 +3371,10 @@ SENSOR_TYPES: list[SofarModbusSensorEntityDescription] = [
         name="Parallel Control",
         key="parallel_control",
         register=0x1035,
-        scale=value_function_disabled_enabled,
+        scale={
+            0: "Disabled",
+            1: "Enabled",
+        },
         allowedtypes=HYBRID | PV | X3 | PM,
     ),
     SofarModbusSensorEntityDescription(

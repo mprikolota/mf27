@@ -26,6 +26,7 @@
                 "smartmeter_energy": "Statistiques énergétiques du compteur intelligent",
                 "smartplug": "Prises intelligentes",
                 "smartplug_energy": "Statistiques énergétiques des prises intelligentes",
+                "pps_energy": "Statistiques énergétiques du PPS",
                 "hes": "Systèmes énergétiques domestiques (HES)",
                 "hes_energy": "Statistiques énergétiques du HES",
                 "hes_avg_power": "⌀-puissance du HES",
@@ -439,6 +440,36 @@
                     "off": "Inactif"
                 }
             },
+            "device_problem": {
+                "name": "État de l'appareil",
+                "state": {
+                    "on": "Problème",
+                    "off": "Ok"
+                },
+                "state_attributes": {
+                    "over_temperature": {
+                        "name": "Surchauffe"
+                    },
+                    "usba_undervoltage": {
+                        "name": "USB-A sous-tension"
+                    },
+                    "usba_fault": {
+                        "name": "USB-A défaillance"
+                    },
+                    "usbc_1_fault": {
+                        "name": "USB-C1 défaillance"
+                    },
+                    "usbc_2_fault": {
+                        "name": "USB-C2 défaillance"
+                    },
+                    "usbc_3_fault": {
+                        "name": "USB-C3 défaillance"
+                    },
+                    "usbc_4_fault": {
+                        "name": "USB-C4 défaillance"
+                    }
+                }
+            },
             "protection_status": {
                 "name": "Protection anti-tempête",
                 "state": {
@@ -787,6 +818,13 @@
                     "blinking": "Clignement"
                 }
             },
+            "ac_light_mode": {
+                "name": "AC LED mode",
+                "state": {
+                    "normal": "Normal",
+                    "sleep": "Sommeil"
+                }
+            },
             "display_timeout": {
                 "name": "Délai d'affichage"
             },
@@ -797,6 +835,22 @@
                     "low": "Faible",
                     "medium": "Moyen",
                     "high": "Lumineux"
+                }
+            },
+            "display_brightness": {
+                "name": "Luminosité d'affichage"
+            },
+            "display_night_brightness": {
+                "name": "Luminosité d'affichage la nuit"
+            },
+            "display_language": {
+                "name": "Langue d'affichage",
+                "state": {
+                    "english": "English",
+                    "chinese": "中文",
+                    "french": "Français",
+                    "german": "Deutsch",
+                    "japanese": "日本語"
                 }
             },
             "ac_output_mode": {
@@ -926,6 +980,10 @@
                     "custom-3": "Personnalisé-3",
                     "custom-4": "Personnalisé-4",
                     "custom-5": "Personnalisé-5",
+                    "smart_dynamic": "Smart Dynamic",
+                    "high_power_1": "Mode haute puissance 1",
+                    "high_power_2": "Mode haute puissance 2",
+                    "high_power_3": "Mode haute puissance 3",
                     "unknown": "Inconnu"
                 },
                 "state_attributes": {
@@ -1216,7 +1274,20 @@
                 "name": "Puissance d'entrée CA",
                 "state_attributes": {
                     "ac_input_plug_status": {
-                        "name": "État de la prise"
+                        "name": "État de la prise CA",
+                        "state": {
+                            "disconnected": "Déconnecté",
+                            "connected": "Connecté",
+                            "unknown": "Inconnu"
+                        }
+                    },
+                    "ac_input_status": {
+                        "name": "AC input status",
+                        "state": {
+                            "inactive": "Inactif",
+                            "active": "Actif",
+                            "unknown": "Inconnu"
+                        }
                     }
                 }
             },
@@ -1447,6 +1518,20 @@
                     }
                 }
             },
+            "ac_charging_status": {
+                "name": "État de charge CA",
+                "state": {
+                    "inactive": "Inactif",
+                    "charging": "Recharge",
+                    "discharging": "Décharge",
+                    "unknown": "Inconnu"
+                },
+                "state_attributes": {
+                    "status": {
+                        "name": "Code d'état"
+                    }
+                }
+            },
             "plant_status": {
                 "name": "État de la centrale électrique",
                 "state": {
@@ -1492,11 +1577,14 @@
                     "status": {
                         "name": "Code d'état"
                     },
-                    "auto_backup_start": {
-                        "name": "Démarrage automatique"
+                    "backup_start": {
+                        "name": "Démarrage de recharge de secours"
                     },
-                    "auto_backup_end": {
-                        "name": "Fin automatique"
+                    "backup_end": {
+                        "name": "Fin de recharge de secours"
+                    },
+                    "backup_charge_time": {
+                        "name": "Temps de recharge de secours"
                     }
                 }
             },
@@ -2149,6 +2237,72 @@
                     }
                 }
             },
+            "daily_import_energy": {
+                "name": "Énergie réseau journalière",
+                "state_attributes": {
+                    "date": {
+                        "name": "Date"
+                    },
+                    "last_period": {
+                        "name": "Dernière période"
+                    }
+                }
+            },
+            "daily_export_energy": {
+                "name": "Exportation journalière du réseau",
+                "state_attributes": {
+                    "date": {
+                        "name": "Date"
+                    },
+                    "last_period": {
+                        "name": "Dernière période"
+                    }
+                }
+            },
+            "daily_ac_consumed_energy": {
+                "name": "Énergie CA consommée journalièrement",
+                "state_attributes": {
+                    "date": {
+                        "name": "Date"
+                    },
+                    "last_period": {
+                        "name": "Dernière période"
+                    }
+                }
+            },
+            "daily_dc_consumed_energy": {
+                "name": "Énergie CC consommée journalièrement",
+                "state_attributes": {
+                    "date": {
+                        "name": "Date"
+                    },
+                    "last_period": {
+                        "name": "Dernière période"
+                    }
+                }
+            },
+            "daily_ac_charge_energy": {
+                "name": "Énergie de charge CA journalière",
+                "state_attributes": {
+                    "date": {
+                        "name": "Date"
+                    },
+                    "last_period": {
+                        "name": "Dernière période"
+                    }
+                }
+            },
+            "daily_dc_charge_energy": {
+                "name": "Énergie de charge CC journalière",
+                "state_attributes": {
+                    "date": {
+                        "name": "Date"
+                    },
+                    "last_period": {
+                        "name": "Dernière période"
+                    }
+                }
+            },
             "daily_solar_share": {
                 "name": "Part journalière de solaire",
                 "state_attributes": {
@@ -2269,6 +2423,25 @@
             },
             "dc_12v_x_power": {
                 "name": "CC 12V port {id} puissance",
+                "state_attributes": {
+                    "port_status": {
+                        "name": "État du port",
+                        "state": {
+                            "inactive": "Inactif",
+                            "charging": "Recharge",
+                            "discharging": "Décharge"
+                        }
+                    },
+                    "voltage": {
+                        "name": "Volt"
+                    },
+                    "current": {
+                        "name": "Ampère"
+                    }
+                }
+            },
+            "ac_x_power": {
+                "name": "CA {id} puissance",
                 "state_attributes": {
                     "port_status": {
                         "name": "État du port",
@@ -2623,11 +2796,8 @@
             "usba_x_switch": {
                 "name": "USB-{id} port"
             },
-            "ac_1_switch": {
-                "name": "Prise 1"
-            },
-            "ac_2_switch": {
-                "name": "Prise 2"
+            "ac_x_switch": {
+                "name": "Prise {id}"
             },
             "plug_lock_switch": {
                 "name": "Verrou de prise"
@@ -2688,6 +2858,9 @@
             "holiday_switch": {
                 "name": "Affichage de l'heure les jours fériés"
             },
+            "display_night_switch": {
+                "name": "Affichage de nuit"
+            },
             "usb_x_timer_switch": {
                 "name": "USB-{id} minuterie"
             },
@@ -2697,8 +2870,23 @@
             "usb_x_end_switch": {
                 "name": "USB-{id} heure de fin"
             },
+            "ac_x_timer_switch": {
+                "name": "CA {id} minuterie"
+            },
+            "ac_x_start_switch": {
+                "name": "CA {id} heure de début"
+            },
+            "ac_x_end_switch": {
+                "name": "CA {id} heure de fin"
+            },
             "silent_mode_switch": {
                 "name": "Mode silencieux"
+            },
+            "battery_only_switch": {
+                "name": "Batterie seule"
+            },
+            "outage_alert_switch": {
+                "name": "Alertes de coupure d'électricité"
             }
         },
         "text":{
@@ -2707,6 +2895,12 @@
             },
             "clock_display_weekdays": {
                 "name": "Affichage de l'heure a jours de la semaine"
+            },
+            "ac_x_start_weekdays": {
+                "name": "CA {id} début a jours de la semaine"
+            },
+            "ac_x_end_weekdays": {
+                "name": "CA {id} fin a jours de la semaine"
             },
             "usb_x_start_weekdays": {
                 "name": "USB-{id} début a jours de la semaine"
@@ -2743,8 +2937,23 @@
             "clock_display_end_time": {
                 "name": "Affichage de l'heure fin"
             },
+            "display_night_start_time": {
+                "name": "Affichage de l'heure début de la nuit"
+            },
+            "display_night_end_time": {
+                "name": "Affichage de l'heure fin de la nuit"
+            },
             "ac_output_timer_seconds": {
                 "name": "Minuterie de sortie CA"
+            },
+            "ac_x_timer_seconds": {
+                "name": "CA {id} minuterie"
+            },
+            "ac_x_start_time": {
+                "name": "CA {id} heure de début"
+            },
+            "ac_x_end_time": {
+                "name": "CA {id} heure de fin"
             },
             "usb_x_timer_seconds": {
                 "name": "USB-{id} minuterie"
@@ -2767,7 +2976,12 @@
         },
         "update":{
             "sw_version": {
-                "name": "Firmware"
+                "name": "Firmware",
+                "state_attributes": {
+                    "ota_block_reason": {
+                        "name": "Motif du blocage OTA"
+                    }
+                }
             }
         }
     },
@@ -2989,25 +3203,25 @@
             "sections": {
                 "sb_fields": {
                     "name": "Options de Solarbank",
-                    "description": "Pour les systèmes Solarbank 2+ prenant en charge la recharge en courant alternatif, vous pouvez spécifier les options suivantes (ignorées pour les appareils PPS)"
+                    "description": "Pour les systèmes Solarbank 2+ prenant en charge la recharge en courant alternatif, vous pouvez spécifier les options suivantes (ignorées pour les appareils PPS autonomes)"
                 },
                 "pps_fields": {
                     "name": "Options de PPS",
-                    "description": "Pour les appareils PPS autonomes, vous pouvez définir les options suivantes (ces options ne sont pas prises en compte pour les systèmes Solarbank)"
+                    "description": "Pour les appareils PPS autonomes et Solarbank PPS, vous pouvez définir les options suivantes (ces options ne sont pas prises en compte pour les systèmes Solarbank)"
                 }
             },
             "fields": {
                 "start_month": {
                     "name": "Mois de début",
-                    "description": "Mois de début de la saison à modifier (ignoré pour les appareils PPS)"
+                    "description": "Mois de début de la saison à modifier (ignoré pour les appareils PPS autonomes)"
                 },
                 "end_month": {
                     "name": "Mois de fin",
-                    "description": "Mois de fin de la saison à modifier (ignoré pour les appareils PPS)"
+                    "description": "Mois de fin de la saison à modifier (ignoré pour les appareils PPS autonomes)"
                 },
                 "day_type": {
                     "name": "Type de jours",
-                    "description": "Type de jours à modifier dans la saison (ignoré pour les appareils PPS)"
+                    "description": "Type de jours à modifier dans la saison (ignoré pour les appareils PPS autonomes)"
                 },
                 "start_hour": {
                     "name": "Heure de début",

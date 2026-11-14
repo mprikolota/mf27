@@ -1,4 +1,8 @@
 {
+  "store": {
+    "marketplace": "Marketplace",
+    "hacs": "HACS"
+  },
   "apexcharts": {
     "title_rating_level": "Prisfaser dagsprogress",
     "title_level": "Prisnivå",
@@ -12,8 +16,28 @@
       },
       "missing_cards": {
         "title": "Tibber Prices: ApexCharts YAML kan inte användas",
-        "message": "Du har precis genererat en ApexCharts-kortkonfiguration via Utvecklarverktyg, men den genererade YAML:en **kommer inte att fungera** eftersom nödvändiga anpassade kort saknas.\n\n**Saknade kort:**\n{cards}\n\n**För att använda den genererade YAML:en:**\n1. Klicka på länkarna ovan för att installera de saknade korten från HACS\n2. Starta om Home Assistant (ibland nödvändigt)\n3. **Generera YAML:en igen** via Utvecklarverktyg\n4. Lägg till YAML:en i din instrumentpanel\n\n⚠️ Den nuvarande YAML-koden fungerar inte förrän alla kort är installerade!"
+        "message": "Du har precis genererat en ApexCharts-kortkonfiguration via Utvecklarverktyg, men den genererade YAML:en **kommer inte att fungera** eftersom nödvändiga anpassade kort saknas.\n\n**Saknade kort:**\n{cards}\n\n**För att använda den genererade YAML:en:**\n1. Klicka på länkarna ovan för att installera de saknade korten från {store}\n2. Starta om Home Assistant (ibland nödvändigt)\n3. **Generera YAML:en igen** via Utvecklarverktyg\n4. Lägg till YAML:en i din instrumentpanel\n\n⚠️ Den nuvarande YAML-koden fungerar inte förrän alla kort är installerade!"
       }
+    }
+  },
+  "dashboard": {
+    "overview": "Elpriser",
+    "compact": "Kompakt",
+    "missing_card": "Det här kortet behöver {card} från {store}.",
+    "today": "Idag",
+    "tomorrow": "Imorgon",
+    "connection_lost": "Ingen anslutning till Tibber. Visar senast kända priser.",
+    "two_days": "2 dagar",
+    "outlook": "Framåt",
+    "resolution_15min": "15 min",
+    "resolution_hourly": "60 min",
+    "notification": {
+      "title": "Tibber Prices: dashboardvyer ofullständiga",
+      "intro": "Du har just skapat dashboardvyer med åtgärden ”Hämta dashboard-YAML”. Vissa delar kunde inte tas med:",
+      "cards": "**Saknade anpassade kort** – diagram visar en hint i stället, flikgrupper bara sin första flik:\n{cards}\n\nInstallera dem från {store}, ladda om webbläsaren, **generera sedan YAML igen** och ersätt vyerna du klistrade in.",
+      "entities": "**Inaktiverade sensorer** – korten som visar dem utelämnades:\n{entities}\n\n[Öppna Tibber Prices-integrationen](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices), aktivera sensorerna och **generera sedan YAML igen**.",
+      "removed": "**Borttagna sensorer** – korten som visar dem utelämnades:\n{entities}\n\n[Ladda om Tibber Prices-integrationen](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices) för att få tillbaka dem och **generera YAML-koden igen** efteråt.",
+      "optional": "**Valfria sensorer** – inget utelämnades, men diagrammen skalas bättre med dem:\n{entities}\n\nAktivera dem i [Tibber Prices-integrationen](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices) om du vill; diagrammen använder dem då utan att du behöver generera YAML-koden igen."
     }
   },
   "sensor": {
@@ -303,18 +327,18 @@
       "usage_tips": "Day-ahead planning: 'rising' at midnight = first half of day is cheaper, schedule morning loads. 'falling' = afternoon/evening scheduling is better."
     },
     "current_price_trend": {
-      "description": "Nuvarande pristrend-riktning och hur länge den varar",
-      "long_description": "Visar nuvarande pristrend (stigande/fallande/stabil) genom att kombinera historiskt momentum (viktad 1h tillbakablick) med framtidsutsikt. Känner igen pågående trender tidigare än endast framtidsanalys. Använder ±3 % momentum-tröskel och volatilitetsanpassad framtidsjämförelse. Beräknar dynamiskt till nästa trendändring (eller 3t standard om ingen ändring på 24t). Status visar nuvarande riktning, attribut visar när den ändras och vad som kommer härnäst.",
-      "usage_tips": "Statusvisning: Dashboard-synlighet av 'vad händer nu till när'. Perfekt synkroniserad med next_price_trend_change. Exempel: Badge som visar 'Stigande i 2,5t' eller 'Fallande till 16:45'. Bättre än tidsfönster-sensorer eftersom den förstår att du REDAN är i en trend, inte bara förutsäger framtida ändringar. Använd för snabb visuell överblick, inte automationsutlösare."
+      "description": "Åt vilket håll priserna rör sig just nu",
+      "long_description": "Lägger en trendlinje genom priserna från 1,5 timmar bakåt till 1,5 timmar framåt och visar riktningen i det aktuella intervallet på en skala med 5 nivåer (kraftigt fallande till kraftigt stigande). Linjen är robust (Theil-Sen): enstaka avvikande intervall flyttar den inte, till skillnad från en jämförelse med bara det aktuella priset. Trösklar: ±3 % för stigande/fallande, ±9 % för kraftigt (inställbart, anpassat efter volatiliteten, med en minsta prisförändring). En ny riktning räknas först när den håller i 3 intervall (inställbart), så tillståndet, Nästa pristrendändring och riktningsattributen stämmer alltid överens. Attributen visar sedan när den aktuella riktningen gäller och vilken riktning som kom före.",
+      "usage_tips": "Instrumentpanel: visa ”Stigande sedan 14:15”, eller tillsammans med Nästa pristrendändring ”Stigande till 16:45”. För frågan ”nu eller senare?” använder du Prisöversikt-sensorerna: de jämför det aktuella priset med genomsnittet för de kommande timmarna. I automationer jämför du hellre det numeriska värdet trend_value (−2 till +2) än tillståndstexten."
     },
     "next_price_trend_change": {
-      "description": "När nästa betydande pristrendändring kommer att inträffa",
-      "long_description": "Skannar de nästa 24 timmarna (96 intervaller) för att hitta när pristrend-riktningen kommer att ändras. Bara riktningsändringar räknas: stigande/kraftigt stigande är en grupp, fallande/kraftigt fallande en annan, stabil är egen. En ändring från stigande till kraftigt stigande är INTE en trendändring. Använder volatilitetsadaptiva tröskelvärden (standard: ±3%/±9%) med hysteres (standard: 3 på varandra följande intervaller). Returnerar tidstämpeln när ändringen förväntas.\n\nVIKTIGT — Hur detektionen fungerar: Vid varje framtida intervall jämför sensorn priset för det intervallet med MEDELVÄRDET av de följande 3 timmarna (3h framåtblickande medelvärde). Det innebär att sensorn upptäcker när de genomsnittliga kostnaderna för de nästa 3 timmarna redan har bytt riktning — inte när det exakta prisminimumet eller -maximumet nås.\n\nPå V-formade prisdagar: Under ett prisfall mot ett minimum börjar 3h-framåtfönstret inkludera priser på den stigande flanken innan det faktiska minimumet nås. När dessa stigande priser drar upp 3h-medelvärdet över det aktuella priset rapporterar sensorn 'trenden ändras nu'. Detta inträffar typiskt 30–60 minuter före det exakta prisminimumet. Det är avsiktligt — sensorn svarar på 'när kommer den övergripande RIKTNINGEN att ändras?' snarare än 'när är den exakta vändpunkten?'.",
-      "usage_tips": "Händelsestyrd automatisering: Utlös åtgärder NÄR trenden ändras, inte OM X timmar. Exempel: 'Ladda EV när nästa trendändring visar fallande priser' eller 'Starta diskmaskin innan priserna stiger'. Kompletterar tidsfönster-sensorer (price_outlook_Xh) som svarar på 'KOMMER priserna att vara högre om X timmar?'\n\nObservera: På skarpa V-formade prisdagar kan den här sensorn aktiveras 30–60 minuter före det exakta prisminimumet. Om du behöver en exakt vändpunkt, jämför den med starten av Bästa Pris-perioden — perioden startar vid det faktiskt billigaste fönstret. Den här sensorn lämpar sig bättre för automatiseringsutlösare av typen 'förbered för en förändring' där en kort tidig varning är acceptabel."
+      "description": "När pristrenden byter riktning nästa gång",
+      "long_description": "Tidpunkten då pristrenden byter riktning nästa gång, från samma trend-tidslinje som Aktuell pristrend. Bara riktningsbyten räknas: stigande och kraftigt stigande är en riktning, fallande och kraftigt fallande en annan, stabil är en egen. Ett byte kräver 3 intervall i rad i den nya riktningen (inställbart) och gäller från det första av dem, så korta avvikelser utlöser det aldrig. Tittar upp till 24 timmar framåt, så långt priserna är kända.\n\nTrendlinjen är centrerad på varje intervall, så ett byte hamnar nära den faktiska vändpunkten (lägsta eller högsta pris). Eftersom den jämnar ut över 3 timmar kan början på en brant rörelse synas upp till cirka 30 minuter för tidigt och slutet cirka 30–45 minuter för sent. För själva det billigaste tidsfönstret använder du Bästa Prisperiod.",
+      "usage_tips": "Händelsebaserad automation: agera NÄR trenden byter, t.ex. ”Starta diskmaskinen innan priserna börjar stiga”. Attributet direction anger den nya riktningen. För en exakt vändpunkt jämför du med början på Bästa Prisperiod, som markerar det faktiskt billigaste tidsfönstret."
     },
     "next_price_trend_change_in": {
       "description": "Tid till nästa pristrendändring",
-      "long_description": "Visar hur lång tid det är kvar till nästa betydande pristrendändring inträffar. Värdet visas i timmar (t.ex. 2,25 h) för dashboards. Delar samma analys som tidstämpel-sensorn 'Nästa pristrendändring' men presenterar det som en nedtellningsvaraktighet. Uppdateras varje minut för noggranna nedtellningar. Visar 'Okänd' när ingen trendändring förväntas inom de närmaste 24 timmarna. Se 'Nästa pristrendändring' för en förklaring av 3h-framåtblickande detektionsmekanismen och dess beteende på V-formade prisdagar.",
+      "long_description": "Visar hur lång tid det är kvar till nästa betydande pristrendändring inträffar. Värdet visas i timmar (t.ex. 2,25 h) för dashboards. Delar samma analys som tidstämpel-sensorn 'Nästa pristrendändring' men presenterar det som en nedtellningsvaraktighet. Uppdateras varje minut för noggranna nedtellningar. Visar 'Okänd' när ingen trendändring förväntas inom de närmaste 24 timmarna. Se ”Nästa pristrendändring” för hur trendbyten upptäcks.",
       "usage_tips": "Dashboard-nedtellning: Visa 'Trendändring om 1,5 h' som live nedtellning. För automatiseringar: 'Om next_price_trend_change_in < 0,25 (15 min), förbered för prisriktningsändring'. Kompletterar 'Nästa pristrendändring' (tidstämpel) — använd tidstämpeln för 'NÄR' och denna sensor för 'HUR LÄNGE'."
     },
     "daily_rating": {
@@ -353,7 +377,7 @@
     },
     "data_lifecycle_status": {
       "description": "Gjeldende tilstand for prisdatalivssyklus og hurtigbufring",
-      "long_description": "Viser om integrasjonen bruker hurtigbufrede data eller ferske data fra API-et. Viser gjeldende livssyklustilstand: 'cached' (bruker lagrede data), 'fresh' (nettopp hentet fra API), 'refreshing' (henter for øyeblikket), 'searching_tomorrow' (søker aktivt etter morgendagens data etter 13:00), 'turnover_pending' (innen 15 minutter før midnatt, 23:45-00:00), eller 'error' (henting mislyktes). Inkluderer omfattende attributter som cache-alder, neste API-spørring, datafullstendighet og API-anropsstatistikk.",
+      "long_description": "Viser om integrasjonen bruker hurtigbufrede data eller ferske data fra API-et. Viser gjeldende livssyklustilstand: 'cached' (bruker lagrede data), 'fresh' (nettopp hentet fra API), 'refreshing' (henter for øyeblikket), 'searching_tomorrow' (søker aktivt etter morgendagens data etter 13:00), 'turnover_pending' (innen 15 minutter før midnatt, 23:45-00:00), eller 'error' (henting mislyktes). Inkluderer omfattende attributter som cache-alder, neste API-spørring, datafullstendighet og API-anropsstatistikk. Visar också 'awaiting_subscription' så länge ditt Tibber-avtal inte har startat än (då finns inga priser, så inget hämtas) och 'subscription_ended' när det har avslutats (entiteterna blir kvar på avtalets sista dag).",
       "usage_tips": "Bruk denne diagnosesensoren for å forstå dataferskhet og API-anropsmønstre. Sjekk 'cache_age'-attributtet for å se hvor gamle de nåværende dataene er. Overvåk 'next_api_poll' for å vite når neste oppdatering er planlagt. Bruk 'data_completeness' for å se om data for i går/i dag/i morgen er tilgjengelig. 'api_calls_today'-telleren hjelper med å spore API-bruk. Perfekt for feilsøking eller forståelse av integrasjonens oppførsel."
     },
     "best_price_end_time": {
@@ -488,12 +512,12 @@
     },
     "day_pattern_yesterday": {
       "description": "Detekterat prismönster för gårdagens elpriser",
-      "long_description": "Klassificerar igår i ett prismönster: Dal (billigt på mitten), Topp (dyrt på mitten), Dubbeldal (W-form, två billiga perioder), Dubbeltopp (M-form, två dyra toppar), Flat (liten variation), Stigande, Fallande eller Blandad. Konfidensen och CV-attributen visar hur tillförlitligt mönstret detekterades.",
+      "long_description": "Klassificerar igår i ett prismönster: Dal (billigt på mitten), Topp (dyrt på mitten), Dubbeldal (W-form, två billiga perioder), Dubbeltopp (M-form, två dyra toppar), Platt (liten variation), Stigande, Fallande eller Blandad. Konfidensen och CV-attributen visar hur tillförlitligt mönstret detekterades.",
       "usage_tips": "Använd gårdagens mönster för att förfina automationer: ett Dalmönster upprepas ofta nästa dag och tyder på att du bör förplanera billiga middagstimmar."
     },
     "day_pattern_today": {
       "description": "Detekterat prismönster för dagens elpriser",
-      "long_description": "Klassificerar idag i ett prismönster: Dal (billigt på middagen), Topp (dyrt på middagen), Dubbeldal (W-form), Dubbeltopp (M-form), Flat, Stigande, Fallande eller Blandad. Attributen inkluderar konfidenspoäng (0–1), variationskoefficient, knäpunkttider och dagsegment.",
+      "long_description": "Klassificerar idag i ett prismönster: Dal (billigt på middagen), Topp (dyrt på middagen), Dubbeldal (W-form), Dubbeltopp (M-form), Platt, Stigande, Fallande eller Blandad. Attributen inkluderar konfidenspoäng (0–1), variationskoefficient, knäpunkttider och dagsegment.",
       "usage_tips": "Använd dagens mönster för att flytta förbrukning. Daldag: kör diskmaskinen, tvättmaskinen eller ladda elbilen på middagen. Toppdag: kör apparater tidigt på morgonen eller sent på kvällen. Använd valley_start och valley_end för precisa automationer."
     },
     "day_pattern_tomorrow": {
@@ -509,7 +533,7 @@
     "next_price_phase": {
       "description": "Nästa intra-dag prisfas – vad som kommer efter den aktuella prisbevegelsen",
       "long_description": "Visar det monotona prissegment som följer efter den för närvarande aktiva fasen. Attributet start visar exakt när nästa fas börjar, vilket gör det enkelt att schemalägga automationer. När den aktuella fasen är den sista för dagen (t.ex. den sista kvällsminskningen), blir denna sensor otillgänglig. Attribut: start (när den börjar), end, prisintervall (min/max/medel), segment_index, segment_count. Uppdateras var 15:e minut.",
-      "usage_tips": "Använd i automationer: 'Om next_price_phase = stigande och next_price_phase.start är inom 1 timme, starta tvättmaskinen nu'. Eller kombinera med current_price_phase: 'Om current_price_phase = fallande och next_price_phase = flat, närmar vi oss dagens lågpunkt – bra tid för flexibla laster'. Attributet start är särskilt värdefull: utlös automationer precis när nästa fas börjar."
+      "usage_tips": "Använd i automationer: 'Om next_price_phase = stigande och next_price_phase.start är inom 1 timme, starta tvättmaskinen nu'. Eller kombinera med current_price_phase: 'Om current_price_phase = fallande och next_price_phase = platt, närmar vi oss dagens lågpunkt – bra tid för flexibla laster'. Attributet start är särskilt värdefull: utlös automationer precis när nästa fas börjar."
     },
     "current_price_phase_end_time": {
       "description": "När den aktuella prisfasen slutar",
@@ -518,7 +542,7 @@
     },
     "current_price_phase_remaining_minutes": {
       "description": "Återstående minuter i den aktuella prisfasen",
-      "long_description": "Visar hur många minuter som är kvar av den aktuella prisfasen (stigande, fallande eller flat). Uppdateras varje minut för exakt nedräkning. Returnerar 0 när det inte finns segmentdata. Attributet remaining_minutes speglar sensorvärdet i hela minuter för enklare automationsmallar.",
+      "long_description": "Visar hur många minuter som är kvar av den aktuella prisfasen (stigande, fallande eller platt). Uppdateras varje minut för exakt nedräkning. Returnerar 0 när det inte finns segmentdata. Attributet remaining_minutes speglar sensorvärdet i hela minuter för enklare automationsmallar.",
       "usage_tips": "Använd i automationer: 'Om current_price_phase = falling och current_price_phase_remaining_minutes < 30, starta diskmaskinen nu innan priserna planar ut'. Även användbart för instrumentpanelskort som visar en nedräkningsstapel till fasövergången."
     },
     "current_price_phase_duration": {
@@ -544,7 +568,7 @@
     "next_flat_phase_start_time": {
       "description": "När nästa flata (stabila) prisfas börjar",
       "long_description": "Visar tidsstämpeln för nästa kommande flata prissegment (där priserna varierar lite) över dagens återstående faser och morgondagens faser. Returnerar otillgänglig när det inte finns fler flata faser i tillgängliga data. Uppdateras vid intervallgränser (var 15:e minut).",
-      "usage_tips": "Flata faser indikerar prisstabilitet — användbart för att schemalägga laster som behöver en förutsägbar kostnad över tid. 'Om next_flat_phase_start_time är inom 30 minuter och current_price_phase = rising, är pristoppen nästan över'."
+      "usage_tips": "Platta faser indikerar prisstabilitet — användbart för att schemalägga laster som behöver en förutsägbar kostnad över tid. 'Om next_flat_phase_start_time är inom 30 minuter och current_price_phase = rising, är pristoppen nästan över'."
     },
     "next_rising_phase_in_minutes": {
       "description": "Minuter tills nästa stigande prisfas börjar",
@@ -654,8 +678,8 @@
       "usage_tips": "Använd i automationer för att utnyttja fallande priser: 'Om in_falling_price_phase är PÅ och current_price_phase_remaining_minutes > 60, starta tvättmaskinen'. Kombinera med next_rising_phase_start_time för att undvika att starta en last som inte hinner bli klar innan priserna stiger."
     },
     "in_flat_price_phase": {
-      "description": "Om priserna för närvarande är i en flat (stabil) fas",
-      "long_description": "Slås PÅ när den aktuella prisfasen är flat — dvs. priserna är relativt stabila utan betydande uppgång eller nedgång. Flata faser innebär förutsägbara kostnader och passar för laster med osäker eller variabel varaktighet. Exakt en av in_rising_price_phase, in_falling_price_phase och in_flat_price_phase är PÅ vid varje tidpunkt.",
+      "description": "Om priserna för närvarande är i en platt (stabil) fas",
+      "long_description": "Slås PÅ när den aktuella prisfasen är platt — dvs. priserna är relativt stabila utan betydande uppgång eller nedgång. Platta faser innebär förutsägbara kostnader och passar för laster med osäker eller variabel varaktighet. Exakt en av in_rising_price_phase, in_falling_price_phase och in_flat_price_phase är PÅ vid varje tidpunkt.",
       "usage_tips": "Använd det för laster som är likgiltiga för prisriktningen men föredrar stabilitet: värmepumpar i stabilt läge, bakgrundsladdning eller påfyllning av varmvattenberedaren. Kombinera med current_price_phase_end_time för att veta hur länge det stabila fönstret varar."
     },
     "connection": {

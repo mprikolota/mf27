@@ -19,7 +19,7 @@ from homeassistant.helpers.entity import (  # type: ignore[attr-defined]
     EntityCategory,
 )
 
-from custom_components.solax_modbus.const import (  # type: ignore[attr-defined]
+from custom_components.solax_modbus.const import (
     CONF_READ_DCB,
     CONF_READ_EPS,
     DEFAULT_READ_DCB,
@@ -46,6 +46,8 @@ from custom_components.solax_modbus.const import (  # type: ignore[attr-defined]
     plugin_base,
     value_function_battery_input_solis,
     value_function_battery_output_solis,
+    value_function_enable_disable,
+    value_function_packed_switches,
     value_function_rtc_ymd,
     value_function_sync_rtc_ymd,
 )
@@ -189,13 +191,33 @@ def value_function_battery_control_override(initval: int, descr: Any, datadict: 
 # mode mapping documented by Pho3niX90/solis_modbus (DISPATCH_* constants).
 
 
+def value_function_dispatch_prepare(initval: Any, descr: Any, datadict: dict[str, Any]) -> list[tuple[str, Any]]:
+    """Enable dispatch using the locally staged failsafe number value."""
+    failsafe = int(datadict["dispatch_failsafe_setpoint"])
+    if not 1 <= failsafe <= 1440:
+        raise ValueError("Dispatch failsafe must be between 1 and 1440 minutes")
+    return [
+        ("_uint16", 1),
+        ("_uint16", failsafe),
+        ("_uint16", 0),
+        ("_uint16", 0xFFFF),
+        ("_uint16", 0xFFFF),
+    ]
+
+
 def value_function_dispatch_apply(initval: Any, descr: Any, datadict: dict[str, Any]) -> list[tuple[str, Any]]:
     """Block-write the realtime dispatch block (44105-44112) from the local dispatch entities."""
     mode = DISPATCH_MODE_OPTIONS_INV.get(datadict.get("dispatch_mode", "Battery Hold"), 1)
+    # 44108 bits 4-5: 0 = no instruction, 1 = allow, 2 = disallow grid charging.
+    # Apply this charging-source option only to battery charge/discharge control;
+    # other modes retain the existing zero function-switch payload.
+    grid_charging = 0
+    if mode == 2:
+        grid_charging = DISPATCH_GRID_CHARGING_OPTIONS_INV.get(datadict.get("dispatch_grid_charging", ""), 0)
     return [
         ("_uint16", mode),
         ("dispatch_power", int(datadict.get("dispatch_power", 0))),
-        ("_uint16", 0),
+        ("_uint16", grid_charging),
         ("dispatch_soc_min", int(datadict.get("dispatch_soc_min", 0))),
         ("dispatch_soc_max", int(datadict.get("dispatch_soc_max", 100))),
         ("_uint16", 0),
@@ -228,23 +250,16 @@ DISPATCH_MODE_OPTIONS = {
 # battery discharge / grid export). The select exposes merged names.
 DISPATCH_MODE_OPTIONS_INV = {v: k for k, v in DISPATCH_MODE_OPTIONS.items()}
 
+# Locally-staged choices encode the grid-charging field at bits 4-5.
+DISPATCH_GRID_CHARGING_OPTIONS = {
+    16: "Allow",
+    32: "Disallow",
+    0: "No instruction",
+}
+DISPATCH_GRID_CHARGING_OPTIONS_INV = {v: k for k, v in DISPATCH_GRID_CHARGING_OPTIONS.items()}
+
 
 # ============================================= Charging ===========================================================
-
-
-# This value function converts the bits to the number
-def value_function_timing_on_off(bit: int | None, state: bool | None, descr: str | None, datadict: dict[str, Any]) -> int:
-    assert bit is not None and descr is not None
-    state_int = 1 if state else 0
-    value = int(datadict.get(descr, 0))
-    _LOGGER.debug(">>> Old value of %s: %s", descr, value)
-    new_value = (value & ~(1 << bit)) | (state_int << bit)
-    return new_value
-
-
-def value_function_direct_on_off(bit: int | None, state: bool | None, descr: str | None, datadict: dict[str, Any]) -> int:
-    """Write the switch state directly as the whole register value (e.g. dispatch master 44100)."""
-    return 1 if state else 0
 
 
 def value_function_timingmode_charge_1(initval: Any, descr: Any, datadict: dict[str, Any]) -> list[tuple[str, Any]]:
@@ -518,6 +533,29 @@ def value_function_pv4_power(initval: int, descr: Any, datadict: dict[str, Any])
     return float(datadict.get("pv_voltage_4", 0)) * float(datadict.get("pv_current_4", 0))
 
 
+def value_function_smart_port_mode(initval: int, descr: Any, datadict: dict[str, Any]) -> str | None:
+    """Derive the Smart Port function from holding registers 43365 and 43483.
+
+    43365 BIT01 = With Generator; BIT00/BIT04 = generator location (0/0 = Smart port).
+    43365 BIT03 = AC Coupled location (0 = generator/Smart port, 1 = Backup port).
+    43483 BIT00 = Smart Load enable; BIT01 = AC Coupled enable.
+    """
+    gen = datadict.get("generator_setting_switch")
+    func = datadict.get("energy_storage_function_control_word")
+    if gen is None and func is None:
+        return None
+    gen = int(gen or 0)
+    func = int(func or 0)
+    modes = []
+    if gen & 0x02 and not gen & 0x01 and not gen & 0x10:
+        modes.append("Generator")
+    if func & 0x02 and not gen & 0x08:
+        modes.append("AC Coupled")
+    if func & 0x01:
+        modes.append("Smart Load")
+    return " + ".join(modes) if modes else "Disabled"
+
+
 # ================================= Button Declarations ============================================================
 
 BUTTON_TYPES = [
@@ -529,6 +567,15 @@ BUTTON_TYPES = [
         write_method=WRITE_MULTI_MODBUS,
         icon="mdi:home-clock",
         value_function=value_function_sync_rtc_ymd,
+    ),
+    SolisModbusButtonEntityDescription(
+        name="Prepare Remote Dispatch",
+        key="dispatch_prepare",
+        register=44100,
+        allowedtypes=HYBRID,
+        write_method=WRITE_MULTI_MODBUS,
+        icon="mdi:transmit",
+        value_function=value_function_dispatch_prepare,
     ),
     SolisModbusButtonEntityDescription(
         name="Apply Remote Dispatch",
@@ -1463,6 +1510,18 @@ NUMBER_TYPES = [
     #
     ###
     SolisModbusNumberEntityDescription(
+        name="Battery Maximum SOC",
+        key="battery_maximum_soc",
+        register=43010,
+        fmt="i",
+        native_min_value=10,
+        native_max_value=100,
+        native_step=1,
+        native_unit_of_measurement=PERCENTAGE,
+        allowedtypes=HYBRID,
+        icon="mdi:battery-sync",
+    ),
+    SolisModbusNumberEntityDescription(
         name="Battery Minimum SOC",
         key="battery_minimum_soc",
         register=43011,
@@ -1622,15 +1681,17 @@ NUMBER_TYPES = [
     ),
     SolisModbusNumberEntityDescription(
         name="Dispatch Failsafe Interval",
-        key="dispatch_failsafe",
-        register=44101,
+        key="dispatch_failsafe_setpoint",
+        unique_id_key="dispatch_failsafe",
+        register=-1,
         native_unit_of_measurement=UnitOfTime.MINUTES,
         fmt="i",
         native_min_value=1,
         native_max_value=1440,
         native_step=1,
+        initvalue=5,
         allowedtypes=HYBRID,
-        write_method=WRITE_SINGLE_MODBUS,
+        write_method=WRITE_DATA_LOCAL,
         entity_category=EntityCategory.CONFIG,
         icon="mdi:timer-outline",
     ),
@@ -2210,7 +2271,7 @@ SWITCH_TYPES = [
         key="dispatch_master",
         register=44100,
         allowedtypes=HYBRID,
-        value_function=value_function_direct_on_off,
+        value_function=value_function_enable_disable,
         entity_category=EntityCategory.CONFIG,
         icon="mdi:power",
     ),
@@ -2221,7 +2282,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=0,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Charge Slot 2 Enable",
@@ -2230,7 +2291,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=1,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Charge Slot 3 Enable",
@@ -2239,7 +2300,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=2,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Charge Slot 4 Enable",
@@ -2248,7 +2309,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=3,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Charge Slot 5 Enable",
@@ -2257,7 +2318,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=4,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Charge Slot 6 Enable",
@@ -2266,7 +2327,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=5,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Discharge Slot 1 Enable",
@@ -2275,7 +2336,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=6,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Discharge Slot 2 Enable",
@@ -2284,7 +2345,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=7,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Discharge Slot 3 Enable",
@@ -2293,7 +2354,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=8,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Discharge Slot 4 Enable",
@@ -2302,7 +2363,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=9,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Discharge Slot 5 Enable",
@@ -2311,7 +2372,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=10,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
     SolisModbusSwitchEntityDescription(
         name="Timed Discharge Slot 6 Enable",
@@ -2320,7 +2381,7 @@ SWITCH_TYPES = [
         icon="mdi:switch",
         register_bit=11,
         sensor_key="timed_charge_discharge_on_off",
-        value_function=value_function_timing_on_off,
+        value_function=value_function_packed_switches,
     ),
 ]
 
@@ -2335,6 +2396,16 @@ SELECT_TYPES = [
         write_method=WRITE_DATA_LOCAL,
         entity_category=EntityCategory.CONFIG,
         icon="mdi:dip-switch",
+    ),
+    SolisModbusSelectEntityDescription(
+        name="Dispatch Grid Charging",
+        key="dispatch_grid_charging",
+        register=-1,
+        option_dict=DISPATCH_GRID_CHARGING_OPTIONS,
+        allowedtypes=HYBRID,
+        write_method=WRITE_DATA_LOCAL,
+        entity_category=EntityCategory.CONFIG,
+        icon="mdi:transmission-tower",
     ),
     SolisModbusSelectEntityDescription(
         name="Backflow Power Switch",
@@ -2385,6 +2456,7 @@ SELECT_TYPES = [
             41: "Battery Awaken",
             49: "Backup/Reserve",
             64: "Feed-in priority - No Grid Charging",
+            80: "Feed-in priority + Backup/Reserve - No Grid Charging",
             96: "Feed-in priority",
         },
         allowedtypes=HYBRID,
@@ -2909,6 +2981,20 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         allowedtypes=HYBRID,
     ),
     SolisModbusSensorEntityDescription(
+        name="Lead-acid Battery Temperature",
+        key="lead_acid_battery_temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33096,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SolisModbusSensorEntityDescription(
         name="Meter Total ActivePower",
         key="meter_total_activepower",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
@@ -2968,6 +3054,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
             41: "Battery Awaken",
             49: "Backup/Reserve",
             64: "Feed-in priority - No Grid Charging",
+            80: "Feed-in priority + Backup/Reserve - No Grid Charging",
             96: "Feed-in priority",
         },
         allowedtypes=HYBRID,
@@ -3004,6 +3091,54 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         entity_registry_enabled_default=False,  # needed in value function
         allowedtypes=HYBRID,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Backup Voltage",
+        key="backup_voltage",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33137,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        allowedtypes=HYBRID | X1,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Backup Current",
+        key="backup_current",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33138,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        allowedtypes=HYBRID | X1,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Backup Voltage L1",
+        key="backup_voltage_l1",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33137,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Backup Current L1",
+        key="backup_current_l1",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33138,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        allowedtypes=HYBRID | X3,
     ),
     SolisModbusSensorEntityDescription(
         name="Battery SOC",
@@ -3095,6 +3230,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         register=33148,
         register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,  # protocol: S16, negative = power flowing into Backup port
         allowedtypes=HYBRID,
         icon="mdi:home",
     ),
@@ -3110,6 +3246,54 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         entity_registry_enabled_default=False,
         allowedtypes=HYBRID,
         icon="mdi:home",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Backup Voltage L2",
+        key="backup_voltage_l2",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33153,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Backup Current L2",
+        key="backup_current_l2",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33154,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Backup Voltage L3",
+        key="backup_voltage_l3",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33155,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Backup Current L3",
+        key="backup_current_l3",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33156,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        allowedtypes=HYBRID | X3,
     ),
     SolisModbusSensorEntityDescription(
         name="Battery Input Energy",
@@ -3356,6 +3540,32 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=HYBRID | X1,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Battery Float Charge Voltage",
+        key="battery_float_charge_voltage",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        register=33209,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Battery Equalisation Charge Voltage",
+        key="battery_equalisation_charge_voltage",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        register=33210,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SolisModbusSensorEntityDescription(
         name="Meter AC Voltage",
@@ -3647,6 +3857,378 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         allowedtypes=HYBRID,
         icon="mdi:home-export-outline",
     ),
+    # ============================ Generator / Smart Port (S6) ============================
+    SolisModbusSensorEntityDescription(
+        name="Generator Power",
+        key="generator_power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33530,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=10,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X1,
+        icon="mdi:engine",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Generator Power L1",
+        key="generator_power_l1",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33530,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=10,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+        icon="mdi:engine",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Generator Power L2",
+        key="generator_power_l2",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33534,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=10,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+        icon="mdi:engine",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Generator Power L3",
+        key="generator_power_l3",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=33535,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=10,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+        icon="mdi:engine",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Generator Energy Today",
+        key="generator_energy_today",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        register=33531,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        sleepmode=SLEEPMODE_LASTAWAKE,
+        allowedtypes=HYBRID,
+        icon="mdi:engine",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Generator Energy Total",
+        key="generator_energy_total",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        register=33532,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_U32,
+        ignore_readerror=True,
+        sleepmode=SLEEPMODE_LASTAWAKE,
+        allowedtypes=HYBRID,
+        icon="mdi:engine",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Backup Load Energy Total",
+        key="backup_load_energy_total",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        register=33590,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_U32,
+        ignore_readerror=True,
+        sleepmode=SLEEPMODE_LASTAWAKE,
+        allowedtypes=HYBRID,
+        icon="mdi:home-lightning-bolt",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Backup Load Energy Today",
+        key="backup_load_energy_today",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        register=33596,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        sleepmode=SLEEPMODE_LASTAWAKE,
+        allowedtypes=HYBRID,
+        icon="mdi:home-lightning-bolt",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Voltage",
+        key="smart_port_voltage",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34328,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X1,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Voltage L1",
+        key="smart_port_voltage_l1",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34328,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Voltage L2",
+        key="smart_port_voltage_l2",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34329,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Voltage L3",
+        key="smart_port_voltage_l3",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34330,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Current",
+        key="smart_port_current",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34331,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X1,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Current L1",
+        key="smart_port_current_l1",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34331,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Current L2",
+        key="smart_port_current_l2",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34332,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Current L3",
+        key="smart_port_current_l3",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34333,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+    ),
+    # Positive = power flowing out of the Smart Port (smart load), negative = flowing in (AC-coupled PV)
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Power",
+        key="smart_port_power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34391,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=10,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X1,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Power L1",
+        key="smart_port_power_l1",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34391,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=10,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Power L2",
+        key="smart_port_power_l2",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34392,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=10,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Power L3",
+        key="smart_port_power_l3",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34393,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=10,
+        ignore_readerror=True,
+        allowedtypes=HYBRID | X3,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Generator Frequency",
+        key="generator_frequency",
+        native_unit_of_measurement=UnitOfFrequency.HERTZ,
+        device_class=SensorDeviceClass.FREQUENCY,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=34410,
+        register_type=REG_INPUT,
+        scale=0.01,
+        rounding=2,
+        ignore_readerror=True,
+        allowedtypes=HYBRID,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Generator Status",
+        key="generator_status",
+        register=34590,
+        register_type=REG_INPUT,
+        scale={
+            1: "Stopped",
+            2: "Supplying Power",
+            3: "Preheating",
+            4: "Cooling",
+        },
+        ignore_readerror=True,
+        allowedtypes=HYBRID,
+        icon="mdi:engine",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Load Energy Total",
+        key="smart_load_energy_total",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        register=34411,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_U32,
+        ignore_readerror=True,
+        sleepmode=SLEEPMODE_LASTAWAKE,
+        allowedtypes=HYBRID,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="AC Coupled Energy Total",
+        key="ac_coupled_energy_total",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        register=34445,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_U32,
+        ignore_readerror=True,
+        sleepmode=SLEEPMODE_LASTAWAKE,
+        allowedtypes=HYBRID,
+        icon="mdi:solar-power",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="AC Coupled Energy Today",
+        key="ac_coupled_energy_today",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        register=34451,
+        register_type=REG_INPUT,
+        scale=0.1,
+        rounding=1,
+        ignore_readerror=True,
+        sleepmode=SLEEPMODE_LASTAWAKE,
+        allowedtypes=HYBRID,
+        icon="mdi:solar-power",
+    ),
+    # Raw holding registers used to derive Smart Port Mode (read-only)
+    SolisModbusSensorEntityDescription(
+        name="Generator Setting Switch",
+        key="generator_setting_switch",
+        register=43365,
+        ignore_readerror=True,
+        entity_registry_enabled_default=False,  # needed in value function
+        allowedtypes=HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Energy Storage Function Control Word",
+        key="energy_storage_function_control_word",
+        register=43483,
+        ignore_readerror=True,
+        entity_registry_enabled_default=False,  # needed in value function
+        allowedtypes=HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Smart Port Mode",
+        key="smart_port_mode",
+        value_function=value_function_smart_port_mode,
+        depends_on=[
+            "generator_setting_switch",
+            "energy_storage_function_control_word",
+        ],
+        allowedtypes=HYBRID,
+        icon="mdi:power-socket-eu",
+    ),
     SolisModbusSensorEntityDescription(
         name="Power Switch",
         key="power_switch",
@@ -3657,6 +4239,14 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         },
         entity_registry_enabled_default=False,
         allowedtypes=HYBRID,
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Battery Maximum SOC",
+        key="battery_maximum_soc",
+        register=43010,
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID,
+        icon="mdi:battery-sync",
     ),
     SolisModbusSensorEntityDescription(
         name="Battery Minimum SOC",
@@ -4637,6 +5227,18 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         icon="mdi:check-network",
     ),
     SolisModbusSensorEntityDescription(
+        name="Remote Dispatch Function Version",
+        key="remote_dispatch_function_version",
+        register=34503,
+        ignore_readerror=True,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_U16,
+        entity_registry_enabled_default=True,
+        allowedtypes=HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:information-outline",
+    ),
+    SolisModbusSensorEntityDescription(
         name="Remote Dispatch Running Status",
         key="remote_dispatch_status",
         register=34504,
@@ -4646,6 +5248,18 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         allowedtypes=HYBRID,
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:play-circle-outline",
+    ),
+    SolisModbusSensorEntityDescription(
+        name="Dispatch Failsafe Interval",
+        key="dispatch_failsafe",
+        register=44101,
+        register_type=REG_HOLDING,
+        register_data_type=REGISTER_U16,
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:timer-outline",
     ),
     SolisModbusSensorEntityDescription(
         name="Dispatch Master",
@@ -4735,12 +5349,18 @@ class solis_fb00_plugin(plugin_base):
             invertertype = HYBRID | X1  # Hybrid Gen5 3.6kW - 48v
         elif seriesnumber.startswith("160F5"):
             invertertype = HYBRID | X1  # Hybrid Gen5 3.6kW - 48v
+        elif seriesnumber.startswith("103303"):
+            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  5kW - HV
         elif seriesnumber.startswith("103305"):
             invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  8kW - HV
-        elif seriesnumber.startswith("103306"):
+        elif seriesnumber.startswith(("103306", "133306")):
             invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  10kW - HV
         elif seriesnumber.startswith("103314"):
             invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  12kW - HV
+        elif seriesnumber.startswith("103315"):
+            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  15kW - HV (S6-EH3P15K-H) #2468
+        elif seriesnumber.startswith("103316"):
+            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  20kW - HV (S6-EH3P20K-H)
         elif seriesnumber.startswith("103330"):
             invertertype = HYBRID | X3  # Hybrid Gen6  10kW - 48v
         elif seriesnumber.startswith("110C"):
@@ -4751,6 +5371,8 @@ class solis_fb00_plugin(plugin_base):
             invertertype = HYBRID | X3  # PV Only Gen5 5-20kW
         elif seriesnumber.startswith("2051"):
             invertertype = HYBRID | X1  # Hybrid Gen6 EO1p-48v 5kW
+        elif seriesnumber.startswith("303126"):
+            invertertype = HYBRID | X1  # S6-EH1P8K-L-PLUS, single phase, two MPPTs
         elif seriesnumber.startswith("6031"):
             invertertype = HYBRID | X1  # Hybrid Gen5 3105 / 3122 Model 6kW - 48V
         elif seriesnumber.startswith("6041"):

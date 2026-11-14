@@ -326,6 +326,13 @@
                     "blinking": "mdi:alarm-light"
                 }
             },
+            "ac_light_mode": {
+                "default": "mdi:lightbulb-question-outline",
+                "state": {
+                    "normal": "mdi:lightbulb-on",
+                    "sleep": "mdi:lightbulb-night"
+                }
+            },
             "display_timeout": {
                 "default": "mdi:clock-end"
             },
@@ -337,6 +344,15 @@
                     "medium": "mdi:brightness-6",
                     "high": "mdi:brightness-5"
                 }
+            },
+            "display_brightness": {
+                "default": "mdi:brightness-percent"
+            },
+            "display_night_brightness": {
+                "default": "mdi:brightness-percent"
+            },
+            "display_language": {
+                "default": "mdi:translate"
             },
             "ac_output_mode": {
                 "default": "mdi:flash-outline",
@@ -766,6 +782,24 @@
             },
             "daily_ev_charge": {
                 "default": "mdi:car-electric"
+            },
+            "daily_import_energy": {
+                "default": "mdi:transmission-tower-export"
+            },
+            "daily_export_energy": {
+                "default": "mdi:transmission-tower-import"
+            },
+            "daily_ac_consumed_energy": {
+                "default": "mdi:home-lightning-bolt"
+            },
+            "daily_dc_consumed_energy": {
+                "default": "mdi:home-lightning-bolt-outline"
+            },
+            "daily_ac_charge_energy": {
+                "default": "mdi:power-plug-battery"
+            },
+            "daily_dc_charge_energy": {
+                "default": "mdi:battery-plus-outline"
             },
             "daily_solar_share": {
                 "default": "mdi:percent-circle"
@@ -1232,6 +1266,13 @@
                     "off": "mdi:firework-off"
                 }
             },
+            "display_night_switch": {
+                "default": "mdi:brightness-7",
+                "state": {
+                    "on": "mdi:brightness-4",
+                    "off": "mdi:brightness-7"
+                }
+            },
             "usb_x_timer_switch": {
                 "default": "mdi:timer-remove-outline",
                 "state": {
@@ -1245,11 +1286,38 @@
             "usb_x_end_switch": {
                 "default": "mdi:clock-end"
             },
+            "ac_x_timer_switch": {
+                "default": "mdi:timer-remove-outline",
+                "state": {
+                    "on": "mdi:timer-play-outline",
+                    "off": "mdi:timer-remove-outline"
+                }
+            },
+            "ac_x_start_switch": {
+                "default": "mdi:clock-start"
+            },
+            "ac_x_end_switch": {
+                "default": "mdi:clock-end"
+            },
             "silent_mode_switch": {
                 "default": "mdi:volume-high",
                 "state": {
                     "on": "mdi:volume-off",
                     "off": "mdi:volume-high"
+                }
+            },
+            "battery_only_switch": {
+                "default": "mdi:power-plug-battery",
+                "state": {
+                    "on": "mdi:battery",
+                    "off": "mdi:power-plug-battery"
+                }
+            },
+            "outage_alert_switch": {
+                "default": "mdi:flash-alert",
+                "state": {
+                    "on": "mdi:flash-alert",
+                    "off": "mdi:flash-off"
                 }
             }
         },
@@ -1258,6 +1326,12 @@
                 "default": "mdi:note-text-outline"
             },
             "clock_display_weekdays": {
+                "default": "mdi:calendar-multiselect"
+            },
+            "ac_x_start_weekdays": {
+                "default": "mdi:calendar-multiselect"
+            },
+            "ac_x_end_weekdays": {
                 "default": "mdi:calendar-multiselect"
             },
             "usb_x_start_weekdays": {
@@ -1295,8 +1369,23 @@
             "clock_display_end_time": {
                 "default": "mdi:clock-end"
             },
+            "display_night_start_time": {
+                "default": "mdi:clock-start"
+            },
+            "display_night_end_time": {
+                "default": "mdi:clock-end"
+            },
             "ac_output_timer_seconds": {
                 "default": "mdi:timer-edit-outline"
+            },
+            "ac_x_timer_seconds": {
+                "default": "mdi:timer-edit-outline"
+            },
+            "ac_x_start_time": {
+                "default": "mdi:clock-start"
+            },
+            "ac_x_end_time": {
+                "default": "mdi:clock-end"
             },
             "usb_x_timer_seconds": {
                 "default": "mdi:timer-edit-outline"

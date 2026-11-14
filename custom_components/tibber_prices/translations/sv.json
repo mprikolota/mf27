@@ -11,14 +11,14 @@
       },
       "new_token": {
         "title": "Ange API-token",
-        "description": "Konfigurera Tibber Prisinformation & Betyg.\n\nFör att generera en API-åtkomsttoken, besök [{tibber_url}]({tibber_url}).",
+        "description": "Konfigurera Tibber Prices & Planning.\n\nFör att generera en API-åtkomsttoken, besök [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API-åtkomsttoken"
         },
         "submit": "Validera token"
       },
       "user": {
-        "description": "Konfigurera Tibber Prisinformation & Betyg.\n\nFör att generera en API-åtkomsttoken, besök [{tibber_url}]({tibber_url}).",
+        "description": "Konfigurera Tibber Prices & Planning.\n\nFör att generera en API-åtkomsttoken, besök [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API-åtkomsttoken"
         },
@@ -172,7 +172,7 @@
       },
       "general_settings": {
         "title": "⚙️ Allmänna inställningar",
-        "description": "**Konfigurera allmänna inställningar för Tibber prisinformation och betyg.**\n\n---\n\n**Användare:** {user_login}",
+        "description": "**Konfigurera allmänna inställningar för Tibber Prices & Planning.**\n\n---\n\n**Användare:** {user_login}",
         "data": {
           "extended_descriptions": "Utökade beskrivningar",
           "average_sensor_display": "Visa genomsnittssensor"
@@ -843,7 +843,9 @@
           "refreshing": "Uppdaterar",
           "searching_tomorrow": "Söker morgondag",
           "turnover_pending": "Väntar på övergång",
-          "error": "Fel"
+          "error": "Fel",
+          "awaiting_subscription": "Väntar på avtalsstart",
+          "subscription_ended": "Avtalet har avslutats"
         }
       },
       "today_volatility": {
@@ -986,7 +988,8 @@
           "running": "Aktiv",
           "ended": "Avslutad",
           "pending": "Väntande",
-          "unknown": "Okänd"
+          "unknown": "Okänd",
+          "awaiting_market": "Väntar på marknad"
         }
       },
       "day_pattern_yesterday": {
@@ -996,7 +999,7 @@
           "peak": "Topp",
           "double_dip": "Dubbel dipp",
           "duck_curve": "Ankkurva",
-          "flat": "Flat",
+          "flat": "Platt",
           "rising": "Stigande",
           "falling": "Fallande",
           "mixed": "Blandad"
@@ -1009,7 +1012,7 @@
           "peak": "Topp",
           "double_dip": "Dubbel dipp",
           "duck_curve": "Ankkurva",
-          "flat": "Flat",
+          "flat": "Platt",
           "rising": "Stigande",
           "falling": "Fallande",
           "mixed": "Blandad"
@@ -1022,7 +1025,7 @@
           "peak": "Topp",
           "double_dip": "Dubbel dipp",
           "duck_curve": "Ankkurva",
-          "flat": "Flat",
+          "flat": "Platt",
           "rising": "Stigande",
           "falling": "Fallande",
           "mixed": "Blandad"
@@ -1033,7 +1036,7 @@
         "state": {
           "rising": "Stigande",
           "falling": "Fallande",
-          "flat": "Flat"
+          "flat": "Platt"
         }
       },
       "next_price_phase": {
@@ -1041,7 +1044,7 @@
         "state": {
           "rising": "Stigande",
           "falling": "Fallande",
-          "flat": "Flat"
+          "flat": "Platt"
         }
       },
       "current_price_phase_end_time": {
@@ -1165,7 +1168,7 @@
         "name": "I fallande prisfas"
       },
       "in_flat_price_phase": {
-        "name": "I flat prisfas"
+        "name": "I platt prisfas"
       },
       "connection": {
         "name": "Tibber API-anslutning"
@@ -1228,14 +1231,6 @@
     }
   },
   "issues": {
-    "new_homes_available": {
-      "title": "Nya Tibber-hem upptäckta",
-      "description": "Vi upptäckte {count} nytt/nya hem på ditt Tibber-konto: {homes}. Du kan lägga till dem i Home Assistant genom Tibber-integrationskonfigurationen."
-    },
-    "homes_removed": {
-      "title": "Tibber-hem borttagna",
-      "description": "Vi upptäckte att {count} hem har tagits bort från ditt Tibber-konto: {homes}. Granska din Tibber-integrationskonfiguration."
-    },
     "tomorrow_data_missing": {
       "title": "Morgondagens prisdata saknas för {home_name}",
       "description": "Morgondagens elprisdata är fortfarande otillgänglig efter {warning_hour}:00. Detta är ovanligt, eftersom Tibber vanligtvis publicerar morgondagens priser på eftermiddagen (runt 13:00-14:00 CET).\n\nMöjliga orsaker:\n- Tibber har ännu inte publicerat morgondagens priser\n- Tillfälliga API-problem\n- Din elleverantör har inte skickat priser till Tibber\n\nDetta problem löser sig automatiskt när morgondagens data blir tillgänglig. Om detta kvarstår efter 20:00, kontrollera Tibber-appen eller kontakta Tibber support."
@@ -1250,15 +1245,47 @@
     },
     "home_not_found": {
       "title": "Hem {home_name} hittades inte i Tibber-konto",
-      "description": "Hemmet som konfigurerats i denna integration (post-ID: {entry_id}) är inte längre tillgängligt i ditt Tibber-konto. Detta händer vanligtvis när:\n- Hemmet togs bort från ditt Tibber-konto\n- Hemmet flyttades till ett annat Tibber-konto\n- Åtkomst till detta hem återkallades\n\nTa bort denna integrationspost och lägg till den igen om hemmet fortfarande ska övervakas. För att ta bort denna post, gå till Inställningar → Enheter & Tjänster → Tibber-priser och radera {home_name}-konfigurationen."
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Ta bort {home_name}?",
+            "description": "Hemmet som är konfigurerat i den här integrationen (post-ID: {entry_id}) är inte längre tillgängligt i ditt Tibber-konto. Det händer oftast när:\n- hemmet har tagits bort från ditt Tibber-konto\n- hemmet har flyttats till ett annat Tibber-konto\n- åtkomsten till hemmet har dragits tillbaka\n\nBekräftar du tas posten {home_name} bort från Home Assistant, med dess enheter och entiteter (den inspelade historiken finns kvar). Lägg till hemmet igen om det fortfarande ska övervakas. Kommer det tillbaka till ditt konto (t.ex. för att åtkomsten återställts) försvinner det här meddelandet av sig självt."
+          }
+        }
+      }
     },
     "entity_migration": {
       "title": "Tibber Prices: Åtgärd krävs efter uppdatering ({home_name})",
-      "description": "Denna uppdatering innehåller ändringar som tillämpades automatiskt.\n\n**Omdöpta entiteter ({count})**\n\nFöljande entity-nycklar döptes om automatiskt. Dina befintliga entity-ID:n och automatiseringar förblir intakta:\n\n{entity_list}\n\n**Ändrade varaktighetssensorvärden**\n\nAlla varaktighetssensorer (återstående tid, startar om, periodvaraktighet, trendändrings-nedräkning) rapporterar nu sitt tillståndsvärde i **minuter** istället för timmar. Visningsenheten i dashboards förblir timmar som standard.\n\nOm du har automatiseringar med numeriska jämförelser på dessa sensorer, uppdatera dina tröskelvärden:\n- Gammalt: `state < 0.25` (15 minuter som timmar)\n- Nytt: `state < 15` (15 minuter)\n\nStäng detta meddelande efter att du har granskat dina automatiseringar."
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Ändringar efter uppdateringen",
+            "description": "**{home_name}:** Denna uppdatering innehåller ändringar som tillämpades automatiskt.\n\n**Omdöpta entiteter ({count})**\n\nFöljande entity-nycklar döptes om automatiskt. Dina befintliga entity-ID:n och automatiseringar förblir intakta:\n\n{entity_list}\n\n**Ändrade varaktighetssensorvärden**\n\nAlla varaktighetssensorer (återstående tid, startar om, periodvaraktighet, trendändrings-nedräkning) rapporterar nu sitt tillståndsvärde i **minuter** istället för timmar. Visningsenheten i dashboards förblir timmar som standard.\n\nOm du har automatiseringar med numeriska jämförelser på dessa sensorer, uppdatera dina tröskelvärden:\n- Gammalt: `state < 0.25` (15 minuter som timmar)\n- Nytt: `state < 15` (15 minuter)\n\nBekräfta detta meddelande efter att du har granskat dina automatiseringar: det tas då bort för gott."
+          }
+        }
+      }
     },
     "currency_display_mode_changed": {
       "title": "Valutavisningsenhet ändrad för {home_name}",
-      "description": "Du ändrade valutavisningsläget för **{home_name}**. Alla prissensorvärden och -attribut använder nu den nya enheten (t.ex. 25,34 öre → 0,2534 kr eller tvärtom).\n\nHome Assistants Recorder visar separat en **„Enheten har ändrats“**-dialog för berörda sensorer — det kan ta några minuter eller till nästa statistikkörning (loggvarningar dyker upp tidigare). När den visas, välj **Ta bort alla gamla statistikdata** för en ren start. Välj inte „Uppdatera enheten utan konvertering“: det behåller de gamla talen med ny enhet utan att justera värdena, vilket gör historiska data faktiskt felaktiga.\n\n**Granska manuellt:**\n\n1. **Automatiseringar & mallar:** Uppdatera alla automatiseringar och mallsensorer som använder numeriska priströsklar.\n2. **Dashboard-kort:** Uppdatera kort med hårdkodade tröskelvärden eller enhetsetiketter.\n\nStäng det här meddelandet när du har granskat dina automatiseringar, instrumentpaneler och statistik."
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Visningsenhet ändrad",
+            "description": "Du ändrade valutavisningsläget för **{home_name}**. Alla prissensorvärden och -attribut använder nu den nya enheten (t.ex. 25,34 öre → 0,2534 kr eller tvärtom).\n\nHome Assistants Recorder visar separat en **„Enheten har ändrats“**-dialog för berörda sensorer — det kan ta några minuter eller till nästa statistikkörning (loggvarningar dyker upp tidigare). När den visas, välj **Ta bort alla gamla statistikdata** för en ren start. Välj inte „Uppdatera enheten utan konvertering“: det behåller de gamla talen med ny enhet utan att justera värdena, vilket gör historiska data faktiskt felaktiga.\n\n**Granska manuellt:**\n\n1. **Automatiseringar & mallar:** Uppdatera alla automatiseringar och mallsensorer som använder numeriska priströsklar.\n2. **Dashboard-kort:** Uppdatera kort med hårdkodade tröskelvärden eller enhetsetiketter.\n\nBekräfta det här meddelandet när du har granskat dina automatiseringar, instrumentpaneler och statistik: det tas då bort för gott."
+          }
+        }
+      }
+    },
+    "period_day_price_unit": {
+      "title": "Tibber Prices: periodernas prisspann nu i din visningsenhet ({home_name})",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Prisspann: ny enhet",
+            "description": "Sensorerna för perioder med bästa pris och topppris för **{home_name}** anger nu dagens prisspann (`day_price_min`, `day_price_max`, `day_price_span`) i samma enhet som `price_mean`, din visningsenhet. Eftersom priserna för detta hem visas i huvudvalutan står det nu t.ex. **0,10** i stället för **10** (tidigare öre/cent).\n\nUppdatera automationer och mallar som jämför dessa attribut med fasta tal och bekräfta sedan detta meddelande: det tas då bort för gott."
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -1458,7 +1485,7 @@
         },
         "resolution": {
           "name": "Upplösning",
-          "description": "Tidsupplösning för diagramdata. 'interval' (standard): Ursprungliga 15-minutersintervall (96 punkter per dag). 'hourly': Aggregerade timvärden med ett rullande 60-minutersfönster (24 punkter per dag) för ett renare och mindre rörigt diagram."
+          "description": "Tidsupplösning för diagramdata. 'interval' (standard): Ursprungliga 15-minutersintervall (96 punkter per dag). 'hourly': Medelvärde per klocktimme, :00–:59 (24 punkter per dag), för ett renare och mindre rörigt diagram."
         },
         "price_source": {
           "name": "Priskälla",
@@ -1471,6 +1498,40 @@
         "highlight_peak_price": {
           "name": "Markera högsta prisperioder",
           "description": "Lägg till ett halvtransparent rött överlag för att markera de högsta prisperioderna i diagrammet. Detta gör det enkelt att visuellt identifiera tiderna när energi är som dyrast."
+        },
+        "language": {
+          "name": "Språk",
+          "description": "Språk för etiketterna som skrivs in i YAML. Standard: systemspråket (Inställningar → System → Allmänt). Tillstånd översätts ändå av frontend för var och en som tittar."
+        }
+      }
+    },
+    "get_dashboard_yaml": {
+      "name": "Hämta dashboard-YAML",
+      "description": "Ger en dashboardvy för ett hem som en startpunkt: prisbedömningen för nu, diagram och dagens förlopp med tider på dygnet, idag och imorgon. Kopiera svaret under `views:` till råkonfigurationsredigeraren för en av dina dashboards och anpassa det sedan. Inget skrivs till någon dashboard, och senare uppdateringar ändrar inte kopian. Diagrammen ritas som standard av integrationens eget diagramkort, utan att något behöver installeras. Med ApexCharts som diagramkort använder de ApexCharts Card, Config Template Card och TabDeck Card från Marketplace eller HACS; utan dem visar svaret en hint i stället för diagrammen och bara den första fliken i varje flikgrupp.",
+      "fields": {
+        "entry_id": {
+          "name": "Entry-ID",
+          "description": "Config entry-ID för Tibber-integrationen."
+        },
+        "view_id": {
+          "name": "Tidsresevy",
+          "description": "Visa en tidsresevy av det här hemmet i stället för livepriser. Lämna tomt för livedata."
+        },
+        "charts": {
+          "name": "Diagram",
+          "description": "Vilka diagram diagramflikarna erbjuder. Standard: alla fyra (Framåt, Idag, Imorgon, 2 dagar). Med ett diagram blir det inga flikar; utan diagram utelämnas diagramdelen."
+        },
+        "chart_resolutions": {
+          "name": "Diagramupplösningar",
+          "description": "15-minutersintervall, timmedel per klocktimme eller båda. Med båda (standard) har varje diagram en växel mellan dem."
+        },
+        "chart_card": {
+          "name": "Diagramkort",
+          "description": "Vad som ritar diagrammen: integrationens eget diagramkort (standard: inget att installera, en markör över kurvan visar varje pris) eller ApexCharts-diagram i flikar (ApexCharts Card, Config Template Card och TabDeck Card från Marketplace eller HACS)."
+        },
+        "language": {
+          "name": "Språk",
+          "description": "Språk för etiketterna som skrivs in i YAML. Standard: systemspråket (Inställningar → System → Allmänt). Tillstånd översätts ändå av frontend för var och en som tittar."
         }
       }
     },
@@ -1522,7 +1583,7 @@
         },
         "resolution": {
           "name": "Upplösning",
-          "description": "Tidsupplösning för returnerad data. Alternativ: 'interval' (standard, 15-minutersintervall, 96 punkter per dag), 'hourly' (timmedelvärden, 24 punkter per dag)."
+          "description": "Tidsupplösning för returnerad data. Alternativ: 'interval' (standard, 15-minutersintervall, 96 punkter per dag), 'hourly' (medelvärde per klocktimme, :00–:59, 24 punkter per dag)."
         },
         "price_source": {
           "name": "Priskälla",
@@ -2609,6 +2670,20 @@
       "options": {
         "days": "Ett antal dagar tillbaka",
         "yearly": "Samma datum ett tidigare år"
+      }
+    },
+    "dashboard_charts": {
+      "options": {
+        "outlook": "Framåt",
+        "today": "Idag",
+        "tomorrow": "Imorgon",
+        "two_days": "2 dagar"
+      }
+    },
+    "dashboard_chart_card": {
+      "options": {
+        "tibber_prices": "Diagramkortet från Tibber Prices",
+        "apexcharts": "ApexCharts"
       }
     }
   }

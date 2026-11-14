@@ -42,13 +42,14 @@ from .const import (
 )
 from .coordinator import STORAGE_VERSION, TibberPricesDataUpdateCoordinator
 from .data import TibberPricesData, TibberPricesSubentryData
+from .frontend import async_register_frontend
 from .interval_pool import (
     TibberPricesIntervalPool,
     async_load_pool_state,
     async_remove_pool_storage,
     async_save_pool_state,
 )
-from .migrations import check_entity_migrations
+from .migrations import async_migrate_entry_version, check_entity_migrations
 from .services import async_setup_services
 from .time_travel import iter_time_travel_subentries, subentry_storage_id
 
@@ -155,6 +156,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     if DOMAIN not in hass.data:
         hass.data[DOMAIN] = {}
 
+    await async_register_frontend(hass)
+
     # Extract chart_export config if present
     domain_config = config.get(DOMAIN, {})
     chart_config = domain_config.get("chart_export", {})
@@ -180,6 +183,11 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     # await hass.async_add_executor_job(_install_blueprints, hass.config.config_dir)
 
     return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Migrate a config entry from an older version (see migrations.py)."""
+    return async_migrate_entry_version(hass, entry)
 
 
 async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -348,6 +356,9 @@ async def async_setup_entry(
         # (handles cache invalidation + refresh without full reload)
     else:
         await coordinator.async_refresh()
+
+    # Which entities exist depends on whether the subscription has started
+    coordinator.lock_entity_phase()
 
     # Subentry coordinators must never block setup of the live entry: a view of a
     # date Tibber has no data for is a broken view, not a broken integration.

@@ -86,7 +86,7 @@ CONF_PEAK_PRICE_SEGMENT_MIN_PERIODS = "peak_price_segment_min_periods"
 ATTRIBUTION = "Data provided by Tibber"
 
 # Integration name should match manifest.json
-DEFAULT_NAME = "Tibber Price Information & Ratings"
+DEFAULT_NAME = "Tibber Prices & Planning"
 DEFAULT_EXTENDED_DESCRIPTIONS = False
 DEFAULT_VIRTUAL_TIME_OFFSET_DAYS = 0  # No time offset (live mode)
 DEFAULT_VIRTUAL_TIME_OFFSET_HOURS = 0
@@ -257,6 +257,27 @@ CURRENCY_NAMES = {
     "USD": "US Dollar",
     "GBP": "British Pound",
 }
+
+
+# Currency Tibber bills in, per country of the home (used while the API sends no price yet)
+COUNTRY_CURRENCY = {
+    "NO": "NOK",
+    "SE": "SEK",
+    "DE": "EUR",
+    "NL": "EUR",
+    "DK": "DKK",
+    "FI": "EUR",
+}
+
+
+def get_default_currency_for_country(country: str | None) -> str:
+    """Return the currency Tibber bills in for a country code, EUR if unknown."""
+    return COUNTRY_CURRENCY.get((country or "").upper(), "EUR")
+
+
+def get_default_currency_for_home(home: dict) -> str:
+    """Return the currency Tibber bills in for a home (viewer query dict), by its country."""
+    return get_default_currency_for_country((home.get("address") or {}).get("country"))
 
 
 def get_currency_info(currency_code: str | None) -> tuple[str, str, str]:
@@ -593,6 +614,10 @@ PRICE_LEVEL_MAPPING = {
     PRICE_LEVEL_VERY_EXPENSIVE: 2,
 }
 
+# Level groups: "cheap" and "expensive" in the everyday sense (both strengths)
+CHEAP_PRICE_LEVELS = frozenset({PRICE_LEVEL_VERY_CHEAP, PRICE_LEVEL_CHEAP})
+EXPENSIVE_PRICE_LEVELS = frozenset({PRICE_LEVEL_EXPENSIVE, PRICE_LEVEL_VERY_EXPENSIVE})
+
 # Mapping for comparing price ratings (used for sorting)
 PRICE_RATING_MAPPING = {
     PRICE_RATING_LOW: -1,
@@ -715,6 +740,9 @@ CUSTOM_TRANSLATIONS_DIR = Path(__file__).parent / "custom_translations"
 TRANSLATIONS_DIR = Path(__file__).parent / "translations"
 
 # Cache for translations to avoid repeated file reads
+# Languages with translation files; actions that write labels into YAML accept these
+TRANSLATION_LANGUAGES = ("de", "en", "nb", "nl", "sv")
+
 _TRANSLATIONS_CACHE: dict[str, dict] = {}
 
 # Cache for standard translations (config flow, home_types, etc.)

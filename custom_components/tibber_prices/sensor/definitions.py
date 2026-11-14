@@ -150,7 +150,18 @@ INTERVAL_RATING_SENSORS = (
 # 2. ROLLING HOUR SENSORS (5-interval window: 2 before + center + 2 after)
 # ----------------------------------------------------------------------------
 # All aggregate data from rolling 5-interval window around a specific hour
-# Shared handler: _get_rolling_hour_value(hour_offset, value_type)
+# Shared handler: TibberPricesRollingHourCalculator.get_rolling_hour_value(hour_offset, value_type)
+
+# Hour offset and value type per rolling hour sensor: the single source for the value
+# (value_getters.py) and the window attributes (attributes/interval.py)
+ROLLING_HOUR_SENSOR_WINDOWS: dict[str, tuple[int, str]] = {
+    "current_hour_average_price": (0, "price"),
+    "current_hour_price_level": (0, "level"),
+    "current_hour_price_rating": (0, "rating"),
+    "next_hour_average_price": (1, "price"),
+    "next_hour_price_level": (1, "level"),
+    "next_hour_price_rating": (1, "rating"),
+}
 
 ROLLING_HOUR_PRICE_SENSORS = (
     SensorEntityDescription(
@@ -1184,6 +1195,9 @@ PRICE_PHASE_TIMING_SENSORS = (
     ),
 )
 
+# Diagnostic sensors that are built from prices and therefore wait for the subscription to start
+PRICE_DEPENDENT_DIAGNOSTIC_KEYS = frozenset({"chart_data_export", "chart_metadata"})
+
 # 9. DIAGNOSTIC SENSORS (data availability and metadata)
 # ----------------------------------------------------------------------------
 
@@ -1193,7 +1207,16 @@ DIAGNOSTIC_SENSORS = (
         translation_key="data_lifecycle_status",
         icon="mdi:database-sync",
         device_class=SensorDeviceClass.ENUM,
-        options=["cached", "fresh", "refreshing", "searching_tomorrow", "turnover_pending", "error"],
+        options=[
+            "cached",
+            "fresh",
+            "refreshing",
+            "searching_tomorrow",
+            "turnover_pending",
+            "error",
+            "awaiting_subscription",
+            "subscription_ended",
+        ],
         state_class=None,  # Status value: no statistics
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=True,  # Critical for debugging
@@ -1330,7 +1353,7 @@ DIAGNOSTIC_SENSORS = (
         icon="mdi:file-document-check",
         entity_category=EntityCategory.DIAGNOSTIC,
         device_class=SensorDeviceClass.ENUM,
-        options=["running", "ended", "pending", "unknown"],
+        options=["running", "ended", "pending", "awaiting_market", "unknown"],
         entity_registry_enabled_default=False,
     ),
     SensorEntityDescription(
