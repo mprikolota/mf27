@@ -37,3 +37,7 @@ __pycache__/
 Thumbs.db
 # Backup files created by config writes
 *.yaml.bak
+*.backup
+
+# MCP server runtime logs (tool-call payloads)
+.ha_mcp/
