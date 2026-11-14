@@ -377,6 +377,14 @@
   triggers:
     - trigger: state
       entity_id: sensor.mf27_current_price_level
+  conditions:
+    - condition: template
+      value_template: >-
+        {% set presets = {'very_cheap': 95, 'cheap': 80, 'normal': 50,
+        'expensive': 20, 'very_expensive': 10} %}
+        {% set target = presets.get(states('sensor.mf27_current_price_level')) %}
+        {{ target is not none
+           and states('number.solax_4_inverter_selfuse_discharge_min_soc') | int(-1) != target }}
   actions:
     - choose:
         - conditions:
@@ -408,7 +416,7 @@
               target:
                 entity_id: number.solax_4_inverter_selfuse_discharge_min_soc
               data:
-                value: 60
+                value: 50
         - conditions:
             - condition: state
               entity_id: sensor.mf27_current_price_level
@@ -418,7 +426,7 @@
               target:
                 entity_id: number.solax_4_inverter_selfuse_discharge_min_soc
               data:
-                value: 30
+                value: 20
         - conditions:
             - condition: state
               entity_id: sensor.mf27_current_price_level
