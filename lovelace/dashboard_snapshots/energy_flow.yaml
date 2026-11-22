@@ -1,0 +1,728 @@
+views:
+  - cards:
+      - cards:
+          - clickable_entities: true
+            display_zero_lines: true
+            entities:
+              battery:
+                color_circle: true
+                color_state_of_charge_value: true
+                color_value: true
+                display_state: one_way
+                display_zero_tolerance: 1
+                entity: sensor.qcells_inverter_dc_battery_power_total
+                invert_state: true
+                show_state_of_charge: true
+                state_of_charge: sensor.qcells_bms_energy_soc
+                state_of_charge_decimals: 2
+                use_metadata: false
+              fossil_fuel_percentage:
+                secondary_info: {}
+              grid:
+                color_circle: true
+                color_icon: true
+                color_value: true
+                display_state: one_way
+                entity:
+                  "0": s
+                  "1": e
+                  "2": n
+                  "3": s
+                  "4": o
+                  "5": r
+                  "6": .
+                  "7": q
+                  "8": c
+                  "9": e
+                  "10": l
+                  "11": l
+                  "12": s
+                  "13": _
+                  "14": c
+                  "15": l
+                  "16": o
+                  "17": u
+                  "18": d
+                  "19": _
+                  "20": g
+                  "21": r
+                  "22": i
+                  "23": d
+                  "24": _
+                  "25": f
+                  "26": e
+                  "27": e
+                  "28": d
+                  consumption: sensor.qcells_cloud_grid_load
+                  production: sensor.qcells_cloud_grid_feed
+                secondary_info:
+                  color_value: false
+                  decimals: 2
+                  display_zero: true
+                  entity: sensor.electricity_price_mf27
+                  icon: ""
+                  unit_of_measurement: €
+              home:
+                circle_animation: true
+                entity: sensor.total_house_load
+                hide: false
+                override_state: true
+                secondary_info:
+                  accept_negative: true
+                  color_value: true
+                  decimals: 0
+                  display_zero: true
+                  display_zero_tolerance: 0.1
+                  entity: sensor.qcells_cloud_grid_load
+                  icon: mdi:transmission-tower
+                  unit_of_measurement: W
+                subtract_individual: false
+                use_metadata: false
+              individual:
+                - color_icon: true
+                  color_value: true
+                  display_zero: true
+                  entity: sensor.solarbank_2_e1600_pro_ac_home_power
+                  icon: mdi:solar-power-variant
+                  inverted_animation: true
+                  name: Saraj PV
+                  secondary_info:
+                    entity: sensor.solarbank_2_e1600_pro_state_of_charge
+                    icon: mdi:battery-charging
+                    unit_of_measurement: '%'
+                  show_direction: true
+                  unit_white_space: true
+                - color_icon: true
+                  color_value: true
+                  display_zero: true
+                  entity: sensor.smart_plug_2212092775568151080548e1e9b27a77_power
+                  icon: mdi:car-arrow-left
+                  name: Soul Charger
+                  secondary_info:
+                    color_value: true
+                    display_zero: true
+                    entity: sensor.smart_plug_2212092775568151080548e1e9b27a77_current
+                    unit_of_measurement: A
+                - calculate_flow_rate: false
+                  color_icon: true
+                  color_value: true
+                  display_zero: true
+                  display_zero_state: true
+                  entity: sensor.hame_energy_jpls_8h_009c1732de0f_combined_power
+                  icon: mdi:sun-angle-outline
+                  inverted_animation: true
+                  name: Garage PV
+                  secondary_info:
+                    color_value: false
+                    display_zero: true
+                    entity: sensor.hame_energy_jpls_8h_009c1732de0f_battery_soc
+                    icon: mdi:battery-charging
+                    unit_of_measurement: '%'
+                  show_direction: true
+                  unit_white_space: true
+                - calculate_flow_rate: true
+                  color_icon: true
+                  color_value: true
+                  display_zero: true
+                  display_zero_state: true
+                  entity: sensor.smart_plug_1908213466478425185548e1e9022289_power
+                  icon: mdi:car
+                  inverted_animation: false
+                  name: Niro Charger
+                  secondary_info:
+                    color_value: true
+                    decimals: 1
+                    display_zero: true
+                    entity: sensor.smart_plug_1908213466478425185548e1e9022289_current
+                    unit_of_measurement: A
+                  show_direction: false
+              solar:
+                color_icon: true
+                color_value: true
+                display_zero: true
+                display_zero_state: true
+                entity: sensor.qcells_inverter_dc_pv_power_sum
+                invert_state: false
+                secondary_info:
+                  display_zero: true
+                  entity: sensor.balkonkraftwerke_solar_power
+                use_metadata: false
+            kw_decimals: 1
+            max_expected_power: 2000
+            max_flow_rate: 6
+            min_expected_power: 0.01
+            min_flow_rate: 0.75
+            transparency_zero_lines: 0
+            type: custom:power-flow-card-plus
+            use_new_flow_rate_model: true
+            w_decimals: 0
+            watt_threshold: 1000
+          - entity: weather.forecast_home
+            forecast_type: hourly
+            show_current: true
+            show_forecast: true
+            type: weather-forecast
+        type: vertical-stack
+      - cards:
+          - clickable_entities: true
+            disable_dots: true
+            display_zero_lines:
+              grey_color:
+                - 189
+                - 189
+                - 189
+              mode: show
+              transparency: 50
+            entities:
+              battery:
+                color_circle: true
+                color_icon: true
+                color_state_of_charge_value: true
+                color_value: true
+                display_state: one_way
+                display_zero_tolerance: 1
+                entity: sensor.solarbank_2_e1600_pro_battery_power
+                icon: mdi:battery-charging-30
+                invert_state: true
+                show_state_of_charge: true
+                state_of_charge: sensor.solarbank_2_e1600_pro_state_of_charge
+                state_of_charge_decimals: 2
+                use_metadata: false
+              fossil_fuel_percentage:
+                secondary_info: {}
+              grid:
+                color_circle: true
+                color_icon: true
+                color_value: true
+                display_state: one_way
+                entity: sensor.solarbank_2_e1600_pro_ac_home_power
+                icon: mdi:home-import-outline
+                invert_state: true
+                secondary_info:
+                  accept_negative: false
+                  color_value: false
+                  decimals: 2
+                  display_zero: true
+                  entity: sensor.solarbank_2_e1600_pro_ac_socket_power
+                  icon: mdi:power-socket-eu
+                  unit_of_measurement: W
+              home:
+                circle_animation: true
+                color_icon: solar
+                color_value: solar
+                entity: sensor.solarbank_2_e1600_pro_solar_power
+                hide: false
+                icon: mdi:solar-power-variant
+                override_state: true
+                secondary_info:
+                  accept_negative: true
+                  color_value: false
+                  decimals: 0
+                  display_zero: true
+                  display_zero_tolerance: 0.1
+                  entity: sensor.solarbank_2_e1600_pro_heating_power
+                  icon: mdi:snowflake-thermometer
+                  unit_of_measurement: W
+                subtract_individual: false
+                use_metadata: false
+              individual:
+                - calculate_flow_rate: true
+                  color_icon: true
+                  color_value: true
+                  display_zero: true
+                  display_zero_state: true
+                  entity: sensor.solarbank_2_e1600_pro_solar_pv1
+                  icon: mdi:solar-panel
+                  inverted_animation: true
+                  name: PV1
+                  secondary_info:
+                    icon: mdi:battery-charging
+                    unit_of_measurement: '%'
+                  show_direction: false
+                  unit_white_space: true
+                - calculate_flow_rate: true
+                  color_icon: true
+                  color_value: true
+                  display_zero: true
+                  display_zero_state: true
+                  entity: sensor.solarbank_2_e1600_pro_solar_pv3
+                  icon: mdi:solar-panel
+                  inverted_animation: true
+                  name: PV3
+                  secondary_info:
+                    color_value: true
+                    display_zero: true
+                    unit_of_measurement: A
+                  show_direction: false
+                - calculate_flow_rate: true
+                  color_icon: true
+                  color_value: true
+                  display_zero: true
+                  display_zero_state: true
+                  entity: sensor.solarbank_2_e1600_pro_solar_pv2
+                  icon: mdi:solar-panel
+                  inverted_animation: true
+                  name: PV2
+                  secondary_info:
+                    color_value: false
+                    display_zero: true
+                    icon: mdi:battery-charging
+                    unit_of_measurement: '%'
+                  show_direction: false
+                  unit_white_space: true
+                - calculate_flow_rate: true
+                  color_icon: true
+                  color_value: true
+                  display_zero: true
+                  display_zero_state: true
+                  entity: sensor.solarbank_2_e1600_pro_solar_pv4
+                  icon: mdi:solar-panel
+                  inverted_animation: true
+                  name: PV4
+                  secondary_info:
+                    color_value: true
+                    decimals: 1
+                    display_zero: true
+                    unit_of_measurement: A
+                  show_direction: false
+                - entity: sensor.solarbank_2_e1600_pro_ac_home_power
+              solar:
+                color_icon: true
+                color_value: true
+                display_zero_state: true
+                invert_state: false
+                name: Home
+                secondary_info:
+                  accept_negative: true
+                  color_value: true
+                  display_zero: true
+                  entity: sensor.solarbank_2_e1600_pro_ac_home_power
+            kw_decimals: 1
+            max_expected_power: 2000
+            max_flow_rate: 6
+            min_expected_power: 0.01
+            min_flow_rate: 0.75
+            sort_individual_devices: false
+            transparency_zero_lines: 0
+            type: custom:power-flow-card-plus
+            use_new_flow_rate_model: true
+            w_decimals: 0
+            watt_threshold: 1000
+        title: Anker Solar
+        type: vertical-stack
+      - cards:
+          - entity: sensor.total_house_load
+            max: 6000
+            min: 0
+            name: House Load Total
+            needle: true
+            severity:
+              green: 1500
+              red: 4500
+              yellow: 3000
+            type: gauge
+            unit: W
+          - entity: sensor.smart_plug_power
+            max: 200
+            min: 0
+            name: Workstation
+            needle: true
+            severity:
+              green: 50
+              red: 150
+              yellow: 100
+            type: gauge
+            unit: W
+          - entity: sensor.smart_plug_2212097151972551080548e1e9b288f4_power
+            max: 70
+            min: 0
+            name: Lüftungsanlage
+            needle: true
+            severity:
+              green: 15
+              red: 45
+              yellow: 30
+            type: gauge
+            unit: W
+          - entity: sensor.smart_plug_1908213466478425185548e1e9022289_power
+            max: 3600
+            min: 0
+            name: Niro Charger
+            needle: true
+            severity:
+              green: 900
+              red: 2700
+              yellow: 1800
+            type: gauge
+          - cards:
+              - entity: sensor.smart_plug_2212092469545351080548e1e9b286fb_power
+                max: 1200
+                min: 0
+                name: Handtuchtrocker
+                needle: true
+                severity:
+                  green: 300
+                  red: 900
+                  yellow: 600
+                type: gauge
+                unit: W
+            type: horizontal-stack
+          - entity: sensor.smart_plug_2212092775568151080548e1e9b27a77_power
+            max: 100
+            min: 0
+            name: BWT
+            needle: true
+            severity:
+              green: 25
+              red: 75
+              yellow: 50
+            type: gauge
+            unit: W
+          - entity: sensor.smart_plug_2212097361490851080548e1e9b264a8_power
+            max: 800
+            min: 0
+            name: Waschmaschine OG
+            needle: true
+            severity:
+              green: 200
+              red: 600
+              yellow: 400
+            type: gauge
+            unit: W
+          - entity: sensor.smart_plug_1908211895968225185548e1e9022b8b_power
+            max: 200
+            min: 0
+            name: Waschmaschine UG
+            needle: true
+            severity:
+              green: 50
+              red: 150
+              yellow: 100
+            type: gauge
+            unit: W
+          - entity: sensor.smart_plug_1908210317988025185548e1e9022b17_power
+            max: 800
+            min: 0
+            name: Trockner UG
+            needle: true
+            severity:
+              green: 200
+              red: 600
+              yellow: 400
+            type: gauge
+            unit: W
+        type: vertical-stack
+      - cards:
+          - clickable_entities: true
+            disable_dots: true
+            display_zero_lines:
+              grey_color:
+                - 189
+                - 189
+                - 189
+              mode: show
+              transparency: 50
+            entities:
+              battery:
+                color_circle: true
+                color_icon: true
+                color_state_of_charge_value: true
+                color_value: true
+                display_state: one_way
+                display_zero_tolerance: 1
+                entity: sensor.marstek_garage_battery_power
+                icon: mdi:battery-charging-30
+                invert_state: true
+                show_state_of_charge: true
+                state_of_charge: sensor.hame_energy_jpls_8h_009c1732de0f_battery_soc
+                state_of_charge_decimals: 2
+                use_metadata: false
+              fossil_fuel_percentage:
+                secondary_info: {}
+              grid:
+                color_circle: true
+                color_icon: true
+                color_value: true
+                display_state: one_way
+                entity: sensor.hame_energy_jpls_8h_009c1732de0f_combined_power
+                icon: mdi:home-import-outline
+                invert_state: true
+                secondary_info:
+                  color_value: false
+                  decimals: 2
+                  display_zero: true
+                  entity: sensor.garage_humidity
+                  icon: mdi:water-percent
+                  unit_of_measurement: '%'
+              home:
+                circle_animation: true
+                color_icon: solar
+                color_value: solar
+                entity: sensor.marstek_garage_total_pv_power
+                hide: false
+                icon: mdi:solar-power-variant
+                override_state: true
+                secondary_info:
+                  accept_negative: true
+                  color_value: false
+                  decimals: 1
+                  display_zero: true
+                  display_zero_tolerance: 0.1
+                  entity: sensor.garage_temperature
+                  icon: mdi:sun-thermometer-outline
+                  unit_of_measurement: °C
+                subtract_individual: false
+                use_metadata: false
+              individual:
+                - calculate_flow_rate: true
+                  color_icon: true
+                  color_value: true
+                  display_zero: true
+                  display_zero_state: true
+                  entity: sensor.hame_energy_jpls_8h_009c1732de0f_pv1_power
+                  icon: mdi:solar-panel
+                  inverted_animation: true
+                  name: PV1
+                  secondary_info:
+                    icon: mdi:battery-charging
+                    unit_of_measurement: '%'
+                  show_direction: false
+                  unit_white_space: true
+                - calculate_flow_rate: true
+                  color_icon: true
+                  color_value: true
+                  display_zero: true
+                  display_zero_state: true
+                  entity: sensor.hame_energy_jpls_8h_009c1732de0f_pv3_power
+                  icon: mdi:solar-panel
+                  inverted_animation: true
+                  name: PV3
+                  secondary_info:
+                    color_value: true
+                    display_zero: true
+                    unit_of_measurement: A
+                  show_direction: false
+                - calculate_flow_rate: true
+                  color_icon: true
+                  color_value: true
+                  display_zero: true
+                  display_zero_state: true
+                  entity: sensor.hame_energy_jpls_8h_009c1732de0f_pv2_power
+                  icon: mdi:solar-panel
+                  inverted_animation: true
+                  name: PV2
+                  secondary_info:
+                    color_value: false
+                    display_zero: true
+                    icon: mdi:battery-charging
+                    unit_of_measurement: '%'
+                  show_direction: false
+                  unit_white_space: true
+                - calculate_flow_rate: true
+                  color_icon: true
+                  color_value: true
+                  display_zero: true
+                  display_zero_state: true
+                  entity: sensor.hame_energy_jpls_8h_009c1732de0f_pv4_power
+                  icon: mdi:solar-panel
+                  inverted_animation: true
+                  name: PV4
+                  secondary_info:
+                    color_value: true
+                    decimals: 1
+                    display_zero: true
+                    unit_of_measurement: A
+                  show_direction: false
+              solar:
+                color_icon: true
+                color_value: true
+                display_zero_state: true
+                invert_state: false
+                secondary_info:
+                  display_zero: true
+                  entity: sensor.balkonkraftwerke_solar_power
+            kw_decimals: 1
+            max_expected_power: 2000
+            max_flow_rate: 6
+            min_expected_power: 0.01
+            min_flow_rate: 0.75
+            sort_individual_devices: false
+            transparency_zero_lines: 0
+            type: custom:power-flow-card-plus
+            use_new_flow_rate_model: true
+            w_decimals: 0
+            watt_threshold: 1000
+        title: Marstek Solar
+        type: vertical-stack
+      - entities:
+          - entity: switch.smart_plug_2212092469545351080548e1e9b286fb_outlet
+            icon: mdi:heating-coil
+            name: Handtuchtrockner
+          - entity: switch.smart_plug_1908213466478425185548e1e9022289_outlet
+            icon: mdi:ev-station
+            name: Niro Charger
+          - entity: switch.smart_plug_2212097151972551080548e1e9b288f4_outlet
+            icon: mdi:air-filter
+            name: Lüftung
+          - entity: switch.smart_plug_socket_1
+            icon: mdi:desktop-classic
+            name: Workstation
+          - entity: switch.smart_plug_2212097361490851080548e1e9b264a8_outlet
+            icon: mdi:washing-machine
+            name: Waschmaschine OG
+          - entity: switch.smart_plug_1908211895968225185548e1e9022b8b_outlet
+            icon: mdi:washing-machine-alert
+            name: Waschmaschine UG
+          - entity: switch.smart_plug_1908210317988025185548e1e9022b17_outlet
+            icon: mdi:tumble-dryer
+            name: Trockner UG
+          - entity: switch.smart_plug_2212092775568151080548e1e9b27a77_outlet
+            icon: mdi:ev-station
+            name: Soul Charger
+          - entity: switch.day_lights_socket_1
+            icon: mdi:ceiling-light-multiple
+            name: Day Lights
+          - entity: switch.greenhouse_socket_1
+            icon: mdi:greenhouse
+            name: 'Greenhouse '
+        show_header_toggle: false
+        state_color: true
+        title: Switches
+        type: entities
+      - entities:
+          - entity: sensor.energy_next_hour_3
+            name: Estimated energy production - next hour
+          - entity: sensor.energy_production_today_remaining_3
+            name: Estimated energy production - remaining today
+          - entity: sensor.energy_current_hour_3
+            name: Estimated energy production - this hour
+          - entity: sensor.energy_production_today_3
+            name: Estimated energy production - today
+          - entity: sensor.energy_production_tomorrow_3
+            name: Estimated energy production - tomorrow
+          - entity: sensor.power_production_now_3
+            name: Estimated power production - now
+          - entity: sensor.power_highest_peak_time_today_3
+            name: Highest power peak time - today
+          - entity: sensor.power_highest_peak_time_tomorrow_3
+            name: Highest power peak time - tomorrow
+        title: Solar production forecast
+        type: entities
+      - entities:
+          - entity: select.solarbank_2_e1600_pro_soc_reserve
+            name: SOC reserve
+          - entity: number.solarbank_2_e1600_pro_system_output_preset
+            name: System output preset
+          - entity: select.solarbank_2_e1600_pro_usage_mode
+            name: Usage mode
+        title: Solarbank 2 E1600 Pro
+        type: entities
+      - entities:
+          - entity: sensor.tibber_pulse_mf27_accumulated_consumption
+            name: Accumulated consumption
+          - entity: sensor.tibber_pulse_mf27_accumulated_consumption_current_hour
+            name: Accumulated consumption current hour
+          - entity: sensor.tibber_pulse_mf27_accumulated_cost
+            name: Accumulated cost
+          - entity: sensor.tibber_pulse_mf27_accumulated_production
+            name: Accumulated production
+          - entity: sensor.tibber_pulse_mf27_accumulated_production_current_hour
+            name: Accumulated production current hour
+          - entity: sensor.tibber_pulse_mf27_average_power
+            name: Average power
+          - entity: sensor.electricity_price_mf27
+            name: Electricity price
+          - entity: sensor.tibber_pulse_mf27_estimated_consumption_current_hour
+            name: Estimated consumption current hour
+          - entity: sensor.tibber_pulse_mf27_last_meter_consumption
+            name: Last meter consumption
+          - entity: sensor.tibber_pulse_mf27_last_meter_production
+            name: Last meter production
+          - entity: sensor.tibber_pulse_mf27_max_power
+            name: Max power
+          - entity: sensor.tibber_pulse_mf27_min_power
+            name: Min power
+          - entity: sensor.monthly_cost_mf27
+            name: Monthly cost
+          - entity: sensor.monthly_net_consumption_mf27
+            name: Monthly net consumption
+          - entity: sensor.monthly_peak_hour_consumption_mf27
+            name: Monthly peak hour consumption
+          - entity: sensor.tibber_pulse_mf27_power
+            name: Power
+          - entity: sensor.tibber_pulse_mf27_power_production
+            name: Power production
+          - entity: sensor.time_of_max_hour_consumption_mf27
+            name: Time of max hour consumption
+        title: Tibber Pulse MF27
+        type: entities
+      - entities:
+          - entity: switch.hame_energy_hma_1_009c1732de0f_adaptive_mode
+            name: Adaptive Mode
+          - entity: select.hame_energy_hma_1_009c1732de0f_charging_mode
+            name: Charging Mode
+          - entity: select.hame_energy_hma_1_009c1732de0f_ct_connected_phase
+            name: CT Connected Phase
+          - entity: number.hame_energy_hma_1_009c1732de0f_discharge_depth
+            name: Discharge Depth
+          - entity: switch.hame_energy_hma_1_009c1732de0f_surplus_feed_in
+            name: Surplus Feed-in
+          - entity: switch.hame_energy_jpls_8h_009c1732de0f_time_period_0_enabled
+            name: Time Period 0 Enabled
+          - entity: number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
+            name: Time Period 0 Power
+          - entity: text.hame_energy_jpls_8h_009c1732de0f_time_period_0_time_from
+            name: Time Period 0 Time From
+          - entity: text.hame_energy_jpls_8h_009c1732de0f_time_period_0_time_to
+            name: Time Period 0 Time To
+          - entity: text.hame_energy_jpls_8h_009c1732de0f_time_period_0_weekday
+            name: Time Period 0 Weekday
+          - entity: select.hame_energy_jpls_8h_009c1732de0f_working_mode
+            name: Working Mode
+        state_color: true
+        title: HAME Energy/Marstek Controls
+        type: entities
+      - entities:
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_battery_energy
+            name: Battery Energy
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_battery_soc
+            name: Battery SOC
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_battery_working_status
+            name: Battery Working Status
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_combined_power
+            name: Combined Power
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_daily_charging_capacity
+            name: Daily Charging Capacity
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_daily_discharge_capacity
+            name: Daily Discharge Capacity
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_device_version
+            name: Device Version
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_error_code
+            name: Error Code
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_monthly_charging_capacity
+            name: Monthly Charging Capacity
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_monthly_discharge_capacity
+            name: Monthly Discharge Capacity
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_pv1_power
+            name: PV1 Power
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_pv2_power
+            name: PV2 Power
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_pv3_power
+            name: PV3 Power
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_pv4_power
+            name: PV4 Power
+          - entity: sensor.marstek_garage_total_pv_power
+            name: Rated Input Power
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_recharge_mode
+            name: Recharge Mode
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_wifi_name
+            name: WiFi Name
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_wifi_signal_strength
+            name: WiFi Signal Strength
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_working_status
+            name: Working Status
+          - entity: sensor.hame_energy_jpls_8h_009c1732de0f_yearly_charging_capacity
+            name: Yearly Charging Capacity
+        title: HAME/Marstek Energy
+        type: entities
+    title: Home

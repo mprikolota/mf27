@@ -1,0 +1,99 @@
+views:
+  - icon: mdi:chart-bar
+    path: daily
+    sections:
+      - cards:
+          - heading: Current Snapshot
+            type: heading
+          - cards:
+              - entity: sensor.total_solar_power
+                name: Total Solar
+                type: entity
+              - entity: sensor.qcells_cloud_house_load
+                name: House Load
+                type: entity
+              - entity: sensor.qcells_grid_power_total
+                name: Grid
+                type: entity
+              - entity: sensor.qcells_bms_energy_soc
+                name: QCells Battery SOC
+                type: entity
+              - entity: sensor.solarbank_2_e1600_pro_battery_power
+                name: Solix Battery
+                type: entity
+              - entity: sensor.marstek_garage_battery_power
+                name: Marstek Battery
+                type: entity
+            columns: 3
+            type: grid
+        type: grid
+      - cards:
+          - heading: Solar Generation per Hour
+            type: heading
+          - entities:
+              - entity: sensor.qcells_inverter_dc_pv_power_sum
+                name: QCells
+              - entity: sensor.solarbank_2_e1600_pro_solar_power
+                name: Solix
+              - entity: sensor.marstek_garage_total_pv_power
+                name: Marstek
+            period: hour
+            stat_types:
+              - mean
+            title: PV Power
+            type: statistics-graph
+          - entities:
+              - entity: sensor.qcells_inverter_ac_energy_out_daily
+                name: QCells AC Output
+            period: hour
+            stat_types:
+              - delta
+            title: QCells Energy Output
+            type: statistics-graph
+        columns: 2
+        type: grid
+      - cards:
+          - heading: Grid & Consumption per Hour
+            type: heading
+          - entities:
+              - entity: sensor.qcells_grid_power_total
+                name: Grid Power
+            period: hour
+            stat_types:
+              - mean
+            title: Grid Power
+            type: statistics-graph
+          - entities:
+              - entity: sensor.qcells_cloud_house_load
+                name: House Load
+            period: hour
+            stat_types:
+              - mean
+            title: House Load
+            type: statistics-graph
+        columns: 2
+        type: grid
+      - cards:
+          - heading: Battery per Hour
+            type: heading
+          - entities:
+              - entity: sensor.qcells_inverter_dc_battery_power_total
+                name: QCells
+              - entity: sensor.solarbank_2_e1600_pro_battery_power
+                name: Solix
+            period: hour
+            stat_types:
+              - mean
+            title: Battery Power
+            type: statistics-graph
+          - entities:
+              - entity: sensor.qcells_bms_energy_soc
+                name: SOC
+            period: hour
+            stat_types:
+              - mean
+            title: QCells SOC
+            type: statistics-graph
+        columns: 2
+        type: grid
+    title: Daily Monitoring

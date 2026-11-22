@@ -1,0 +1,223 @@
+views:
+  - cards: []
+    sections:
+      - cards:
+          - entities:
+              - entity: sensor.solarbank_2_e1600_pro_ac_home_power
+                name: AC home power
+              - entity: sensor.solarbank_2_e1600_pro_ac_socket_power
+                name: AC socket power
+              - entity: sensor.solarbank_2_e1600_pro_battery_energy
+                name: Battery energy
+              - entity: sensor.solarbank_2_e1600_pro_battery_power
+                name: Battery power
+              - entity: sensor.solarbank_2_e1600_pro_dc_output_power
+                name: DC output power
+              - entity: sensor.solarbank_2_e1600_pro_heating_power
+                name: Heating power
+              - entity: sensor.solarbank_2_e1600_pro_home_preset
+                name: Home preset
+              - entity: sensor.solarbank_2_e1600_pro_mode
+                name: Mode
+              - entity: sensor.solarbank_2_e1600_pro_solar_power
+                name: Solar power
+              - entity: sensor.solarbank_2_e1600_pro_solar_pv1
+                name: Solar PV1
+              - entity: sensor.solarbank_2_e1600_pro_solar_pv2
+                name: Solar PV2
+              - entity: sensor.solarbank_2_e1600_pro_solar_pv3
+                name: Solar PV3
+              - entity: sensor.solarbank_2_e1600_pro_solar_pv4
+                name: Solar PV4
+              - entity: sensor.solarbank_2_e1600_pro_state_of_charge
+                name: State of charge
+            show_header_toggle: true
+            state_color: true
+            title: Sensors
+            type: entities
+        column_span: 1
+        type: grid
+      - cards:
+          - heading: New section
+            type: heading
+          - cards:
+              - clickable_entities: true
+                disable_dots: true
+                display_zero_lines:
+                  grey_color:
+                    - 189
+                    - 189
+                    - 189
+                  mode: show
+                  transparency: 50
+                entities:
+                  battery:
+                    color_circle: true
+                    color_icon: true
+                    color_state_of_charge_value: true
+                    color_value: true
+                    display_state: one_way
+                    display_zero_tolerance: 1
+                    entity: sensor.solarbank_2_e1600_pro_battery_power
+                    icon: mdi:battery-charging-30
+                    invert_state: true
+                    show_state_of_charge: true
+                    state_of_charge: sensor.solarbank_2_e1600_pro_state_of_charge
+                    state_of_charge_decimals: 2
+                    use_metadata: false
+                  fossil_fuel_percentage:
+                    secondary_info: {}
+                  grid:
+                    color_circle: true
+                    color_icon: true
+                    color_value: true
+                    display_state: one_way
+                    entity: sensor.solarbank_2_e1600_pro_ac_home_power
+                    icon: mdi:home-import-outline
+                    invert_state: true
+                    secondary_info:
+                      accept_negative: false
+                      color_value: false
+                      decimals: 2
+                      display_zero: true
+                      entity: sensor.solarbank_2_e1600_pro_ac_socket_power
+                      icon: mdi:power-socket-eu
+                      unit_of_measurement: W
+                  home:
+                    circle_animation: true
+                    color_icon: solar
+                    color_value: solar
+                    entity: sensor.solarbank_2_e1600_pro_solar_power
+                    hide: false
+                    icon: mdi:solar-power-variant
+                    override_state: true
+                    secondary_info:
+                      accept_negative: true
+                      color_value: false
+                      decimals: 0
+                      display_zero: true
+                      display_zero_tolerance: 0.1
+                      entity: sensor.solarbank_2_e1600_pro_heating_power
+                      icon: mdi:snowflake-thermometer
+                      unit_of_measurement: W
+                    subtract_individual: false
+                    use_metadata: false
+                  individual:
+                    - calculate_flow_rate: true
+                      color_icon: true
+                      color_value: true
+                      display_zero: true
+                      display_zero_state: true
+                      entity: sensor.solarbank_2_e1600_pro_solar_pv1
+                      icon: mdi:solar-panel
+                      inverted_animation: true
+                      name: PV1
+                      secondary_info:
+                        icon: mdi:battery-charging
+                        unit_of_measurement: '%'
+                      show_direction: false
+                      unit_white_space: true
+                    - calculate_flow_rate: true
+                      color_icon: true
+                      color_value: true
+                      display_zero: true
+                      display_zero_state: true
+                      entity: sensor.solarbank_2_e1600_pro_solar_pv3
+                      icon: mdi:solar-panel
+                      inverted_animation: true
+                      name: PV3
+                      secondary_info:
+                        color_value: true
+                        display_zero: true
+                        unit_of_measurement: A
+                      show_direction: false
+                    - calculate_flow_rate: true
+                      color_icon: true
+                      color_value: true
+                      display_zero: true
+                      display_zero_state: true
+                      entity: sensor.solarbank_2_e1600_pro_solar_pv2
+                      icon: mdi:solar-panel
+                      inverted_animation: true
+                      name: PV2
+                      secondary_info:
+                        color_value: false
+                        display_zero: true
+                        icon: mdi:battery-charging
+                        unit_of_measurement: '%'
+                      show_direction: false
+                      unit_white_space: true
+                    - calculate_flow_rate: true
+                      color_icon: true
+                      color_value: true
+                      display_zero: true
+                      display_zero_state: true
+                      entity: sensor.solarbank_2_e1600_pro_solar_pv4
+                      icon: mdi:solar-panel
+                      inverted_animation: true
+                      name: PV4
+                      secondary_info:
+                        color_value: true
+                        decimals: 1
+                        display_zero: true
+                        unit_of_measurement: A
+                      show_direction: false
+                    - entity: sensor.solarbank_2_e1600_pro_ac_home_power
+                  solar:
+                    color_icon: true
+                    color_value: true
+                    display_zero_state: true
+                    invert_state: false
+                    name: Home
+                    secondary_info:
+                      accept_negative: true
+                      color_value: true
+                      display_zero: true
+                      entity: sensor.solarbank_2_e1600_pro_ac_home_power
+                kw_decimals: 1
+                max_expected_power: 2000
+                max_flow_rate: 6
+                min_expected_power: 0.01
+                min_flow_rate: 0.75
+                sort_individual_devices: false
+                transparency_zero_lines: 0
+                type: custom:power-flow-card-plus
+                use_new_flow_rate_model: true
+                w_decimals: 0
+                watt_threshold: 1000
+            title: Anker Solar
+            type: vertical-stack
+        type: grid
+      - cards:
+          - heading: Diagnostic
+            heading_style: title
+            type: heading
+          - entity: sensor.solarbank_2_e1600_pro_error_code
+            type: tile
+          - entity: sensor.solarbank_2_e1600_pro_cloud_state
+            type: tile
+          - entity: sensor.solarbank_2_e1600_pro_firmware
+            type: tile
+          - entity: binary_sensor.solarbank_2_e1600_pro_ota_update
+            type: tile
+          - entity: button.solarbank_2_e1600_pro_refresh_details
+            type: tile
+          - entity: binary_sensor.solarbank_2_e1600_pro_wifi_connection
+            type: tile
+        column_span: 2
+        type: grid
+      - cards:
+          - heading: Controls
+            heading_style: title
+            type: heading
+          - entity: number.solarbank_2_e1600_pro_battery_capacity
+            type: tile
+          - entity: select.solarbank_2_e1600_pro_soc_reserve
+            type: tile
+          - entity: number.solarbank_2_e1600_pro_system_output_preset
+            type: tile
+          - entity: select.solarbank_2_e1600_pro_usage_mode
+            type: tile
+        column_span: 2
+        type: grid
+    title: Home

@@ -1,0 +1,90 @@
+title: Home
+views:
+  - cards:
+      - entity: sensor.electricity_price_mf27
+        max: 0.6
+        min: 0.2
+        needle: true
+        severity:
+          green: 0.3
+          red: 0.5
+          yellow: 0.4
+        type: gauge
+      - entity: weather.forecast_home
+        show_forecast: false
+        type: weather-forecast
+      - entity: sensor.qcells_cloud_house_load
+        max: 6000
+        min: 0
+        name: House Load
+        needle: true
+        severity:
+          green: 1500
+          red: 4500
+          yellow: 3000
+        type: gauge
+        unit: W
+      - entity: sensor.qcells_cloud_powerdc_sum
+        max: 7600
+        min: 0
+        name: PV Power
+        needle: true
+        severity:
+          green: 1900
+          red: 5700
+          yellow: 3800
+        type: gauge
+        unit: W
+      - entity: sensor.smart_plug_2212097151972551080548e1e9b288f4_power
+        max: 60
+        min: 0
+        name: Lüftungsanlage
+        needle: true
+        severity:
+          green: 15
+          red: 45
+          yellow: 30
+        type: gauge
+        unit: W
+      - link_dashboard: true
+        title: Energy distribution today
+        type: energy-distribution
+      - entity: sensor.qcells_cloud_battery_usable
+        max: 8300
+        min: 0
+        name: Battery Usable
+        needle: false
+        type: gauge
+        unit: Wh
+      - entity: sensor.smart_plug_1908213466478425185548e1e9022289_current
+        max: 16
+        min: 0
+        needle: true
+        severity:
+          green: 4
+          red: 12
+          yellow: 8
+        type: gauge
+      - entities:
+          - entity: sensor.badezimmer_humidity
+            name: Humidity
+          - entity: sensor.badezimmer_temperature
+            name: Temperature
+        title: 'Badezimmer '
+        type: entities
+      - cards:
+          - entity: sensor.qcells_cloud_acpower
+            graph: line
+            type: sensor
+        type: vertical-stack
+      - currency:
+          name: ""
+          symbol: ""
+        day_switch: true
+        price: sensor.electricity_price_mf27
+        slider: false
+        theme: light
+        type: custom:price-timeline-card
+        view: timeline
+    path: default_view
+    title: Home
