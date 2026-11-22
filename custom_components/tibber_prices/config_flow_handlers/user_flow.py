@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
+import probatio as vol
 
 from custom_components.tibber_prices.config_flow_handlers.options_flow import TibberPricesOptionsFlowHandler
 from custom_components.tibber_prices.config_flow_handlers.schemas import (
@@ -42,8 +42,9 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
     # 1.1: the day's price range of a period (day_price_*) is in the display unit, no longer
-    # always in ct/øre (see migrations.async_migrate_entry_version)
-    MINOR_VERSION = 1
+    # always in ct/øre; 1.2: period flex is a share of the gap between the daily min/max and
+    # the mean (see migrations.async_migrate_entry_version)
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         """Initialize the config flow."""

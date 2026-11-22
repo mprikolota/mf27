@@ -300,7 +300,7 @@
     - name: "QCells Cloud Solar plus Battery total"
       unique_id: qcells_cloud_solar_plus_battery_total
       # FIXED: Referenced correct generated entity IDs for sum and usable battery
-      state: "{{ states('sensor.qcells_inverter_dc_pv_power_sum') | float + states('sensor.qcells_cloud_battery_usable') | float }}"
+      state: "{{ states('sensor.qcells_inverter_dc_pv_power_sum') | float(default=0) + states('sensor.qcells_cloud_battery_usable') | float(default=0) }}"
       unit_of_measurement: "W"
       device_class: power
       state_class: measurement
