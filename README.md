@@ -98,6 +98,26 @@ A dedicated Lovelace dashboard (**QCells QHome**) mirrors the QHome app layout a
 
 QHome’s **donut** “yield vs consumption” breakdown and some **daily self-use %** metrics need either the **Energy** dashboard (long-term statistics) or an extra card such as **ApexCharts** (HACS). The markdown note at the bottom of the view summarizes that.
 
+## Known issues
+
+### Meross plugs flap between available and unavailable
+
+Of the ten Meross (`meross_lan`) devices, nine report at all and only the **Niro** charger plug is genuinely stable. **Waschen OG**, **Soul** and **Lüftungsanlage** cycle between `available` and `unavailable`, so entities such as `switch.smart_plug_…_outlet` and `sensor.smart_plug_…_power` intermittently show `unavailable`.
+
+This is a connectivity problem, **not** a configuration error. Do not treat a missing or unavailable `switch.smart_plug_*` entity as a broken automation reference.
+
+`Heizer Garage` (`48:e1:e9:b2:86:fb`, config entry titled "mss310 - Handtuchhalter") has been offline for days with zero state transitions — most likely unplugged or powered off, not throttled.
+
+Planned fix: move the affected plugs from cloud/MQTT polling to local `protocol: http` with a DHCP-reserved LAN `host` per plug. Until then, automations that depend on a flapping plug — notably `automation.tibber_price_control_soul_niro_sockets` — will occasionally log *"Referenced entities switch.smart_plug_… are missing or not currently available"*.
+
+### `energy-flow` stores one entity ID as a character dict
+
+In the `energy-flow` dashboard, `entities.grid.entity` is stored as a character-indexed object (`{"0":"s","1":"e",…}`) spelling `sensor.qcells_cloud_grid_feed`. It renders fine, but it is fragile: re-creating that card normally writes a plain string. Captured as-is in [`lovelace/dashboard_snapshots/energy_flow.yaml`](lovelace/dashboard_snapshots/energy_flow.yaml).
+
+### Dashboard snapshots are point-in-time
+
+The files in [`lovelace/dashboard_snapshots/`](lovelace/dashboard_snapshots/) are exports of storage-mode dashboards. Home Assistant does **not** load them, and they do not update when a dashboard is edited in the UI — they go stale. Re-export on request rather than trusting them as current.
+
 ## Maintaining this README
 
 When you change the repo in ways others (or future you) need to know about, update this file in the same commit or PR:
