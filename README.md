@@ -102,9 +102,9 @@ QHome’s **donut** “yield vs consumption” breakdown and some **daily self-u
 
 ### Meross plugs flap between available and unavailable
 
-Of the ten Meross (`meross_lan`) devices, nine report at all and only the **Niro** charger plug is genuinely stable. **Waschen OG**, **Soul** and **Lüftungsanlage** cycle between `available` and `unavailable`, so entities such as `switch.smart_plug_…_outlet` and `sensor.smart_plug_…_power` intermittently show `unavailable`.
+Of the nine Meross (`meross_lan`) devices, **Niro** has been the most reliable. **Waschmaschine OG**, **Soul** and **Lüftungsanlage** have all flapped between `available` and `unavailable` at times, so entities such as `switch.smart_plug_…_outlet` and `sensor.smart_plug_…_power` can intermittently show `unavailable`.
 
-This is a connectivity problem, **not** a configuration error. Do not treat a missing or unavailable `switch.smart_plug_*` entity as a broken automation reference.
+This is a connectivity problem, **not** a configuration error. The garage plugs report the weakest Wi-Fi signal — roughly 20–31 %, against 100 % for the Technic Room plugs — which is the likely mechanism. Do not treat a missing or unavailable `switch.smart_plug_*` entity as a broken automation reference.
 
 `Heizer Garage` (`48:e1:e9:b2:86:fb`, config entry titled "mss310 - Handtuchhalter") has been offline for days with zero state transitions — most likely unplugged or powered off, not throttled.
 
