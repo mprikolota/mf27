@@ -364,69 +364,49 @@
 - id: solax_min_soc_price_based
   alias: 'SolaX: Min SOC based on Tibber price level'
   description: Adjusts the minimum SOC for self-use discharge based on the current
-    Tibber price level. Lower Min SOC when prices are high to shave peaks, higher
-    Min SOC when prices are cheap to preserve battery.
+    Tibber price level and 3h lookahead. Preserves 65% before peaks, drains to 30%
+    when falling toward cheap night (keeping a morning-peak buffer).
   triggers:
   - trigger: state
     entity_id: sensor.mf27_current_price_level
+  - trigger: state
+    entity_id: sensor.mf27_price_trajectory_3h
+  - trigger: homeassistant
+    event: start
   conditions:
   - condition: template
-    value_template: "{% set presets = {'very_cheap': 95, 'cheap': 80, 'normal': 50,
-      'expensive': 20, 'very_expensive': 10} %} {% set target = presets.get(states('sensor.mf27_current_price_level'))
-      %} {{ target is not none\n   and states('number.solax_4_inverter_selfuse_discharge_min_soc')
-      | int(-1) != target }}"
+    value_template: >-
+      {% set lvl = states('sensor.mf27_current_price_level') %}
+      {% set traj = states('sensor.mf27_price_trajectory_3h') %}
+      {% set peak_in = states('sensor.mf27_peak_price_starts_in') | float(99) %}
+      {% if lvl == 'very_cheap' %}{% set target = 95 %}
+      {% elif lvl == 'cheap' %}{% set target = 80 %}
+      {% elif lvl == 'expensive' %}{% set target = 20 %}
+      {% elif lvl == 'very_expensive' %}{% set target = 10 %}
+      {% elif lvl == 'normal' %}
+        {% if peak_in <= 6 or traj in ['rising', 'strongly_rising'] %}{% set target = 65 %}
+        {% elif traj in ['falling', 'strongly_falling'] %}{% set target = 30 %}
+        {% else %}{% set target = 50 %}{% endif %}
+      {% else %}{% set target = none %}{% endif %}
+      {{ target is not none and states('number.solax_4_inverter_selfuse_discharge_min_soc') | int(-1) != target }}
   actions:
-  - choose:
-    - conditions:
-      - condition: state
-        entity_id: sensor.mf27_current_price_level
-        state: very_cheap
-      sequence:
-      - action: number.set_value
-        target:
-          entity_id: number.solax_4_inverter_selfuse_discharge_min_soc
-        data:
-          value: 95
-    - conditions:
-      - condition: state
-        entity_id: sensor.mf27_current_price_level
-        state: cheap
-      sequence:
-      - action: number.set_value
-        target:
-          entity_id: number.solax_4_inverter_selfuse_discharge_min_soc
-        data:
-          value: 80
-    - conditions:
-      - condition: state
-        entity_id: sensor.mf27_current_price_level
-        state: normal
-      sequence:
-      - action: number.set_value
-        target:
-          entity_id: number.solax_4_inverter_selfuse_discharge_min_soc
-        data:
-          value: 50
-    - conditions:
-      - condition: state
-        entity_id: sensor.mf27_current_price_level
-        state: expensive
-      sequence:
-      - action: number.set_value
-        target:
-          entity_id: number.solax_4_inverter_selfuse_discharge_min_soc
-        data:
-          value: 20
-    - conditions:
-      - condition: state
-        entity_id: sensor.mf27_current_price_level
-        state: very_expensive
-      sequence:
-      - action: number.set_value
-        target:
-          entity_id: number.solax_4_inverter_selfuse_discharge_min_soc
-        data:
-          value: 10
+  - action: number.set_value
+    target:
+      entity_id: number.solax_4_inverter_selfuse_discharge_min_soc
+    data:
+      value: >-
+        {% set lvl = states('sensor.mf27_current_price_level') %}
+        {% set traj = states('sensor.mf27_price_trajectory_3h') %}
+        {% set peak_in = states('sensor.mf27_peak_price_starts_in') | float(99) %}
+        {% if lvl == 'very_cheap' %}95
+        {% elif lvl == 'cheap' %}80
+        {% elif lvl == 'expensive' %}20
+        {% elif lvl == 'very_expensive' %}10
+        {% elif lvl == 'normal' %}
+          {% if peak_in <= 6 or traj in ['rising', 'strongly_rising'] %}65
+          {% elif traj in ['falling', 'strongly_falling'] %}30
+          {% else %}50{% endif %}
+        {% else %}50{% endif %}
   mode: single
 - id: solix_preset_price_based
   alias: 'Solix: Home preset based on Tibber price level'
