@@ -14,6 +14,7 @@ import csv
 import argparse
 from datetime import datetime, timedelta, timezone
 import urllib.request
+import urllib.parse
 import urllib.error
 
 ENTITIES = {
@@ -71,26 +72,37 @@ def load_ha_credentials():
         url = url.replace("homeassistant.local", "192.168.178.32")
     return url.rstrip("/"), token
 
-def fetch_history_chunk(base_url, token, entity_id, start_dt, end_dt):
-    """Fetch raw history for a single entity in a given time window."""
+def fetch_history_batch(base_url, token, entity_ids, start_dt, end_dt):
+    """
+    Fetch raw history for a list of entities in a single batched HTTP request.
+    Returns dict: {entity_id: [raw_state_objects]}
+    """
     start_iso = start_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     end_iso = end_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-    endpoint = f"{base_url}/api/history/period/{start_iso}?filter_entity_id={entity_id}&end_time={end_iso}&significant_changes_only=0"
+    filter_str = urllib.parse.quote(",".join(entity_ids), safe=",")
+    endpoint = (
+        f"{base_url}/api/history/period/{start_iso}"
+        f"?filter_entity_id={filter_str}&end_time={end_iso}&significant_changes_only=0"
+    )
     
     req = urllib.request.Request(endpoint, headers={
         "Authorization": f"Bearer {token}",
         "Content-Type": "application/json"
     })
     
+    result = {eid: [] for eid in entity_ids}
     try:
-        with urllib.request.urlopen(req, timeout=45) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            if data and isinstance(data, list) and len(data) > 0:
-                return data[0]
-            return []
+            if isinstance(data, list):
+                for entity_series in data:
+                    if entity_series and isinstance(entity_series, list):
+                        eid = entity_series[0].get("entity_id")
+                        if eid in result:
+                            result[eid] = entity_series
     except Exception as e:
-        print(f"Error fetching {entity_id} ({start_iso} -> {end_iso}): {e}", file=sys.stderr)
-        return []
+        print(f"Error fetching batch ({start_iso} -> {end_iso}): {e}", file=sys.stderr)
+    return result
 
 def parse_iso(ts_str):
     """Parse ISO timestamp with timezone support."""
@@ -125,16 +137,28 @@ def integrate_interval_power(points, t_start, t_end, separate_directions=False):
             return 0.0, 0.0, 0.0
         return 0.0, 0.0
         
-    # Find active value at t_start
+    # Find active value at t_start (carry over last known state <= t_start)
     cur_val = 0.0
+    found_before = False
     for t, s in points:
         if t <= t_start:
             try:
                 cur_val = float(s)
+                found_before = True
             except (ValueError, TypeError):
                 pass
         else:
             break
+            
+    # If no point existed before t_start, seed with earliest known value if it's within the interval
+    if not found_before:
+        for t, s in points:
+            if t < t_end:
+                try:
+                    cur_val = float(s)
+                except (ValueError, TypeError):
+                    pass
+                break
             
     cur_t = t_start
     total_pos_wh = 0.0
@@ -209,6 +233,9 @@ def main():
     end_dt = now.replace(minute=minute_bucket)
     start_dt = end_dt - timedelta(days=args.days)
     
+    # Look back 2 hours before start_dt so initial states are accurately populated
+    fetch_start_dt = start_dt - timedelta(hours=2)
+    
     # Generate interval buckets: [(t_start, t_end), ...]
     intervals = []
     cur = start_dt
@@ -219,19 +246,25 @@ def main():
         
     print(f"Collecting & integrating energy data from {start_dt.strftime('%Y-%m-%d %H:%M UTC')} to {end_dt.strftime('%Y-%m-%d %H:%M UTC')} ({len(intervals)} intervals @ {args.interval_min}m)...")
     
-    raw_entity_points = {}
+    all_entity_ids = list(ENTITIES.values())
+    raw_by_eid = {eid: [] for eid in all_entity_ids}
     
-    # Fetch entity raw history in daily chunks
-    for key, entity_id in ENTITIES.items():
-        print(f"Fetching {key} ({entity_id})...")
-        all_pts = []
-        chunk_start = start_dt
-        while chunk_start < end_dt:
-            chunk_end = min(chunk_start + timedelta(days=1), end_dt)
-            pts = fetch_history_chunk(base_url, token, entity_id, chunk_start, chunk_end)
-            all_pts.extend(pts)
-            chunk_start = chunk_end
-        raw_entity_points[key] = clean_and_sort_points(all_pts)
+    # Fetch all entities in batched daily chunks (7 requests instead of 112)
+    chunk_start = fetch_start_dt
+    day_num = 1
+    while chunk_start < end_dt:
+        chunk_end = min(chunk_start + timedelta(days=1), end_dt)
+        print(f"Fetching batch chunk {day_num}: {chunk_start.strftime('%Y-%m-%d %H:%M')} -> {chunk_end.strftime('%Y-%m-%d %H:%M')} UTC...")
+        batch = fetch_history_batch(base_url, token, all_entity_ids, chunk_start, chunk_end)
+        for eid, pts in batch.items():
+            raw_by_eid[eid].extend(pts)
+        chunk_start = chunk_end
+        day_num += 1
+        
+    raw_entity_points = {
+        key: clean_and_sort_points(raw_by_eid[eid])
+        for key, eid in ENTITIES.items()
+    }
         
     print("\nIntegrating raw power samples into Wh per interval...")
     
@@ -253,6 +286,7 @@ def main():
         
         # House load
         "house_load_wh",
+        "house_load_calc_wh",
         "house_load_avg_w",
         "house_load_peak_w",
         
@@ -278,19 +312,19 @@ def main():
         "soc_anker_end_pct",
         "soc_marstek_end_pct",
         
-        # EV Chargers (Wh)
+        # EV Chargers (Wh & EUR)
         "ev_soul_wh",
         "ev_niro_wh",
         "ev_total_wh",
+        "ev_soul_cost_eur",
+        "ev_niro_cost_eur",
     ]
     
     rows = []
     
     for t_start, t_end in intervals:
         # 1. Grid
-        # tibber_pulse_mf27_power > 0 = import
         grid_pos_wh, grid_neg_wh, _ = integrate_interval_power(raw_entity_points["grid_power"], t_start, t_end, separate_directions=True)
-        # Check production sensor for export
         prod_wh, _ = integrate_interval_power(raw_entity_points["grid_production"], t_start, t_end)
         grid_export_wh = max(grid_neg_wh, prod_wh)
         grid_import_wh = grid_pos_wh
@@ -302,26 +336,26 @@ def main():
         price_float = float(price_val) if price_val is not None else 0.45
         price_lvl = get_end_of_interval_state(raw_entity_points["price_level"], t_end) or "normal"
         
-        # Interval Cost (€) = Import * Price - Export * Feed-in tariff
         interval_cost = (grid_import_wh / 1000.0) * price_float - (grid_export_wh / 1000.0) * FEEDIN_TARIFF_EUR
         
-        # 3. House load
-        house_wh, house_peak_w = integrate_interval_power(raw_entity_points["house_load"], t_start, t_end)
-        house_avg_w = round(house_wh * (60.0 / args.interval_min), 1)
-        
-        # 4. PV Generation
+        # 3. PV Generation
         qcells_wh, _ = integrate_interval_power(raw_entity_points["pv_qcells"], t_start, t_end)
         anker_wh, _ = integrate_interval_power(raw_entity_points["pv_anker"], t_start, t_end)
         marstek_wh, _ = integrate_interval_power(raw_entity_points["pv_marstek"], t_start, t_end)
         pv_total_wh = round(qcells_wh + anker_wh + marstek_wh, 2)
         pv_avg_w = round(pv_total_wh * (60.0 / args.interval_min), 1)
         
-        # 5. Battery Power (Positive = Charge, Negative = Discharge)
+        # 4. Battery Power
         qc_chg_wh, qc_dis_wh, _ = integrate_interval_power(raw_entity_points["bat_power_qcells"], t_start, t_end, separate_directions=True)
         an_chg_wh, an_dis_wh, _ = integrate_interval_power(raw_entity_points["bat_power_anker"], t_start, t_end, separate_directions=True)
         ma_chg_wh, ma_dis_wh, _ = integrate_interval_power(raw_entity_points["bat_power_marstek"], t_start, t_end, separate_directions=True)
         bat_total_chg = round(qc_chg_wh + an_chg_wh + ma_chg_wh, 2)
         bat_total_dis = round(qc_dis_wh + an_dis_wh + ma_dis_wh, 2)
+        
+        # 5. House load (both reported sensor and energy-balance calculated)
+        house_wh, house_peak_w = integrate_interval_power(raw_entity_points["house_load"], t_start, t_end)
+        house_calc_wh = round(max(0.0, grid_import_wh - grid_export_wh + pv_total_wh + bat_total_dis - bat_total_chg), 2)
+        house_avg_w = round((house_wh if house_wh > 0 else house_calc_wh) * (60.0 / args.interval_min), 1)
         
         # 6. Battery SOC at interval end
         soc_qc = get_end_of_interval_state(raw_entity_points["soc_qcells"], t_end)
@@ -332,6 +366,8 @@ def main():
         soul_wh, _ = integrate_interval_power(raw_entity_points["ev_soul"], t_start, t_end)
         niro_wh, _ = integrate_interval_power(raw_entity_points["ev_niro"], t_start, t_end)
         ev_total_wh = round(soul_wh + niro_wh, 2)
+        soul_cost = round((soul_wh / 1000.0) * price_float, 4)
+        niro_cost = round((niro_wh / 1000.0) * price_float, 4)
         
         row = {
             "timestamp_start_local": t_start.astimezone().strftime("%Y-%m-%d %H:%M:%S"),
@@ -345,6 +381,7 @@ def main():
             "price_level": price_lvl,
             "interval_cost_eur": round(interval_cost, 4),
             "house_load_wh": house_wh,
+            "house_load_calc_wh": house_calc_wh,
             "house_load_avg_w": house_avg_w,
             "house_load_peak_w": house_peak_w,
             "pv_qcells_wh": qcells_wh,
@@ -366,6 +403,8 @@ def main():
             "ev_soul_wh": soul_wh,
             "ev_niro_wh": niro_wh,
             "ev_total_wh": ev_total_wh,
+            "ev_soul_cost_eur": soul_cost,
+            "ev_niro_cost_eur": niro_cost,
         }
         rows.append(row)
         
@@ -375,7 +414,7 @@ def main():
         writer.writeheader()
         writer.writerows(rows)
         
-    print(f"\n[OK] Successfully saved {len(rows)} integrated 15-min Wh intervals to: {args.output}")
+    print(f"\n[OK] Successfully saved {len(rows)} integrated {args.interval_min}-min Wh intervals to: {args.output}")
 
 if __name__ == "__main__":
     main()
