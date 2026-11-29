@@ -102,13 +102,19 @@ QHome’s **donut** “yield vs consumption” breakdown and some **daily self-u
 
 ### Meross plugs flap between available and unavailable
 
-Of the nine Meross (`meross_lan`) devices, **Niro** has been the most reliable. **Waschmaschine OG**, **Soul** and **Lüftungsanlage** have all flapped between `available` and `unavailable` at times, so entities such as `switch.smart_plug_…_outlet` and `sensor.smart_plug_…_power` can intermittently show `unavailable`.
+Availability depends heavily on the network path. **Soul** (`48:e1:e9:b2:7a:77`) was moved to local HTTP with a static `192.168.178.100` and has been markedly steadier since; **Niro** (`48:e1:e9:02:22:89`) still uses the guest network (`192.168.179.x`, DHCP) and remains the flakiest. **Waschmaschine OG** and **Lüftungsanlage** also flap at times, so entities such as `switch.smart_plug_…_outlet` and `sensor.smart_plug_…_power` can intermittently show `unavailable`.
 
 This is a connectivity problem, **not** a configuration error. The garage plugs report the weakest Wi-Fi signal — roughly 20–31 %, against 100 % for the Technic Room plugs — which is the likely mechanism. Do not treat a missing or unavailable `switch.smart_plug_*` entity as a broken automation reference.
 
-`Heizer Garage` (`48:e1:e9:b2:86:fb`, config entry titled "mss310 - Handtuchhalter") has been offline for days with zero state transitions — most likely unplugged or powered off, not throttled.
+`Heizer Garage` (`48:e1:e9:b2:86:fb`, config entry titled "mss310 - Handtuchhalter") has been offline for days with zero state transitions — most likely unplugged or powered off, not throttled. Left as is deliberately for now.
 
-Planned fix: move the affected plugs from cloud/MQTT polling to local `protocol: http` with a DHCP-reserved LAN `host` per plug. Until then, automations that depend on a flapping plug — notably `automation.tibber_price_control_soul_niro_sockets` — will occasionally log *"Referenced entities switch.smart_plug_… are missing or not currently available"*.
+Remaining plan: give Niro a DHCP reservation and move it to the same local-HTTP path as Soul, then evaluate Waschmaschine OG and the remaining plugs. Until then, automations that depend on a flapping plug — notably `automation.tibber_price_control_soul_niro_sockets` — will occasionally log *"Referenced entities switch.smart_plug_… are missing or not currently available"*.
+
+### meross_lan 6.0.2 is incompatible with HA 2026.12.0b2
+
+HA 2026.12 removed `homeassistant.helpers.entity.UNDEFINED` and `UndefinedType`; the canonical sentinel is now `homeassistant.helpers.typing.Undefined`. meross_lan 6.0.2 still references the old symbols in `custom_components/meross_lan/helpers/entity.py` (`_name_internal`), so every Meross platform fails to add its entities and they return as restored `unavailable` after a restart.
+
+A local patch is applied in this repo: `Undefined` is imported from `homeassistant.helpers.typing` and used in `_name_internal` in place of `entity.UNDEFINED` / `entity.UndefinedType`. This is a **local** change — a Marketplace update of meross_lan will overwrite it. Re-apply after any meross_lan update until upstream ships a fix, then drop the patch.
 
 ### `energy-flow` stores one entity ID as a character dict
 
