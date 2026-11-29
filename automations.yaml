@@ -468,3 +468,24 @@
     target:
       entity_id: automation.tibber_price_control_soul_niro_sockets
   mode: single
+- id: marstek_preset_price_based
+  alias: 'Marstek: Home preset based on Tibber price level'
+  description: Sets the Marstek Jupiter output preset from the current Tibber price
+    level. Higher preset when electricity is expensive (battery covers more of the
+    house load), lower preset when cheap (preserve battery, buy grid).
+  triggers:
+  - trigger: state
+    entity_id: sensor.mf27_current_price_level
+  - trigger: homeassistant
+    event: start
+  conditions: []
+  actions:
+  - action: number.set_value
+    target:
+      entity_id: number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
+    data:
+      value: >-
+        {% set presets = {'very_expensive': 400, 'expensive': 300, 'normal': 150, 'cheap': 0, 'very_cheap': 0} %}
+        {{ presets.get(states('sensor.mf27_current_price_level'), 150) }}
+  mode: single
+
