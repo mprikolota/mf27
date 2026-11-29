@@ -644,6 +644,12 @@
             "grid_export_limit": {
                 "name": "Grid export limit"
             },
+            "max_load": {
+                "name": "Output limit"
+            },
+            "max_load_total": {
+                "name": "Output limit"
+            },
             "min_soc": {
                 "name": "SoC min"
             },
@@ -1042,6 +1048,9 @@
                 "state_attributes": {
                     "id": {
                         "name": "ID"
+                    },
+                    "type": {
+                        "name": "Type"
                     }
                 }
             },
@@ -1080,8 +1089,10 @@
             "priority_circuit_x": {
                 "name": "Priority circuit {id}",
                 "state": {
+                    "fix": "Immuable",
                     "must_have": "Must have",
-                    "nice_to_have": "Nice to have"
+                    "nice_to_have": "Nice to have",
+                    "unknown": "Unknown"
                 }
             }
         },
@@ -2750,6 +2761,14 @@
             "allow_grid_export": {
                 "name": "Allow grid export"
             },
+            "exceed_legal_output_limit": {
+                "name": "Surpass legal limit",
+                "state_attributes": {
+                    "customized": {
+                        "name": "Customized"
+                    }
+                }
+            },
             "backup_soc_switch": {
                 "name": "Activate Backup SoC"
             },
@@ -3270,7 +3289,7 @@
     },
     "exceptions": {
         "increase_blocked": {
-          "message": "{entity_id} cannot be increased to {value} because minimum change delay of {delay} seconds is not passed"
+          "message": "{entity_id} cannot be increased to {value} because minimum increase delay of {delay} seconds is not passed"
         },
         "out_of_range": {
             "message": "{entity_id} cannot be set to {value} because it is outside of allowed range {min}-{max}"
@@ -3310,6 +3329,12 @@
         },
         "action_blocked": {
             "message": "The action {service} cannot be executed again while still running or startup in progress (timeout at {timeout})"
+        },
+        "persistent_warning": {
+            "message": "Anker Solix warning for {id}"
+        },
+        "output_limit": {
+            "message": "Anker Solix warning for {id} output limit"
         }
     }
 }

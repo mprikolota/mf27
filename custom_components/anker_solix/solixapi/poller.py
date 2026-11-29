@@ -56,7 +56,7 @@ async def poll_sites(  # noqa: C901
         'powerpanel_list': []}}
     """
     # define excluded categories to skip for queries
-    if not exclude or not isinstance(exclude, set):
+    if not isinstance(exclude, set):
         exclude = set()
     start_time = datetime.now().astimezone()
     virtual_sites = [
@@ -144,7 +144,7 @@ async def poll_sites(  # noqa: C901
                     {
                         "device_sn": dev.get("device_sn"),
                         "device_pn": dev.get("device_model"),
-                        "alias": dev.get("device_name"),
+                        "alias_name": dev.get("device_name"),
                         "status": dev.get("status"),
                     },
                     siteId=myid,
@@ -215,6 +215,7 @@ async def poll_sites(  # noqa: C901
                 # add indicator for valid data introduced for Solarbank 2 to site cache
                 mysite.update({"data_valid": data_valid, "requeries": requeries})
                 # copy old SB info data timestamp if new is invalid, because can be invalid even if data is valid
+                # It seems the timestamp is cleared after about 60 sec of no new data arrived in the cloud
                 # example       "updated_time": "1970-01-01 00:00:00",
                 if sb_info.get("solarbank_list"):
                     oldstamp = (mysite.get("solarbank_info") or {}).get(
@@ -226,23 +227,25 @@ async def poll_sites(  # noqa: C901
                         # .astimezone() may cause Windows OS error for 0 timestamps
                         timestamp = datetime.strptime(sb_info.get("updated_time"), fmt)
                     if timestamp.year == 1970:
-                        # replace the field in the new scene referenced sb info
+                        # replace the field in the new scene referenced sb info with old timestamp if available
                         sb_info["updated_time"] = (
-                            datetime.now().astimezone().strftime(fmt)
-                            if data_valid or not oldstamp
-                            else oldstamp
+                            oldstamp or datetime.now().astimezone().strftime(fmt)
                         )
-                    else:
+                    elif str(mysite.get("energy_offset_check")) != timestamp.strftime(
+                        fmt
+                    ):
+                        # valid timestamp received from solarbank, calculate min offset to energy data in cloud if not stale
                         timestamp = timestamp.astimezone()
-                        # valid timestamp received from solarbank, calculate min offset to energy data in cloud
                         offset: timedelta = timedelta(
                             seconds=mysite.get("energy_offset_seconds") or 0
                         )
+                        offset_tz = mysite.get("energy_offset_tz") or 0
                         # get min offset to provided cloud update timestamps
                         offset = min(
-                            # use default offset 1 day for first calculation
+                            # use default offset 1 day for first calculation or upon timezone change
                             timedelta(days=1)
                             if offset.total_seconds() == 0
+                            or abs(offset.total_seconds() - offset_tz) > 900
                             else offset,
                             # set offset few minutes before new data timestamp if smaller than previous offset and not aged more than one day
                             timestamp
@@ -252,14 +255,11 @@ async def poll_sites(  # noqa: C901
                             < timedelta(days=1)
                             else timedelta(seconds=0),
                         )
-                        #
-                        # Add energy offset info to site cache
+                        # Add energy offset info to site cache, offset_check will save last valid cloud timestamp
                         mysite.update(
                             {
                                 "energy_offset_seconds": round(offset.total_seconds()),
-                                "energy_offset_check": datetime.now()
-                                .astimezone()
-                                .strftime(fmt),
+                                "energy_offset_check": timestamp.strftime(fmt),
                                 "energy_offset_tz": 1800
                                 * round(round(offset.total_seconds()) / 1800),
                             }
@@ -718,6 +718,14 @@ async def poll_sites(  # noqa: C901
                                 "grid_to_home_power": str(round(max(0, ct_power))),
                             },
                         )
+                    # as time progressed, update actual schedule slot presets from a cached schedule if available
+                    if schedule := (api.devices.get(sn, {})).get("schedule"):
+                        api._update_dev(
+                            {
+                                "device_sn": sn,
+                                "schedule": schedule,
+                            }
+                        )
                     # Get total stats and update energy offset
                     if not (
                         {
@@ -902,7 +910,7 @@ async def poll_site_details(
     and it updates just the nested site_details dictionary in the sites dictionary as well as the account dictionary
     """
     # define excluded categories to skip for queries
-    if not exclude or not isinstance(exclude, set):
+    if not isinstance(exclude, set):
         exclude = set()
     api._logger.debug(
         "Updating api %s sites details",
@@ -983,6 +991,11 @@ async def poll_site_details(
                         api.apisession.nickname,
                     )
                     await api.get_power_limit(siteId=site_id, fromFile=fromFile)
+                # Get disaster support once for site
+                if "disaster_support" not in site.get("site_details", {}):
+                    await api.get_disaster_support(
+                        identifier=site_id, fromFile=fromFile
+                    )
             # Fetch CO2 Ranking if not excluded
             if not ({f"{site_type}_energy"} & exclude):
                 api._logger.debug(
@@ -997,8 +1010,9 @@ async def poll_site_details(
                     api.apisession.nickname,
                 )
                 await api.get_ai_ems_runtime(siteId=site_id, fromFile=fromFile)
+            # NOTE: The dynamic price providers are deprecated and will be skipped
             # Fetch dynamic price providers and prices if supported for site
-            if {ApiCategories.site_price} - exclude:
+            if {ApiCategories.site_price} - exclude and False:
                 for model in {
                     m
                     for m in (site.get("site_info") or {}).get(
@@ -1041,15 +1055,11 @@ async def poll_site_details(
                             )
                         },
                     )
-            # fetch disaster status
-            # Get disaster support once for site
-            if "disaster_support" not in site.get("site_details", {}):
-                await api.get_disaster_support(identifier=site_id, fromFile=fromFile)
             # Fetch disaster settings if supported
-            if site.get("site_details").get("disaster_support"):
+            if site.get("site_details", {}).get("disaster_support"):
                 await api.get_device_disaster(identifier=site_id, fromFile=fromFile)
                 # fetch first status if not done yet by update sites
-                if not site.get("site_details").get("device_disaster_status"):
+                if not site.get("site_details", {}).get("device_disaster_status"):
                     await api.update_disaster_status(fromFile=fromFile, exclude=exclude)
 
     # update account dictionary with number of requests
@@ -1067,7 +1077,7 @@ async def poll_device_details(  # noqa: C901
     which will also update most device details as found in the site data response.
     """
     # define excluded device types or categories to skip for queries
-    if not exclude or not isinstance(exclude, set):
+    if not isinstance(exclude, set):
         exclude = set()
     start_time = datetime.now().astimezone()
     api._logger.debug(
@@ -1273,17 +1283,21 @@ async def poll_device_details(  # noqa: C901
                             deviceSn=sn,
                             fromFile=fromFile,
                         )
-                        # Fetch SB2+ station details and add to site details
-                        api._logger.debug(
-                            "Getting api %s station details for device",
-                            api.apisession.nickname,
-                        )
-                        await api.get_device_parm(
-                            siteId=site_id,
-                            paramType=SolixParmType.SOLARBANK_STATION.value,
-                            deviceSn=sn,
-                            fromFile=fromFile,
-                        )
+                        # Fetch SB3+ station details and add to site details, ensure Power Dock systems queried also
+                        # NOTE: SB2 systems may respond on stations parms, but do not full support their changes
+                        if (device.get("generation") or 0) > 2 or int(
+                            api.sites.get(site_id, {}).get("power_site_type", 0)
+                        ) > 11:
+                            api._logger.debug(
+                                "Getting api %s station details for device",
+                                api.apisession.nickname,
+                            )
+                            await api.get_device_parm(
+                                siteId=site_id,
+                                paramType=SolixParmType.SOLARBANK_STATION.value,
+                                deviceSn=sn,
+                                fromFile=fromFile,
+                            )
                     # Fetch solarbank power specific attributes for each device
                     api._logger.debug(
                         "Getting api %s device specific attributes",
@@ -1380,20 +1394,24 @@ async def poll_device_details(  # noqa: C901
 
         elif dev_type in ({SolixDeviceType.CHARGER.value} - exclude):
             # Fetch mini charger datails for supported models
-            if (pn := device.get("device_pn")) in ["A2345", "A91B2"]:
+            if (
+                pn := device.get("device_pn")
+            ) == "A2345":  # TODO: Add Models that support web themes, A91B2 does not
                 # Fetch custom screensavers for device and flatten it for merge with stock screensavers
                 await api.get_charger_manual_screensavers(
                     deviceSn=sn, fromFile=fromFile
                 )
-                # Fetch stock screensavers
+                # get stock screensavers if available
                 screensavers = api.account.get("screensaver") or {}
                 pn_themes = screensavers.get(pn, {})
-                active_id = device.get("mqtt_data", {}).get("theme_id")
+                # get the active theme ID or type from (mocked) MQTT data
+                display_theme = device.get("mqtt_data", {}).get("display_theme", {})
+                active_id = str(device.get("mqtt_data", {}).get("theme_id", ""))
                 # Fetch stock screensavers for model only once a day or theme_id not found previously
                 if pn_themes.get("poll_time", "").split(" ")[
                     0
                 ] != datetime.now().astimezone().strftime("%Y-%m-%d") or (
-                    active_id and active_id != device.get("display_theme", {}).get("id")
+                    active_id and not display_theme
                 ):
                     ids = {}
                     # Flatten the categories into a theme id dictionary per model for id lookups:
@@ -1425,14 +1443,6 @@ async def poll_device_details(  # noqa: C901
                             "themes": ids,
                         }
                         api._update_account({"screensaver": screensavers})
-                        # trigger update for active theme if id known
-                        if active_id:
-                            api._update_dev(
-                                {
-                                    "device_sn": sn,
-                                    "theme_id": active_id,
-                                }
-                            )
                 # Get device feature settings
                 await api.get_charger_device_setting(deviceSn=sn, fromFile=fromFile)
                 # Get custom mode list
@@ -1478,7 +1488,7 @@ async def poll_device_energy(  # noqa: C901
     It was found that energy data is tracked only per site, but not individual devices even if a device SN parameter is mandatory in the Api request.
     """
     # check exclusion list, default to all energy data
-    if not exclude or not isinstance(exclude, set):
+    if not isinstance(exclude, set):
         exclude = set()
     start_time = datetime.now().astimezone()
     # First check if other api class sites available and use appropriate method to merge the energy stats at the end

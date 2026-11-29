@@ -24,10 +24,14 @@ from custom_components.tibber_prices.coordinator.helpers import get_intervals_fo
 from custom_components.tibber_prices.device import entity_unique_id
 from custom_components.tibber_prices.entity import TibberPricesEntity
 from custom_components.tibber_prices.entity_utils import add_icon_color_attribute, get_price_value
-from custom_components.tibber_prices.entity_utils.icons import TibberPricesIconContext, get_dynamic_icon
+from custom_components.tibber_prices.entity_utils.icons import (
+    TibberPricesIconContext,
+    get_dynamic_icon,
+    uses_icons_json,
+)
 from custom_components.tibber_prices.utils.average import calculate_next_n_hours_mean
 from custom_components.tibber_prices.utils.price import calculate_volatility_level
-from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntityDescription
+from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 
@@ -55,6 +59,7 @@ from .chart_metadata import (
     call_chartdata_service_for_metadata_async,
     get_chart_metadata_state,
 )
+from .definitions import TibberPricesSensorDescription
 from .helpers import aggregate_level_data, aggregate_rating_data, normalize_enum_state
 from .value_getters import get_value_getter_mapping
 
@@ -68,7 +73,7 @@ if TYPE_CHECKING:
 HOURS_IN_DAY = 24
 LAST_HOUR_OF_DAY = 23
 MAX_FORECAST_INTERVALS = 8  # Show up to 8 future intervals (2 hours with 15-min intervals)
-MIN_HOURS_FOR_LATER_HALF = 3  # Minimum hours needed to calculate later half average
+
 
 # Sentinel for _last_written_value: forces first write after init or coordinator update
 _SENTINEL = object()
@@ -93,100 +98,12 @@ def _extract_percentile_rank_type(key: str) -> str | None:
 class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
     """tibber_prices Sensor class with state restoration."""
 
-    # Base attributes excluded from recorder history (shared across all sensors)
-    # See: https://developers.home-assistant.io/docs/core/entity/#excluding-state-attributes-from-recorder-history
-    _unrecorded_attributes = frozenset(
-        {
-            "timestamp",
-            # Descriptions/Help Text (static, large)
-            "description",
-            "usage_tips",
-            # Large Nested Structures
-            "trend_attributes",
-            "current_trend_attributes",
-            "trend_change_attributes",
-            "volatility_attributes",
-            "data",  # chart_data_export large nested data
-            # Frequently Changing Diagnostics
-            "icon_color",
-            "cache_age",
-            "cache_validity",
-            "data_completeness",
-            "data_status",
-            "threshold_rising_%",
-            "threshold_rising_strongly_%",
-            "threshold_falling_%",
-            "threshold_falling_strongly_%",
-            "volatility_factor",
-            "interval_count",
-            "price_direction_since",
-            "price_now",
-            "trend_diff_%",
-            # Dynamic keys for second_half diff (all trend hour variants)
-            "second_half_3h_diff_from_current_%",
-            "second_half_4h_diff_from_current_%",
-            "second_half_5h_diff_from_current_%",
-            "second_half_6h_diff_from_current_%",
-            "second_half_8h_diff_from_current_%",
-            "second_half_12h_diff_from_current_%",
-            # Static/Rarely Changing
-            "tomorrow_expected_after",
-            "energy_price",
-            "energy_price_mean",
-            "energy_price_median",
-            "tax",
-            "tax_mean",
-            "tax_median",
-            "level_value",
-            "rating_value",
-            "level_id",
-            "rating_id",
-            "currency",
-            "resolution",
-            "yaxis_min",
-            "yaxis_max",
-            # Temporary/Time-Bound
-            "next_api_poll",
-            "next_midnight_turnover",
-            "last_update",  # Lifecycle sensor last update timestamp
-            "last_turnover",
-            "last_error",
-            "error",
-            "cheap_until",  # Current price level: forward-looking, derivable from price data
-            "next_cheap_start",
-            "expensive_until",
-            "next_expensive_start",
-            "window_start",  # Rolling hour sensors: derivable from timestamp
-            "window_end",
-            "clock_hour_start",
-            "clock_hour_end",
-            "outlook_hours",  # Current price: forecast-style lists, derivable from price data
-            "outlook_day_parts",
-            "outlook_days",
-            "outlook_units",
-            "outlook_day_part_hours",
-            "outlook_quarters",
-            "outlook_past_periods",
-            "outlook_yesterday",
-            # Relaxation Details
-            "relaxation_level",
-            "relaxation_threshold_original_%",
-            "relaxation_threshold_applied_%",
-            # Redundant/Derived (removed from attributes, kept here for safety)
-            "volatility",
-            "diff_%",
-            "rating_difference_%",
-            "period_price_diff_from_daily_min",
-            "period_price_diff_from_daily_min_%",
-            "period_count_total",
-            "period_count_remaining",
-        }
-    )
+    entity_description: TibberPricesSensorDescription
 
     def __init__(
         self,
         coordinator: TibberPricesDataUpdateCoordinator,
-        entity_description: SensorEntityDescription,
+        entity_description: TibberPricesSensorDescription,
         subentry: ConfigSubentry | None = None,
     ) -> None:
         """Initialize the sensor class."""
@@ -229,8 +146,8 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         """When entity is added to hass."""
         await super().async_added_to_hass()
 
-        # Configure dynamic attribute exclusion for average sensors
-        self._configure_average_sensor_exclusions()
+        # What the recorder leaves out follows the sensor's attribute declaration
+        self._configure_recorder_exclusions()
 
         # Restore last state if available
         await self._restore_last_state()
@@ -241,33 +158,18 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         # Trigger initial chart data loads as background tasks
         self._trigger_chart_data_loads()
 
-    def _configure_average_sensor_exclusions(self) -> None:
-        """Configure dynamic attribute exclusions for average sensors."""
-        # Dynamically exclude average attribute that matches state value
-        # (to avoid recording the same value twice: once as state, once as attribute)
-        key = self.entity_description.key
-        if key in (
-            "average_price_today",
-            "average_price_tomorrow",
-            "trailing_price_average",
-            "leading_price_average",
-            "current_hour_average_price",
-            "next_hour_average_price",
-        ) or key.startswith("next_avg_"):  # Future average sensors
-            display_mode = self.coordinator.config_entry.options.get(
-                CONF_AVERAGE_SENSOR_DISPLAY,
-                DEFAULT_AVERAGE_SENSOR_DISPLAY,
-            )
-            # Modify _state_info to add dynamic exclusion
-            if self._state_info is None:
-                self._state_info = {"unrecorded_attributes": frozenset()}
-            current_unrecorded = self._state_info.get("unrecorded_attributes", frozenset())
-            # State shows median → exclude price_median from attributes
-            # State shows mean → exclude price_mean from attributes
-            if display_mode == "median":
-                self._state_info["unrecorded_attributes"] = current_unrecorded | {"price_median"}
-            else:
-                self._state_info["unrecorded_attributes"] = current_unrecorded | {"price_mean"}
+    def _configure_recorder_exclusions(self) -> None:
+        """Leave out what the description doesn't keep, and the average the state already shows."""
+        # An average sensor's state is its mean or median: the attribute of the same average would store
+        # the value twice, once as state and once as attribute
+        if not self.entity_description.state_is_average:
+            self._apply_recorder_exclusions()
+            return
+        display_mode = self.coordinator.config_entry.options.get(
+            CONF_AVERAGE_SENSOR_DISPLAY,
+            DEFAULT_AVERAGE_SENSOR_DISPLAY,
+        )
+        self._apply_recorder_exclusions("price_median" if display_mode == "median" else "price_mean")
 
     async def _restore_last_state(self) -> None:
         """Restore last state if available."""
@@ -964,6 +866,9 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
     def icon(self) -> str | None:
         """Return the icon based on sensor type and state."""
         key = self.entity_description.key
+        if uses_icons_json(key):
+            # icons.json maps the state to an icon; skip computing the value for nothing
+            return None
         value = self.native_value
 
         # Create callback for period active state check (used by timing sensors)
@@ -1050,7 +955,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
             time = self.coordinator.time
 
             # Build complete attributes using unified builder
-            return build_extra_state_attributes(
+            attributes = build_extra_state_attributes(
                 entity_key=self.entity_description.key,
                 translation_key=self.entity_description.translation_key,
                 hass=self.hass,
@@ -1069,6 +974,10 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
                 },
             )
             return None
+
+        if attributes:
+            self._screen_attributes(attributes)
+        return attributes
 
     def _get_sensor_attributes(self) -> dict | None:
         """Get attributes based on sensor type."""

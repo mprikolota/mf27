@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 import json
 import logging
 from typing import Any
@@ -276,7 +276,7 @@ DEVICE_SELECTS = [
         exclude_fn=lambda s, _: not ({SolixDeviceType.INVERTER.value} - s),
     ),
     AnkerSolixSelectDescription(
-        # SB output limit
+        # SB output limit option select
         key="max_load",
         translation_key="max_load",
         json_key="max_load",
@@ -298,49 +298,51 @@ DEVICE_SELECTS = [
             not (
                 # (
                 ({d.get("type")} - s)
-                and "all_power_limit" not in d
                 #     & {
                 #         SolixDeviceType.SOLARBANK.value,
                 #         SolixDeviceType.COMBINER_BOX.value,
                 #     }
                 # )
+                and "all_power_limit" not in d
                 and not d.get("station_sn")
+                # exclude selector for Solarbanks supporting granular limits
+                and d.get("generation", 0) < 3
             )
         ),
         mqtt=True,
         mqtt_cmd=SolixMqttCommands.sb_max_load,
     ),
-    AnkerSolixSelectDescription(
-        # SB Multisystem output limit
-        key="max_load_total",
-        translation_key="max_load_total",
-        json_key="max_load_total",
-        entity_category=EntityCategory.CONFIG,
-        unit_of_measurement=UnitOfPower.WATT,
-        # use different MQTT value name if overlay
-        value_fn=lambda d, jk: (
-            None
-            if (
-                v := (d.get(jk) or d.get("all_power_limit"))
-                if d.get(MQTT_OVERLAY)
-                else (d.get("all_power_limit") or d.get(jk))
-            )
-            is None
-            else str(v)
-        ),
-        # exclude if not main device of total load
-        exclude_fn=lambda s, d: (
-            not (
-                {d.get("type")} - s and "all_power_limit" in d
-                # and (
-                #     d.get("type") == SolixDeviceType.COMBINER_BOX.value
-                #     or d.get("station_sn") == d.get("device_sn")
-                # )
-            )
-        ),
-        mqtt=True,
-        mqtt_cmd=SolixMqttCommands.sb_max_load_parallel,
-    ),
+    # AnkerSolixSelectDescription(
+    #     # SB Multisystem output limit option selector
+    #     key="max_load_total",
+    #     translation_key="max_load_total",
+    #     json_key="max_load_total",
+    #     entity_category=EntityCategory.CONFIG,
+    #     unit_of_measurement=UnitOfPower.WATT,
+    #     # use different MQTT value name if overlay
+    #     value_fn=lambda d, jk: (
+    #         None
+    #         if (
+    #             v := (d.get(jk) or d.get("all_power_limit"))
+    #             if d.get(MQTT_OVERLAY)
+    #             else (d.get("all_power_limit") or d.get(jk))
+    #         )
+    #         is None
+    #         else str(v)
+    #     ),
+    #     # exclude if not main device of total load
+    #     exclude_fn=lambda s, d: (
+    #         not (
+    #             {d.get("type")} - s and "all_power_limit" in d
+    #             # and (
+    #             #     d.get("type") == SolixDeviceType.COMBINER_BOX.value
+    #             #     or d.get("station_sn") == d.get("device_sn")
+    #             # )
+    #         )
+    #     ),
+    #     mqtt=True,
+    #     mqtt_cmd=SolixMqttCommands.sb_max_load_parallel,
+    # ),
     AnkerSolixSelectDescription(
         # PPS output limit
         key="max_load",
@@ -830,11 +832,21 @@ DEVICE_SELECTS = [
         entity_category=EntityCategory.CONFIG,
         value_fn=lambda d, jk: d.get(jk, {}).get("theme_name") or None,
         attrib_fn=lambda d, jk: (
-            {
-                "id": str(val),
-            }
-            if str(val := d.get(jk, {}).get("id", ""))
-            else {}
+            (
+                {
+                    "id": str(val),
+                }
+                if str(val := d.get(jk, {}).get("id", ""))
+                else {}
+            )
+            | (
+                {
+                    "type": str(val),
+                }
+                # get type from MQTT data if not available in active theme
+                if str(val := d.get(jk, {}).get("type", "") or d.get("theme_type", ""))
+                else {}
+            )
         ),
         exclude_fn=lambda s, d: not ({d.get("type")} - s),
         mqtt=True,
@@ -1265,21 +1277,26 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
         ):
             # Limit the options to subset as provided in Api device details (from power limit query)
             # [{'limit': 350, 'limit_real': 350}, {'limit': 600, 'limit_real': 600}, {'limit': 800, 'limit_real': 800}]
+            # allow legal exceeding options only depending on setting
+            legal = mdev.device.get("legal_limit", 0)
+            max_limit = 0 if mdev.device.get("exceed_legal_output_limit") else legal
             self._attr_options = [
-                str(d.get("limit"))
-                for d in options
-                if isinstance(d, dict)
-                for key, item in d.items()
-                if key == "limit"
+                str(v)
+                for opt in options
+                if isinstance(opt, dict)
+                and (v := int(opt.get("limit") or 0))
+                and (not max_limit or v <= max_limit)
             ]
             if not self._attr_options:
                 # fallback to MQTT command options
-                self._attr_options = list(
-                    mdev.get_cmd_parm_option_map(
+                self._attr_options = [
+                    v
+                    for v in mdev.get_cmd_parm_option_map(
                         cmd=self.entity_description.mqtt_cmd,
                         parm=self.entity_description.mqtt_cmd_parm,
-                    ).keys()
-                )
+                    )
+                    if (not max_limit or int(v) <= max_limit)
+                ]
             else:
                 # update mdev command description options
                 mdev.update_device(
@@ -1301,7 +1318,7 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                 self._attr_options = [
                     item.name
                     for item in SolixCircuitPriority
-                    if "unknown" not in item.name
+                    if "unknown" not in item.name and "fix" not in item.name
                 ]
             else:
                 # get options from MQTT device description
@@ -1493,6 +1510,10 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                 }
                 self._attr_options = list(options)
                 self._attr_options.sort()
+        elif self._attribute_name.startswith("priority_circuit_"):
+            # Limit the options to active setting if control is not changeable
+            if self._attr_current_option == "fix" and len(self._attr_options) > 1:
+                self._attr_options = [self._attr_current_option]
         elif self.entity_description.mqtt_cmd == SolixMqttCommands.sb_max_load:
             # Limit the options to active setting if control is not changeable
             data = (self.coordinator.data or {}).get(self.coordinator_context) or {}
@@ -1507,12 +1528,17 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                 ):
                     # Limit the options to subset as provided in Api device details (from power limit query)
                     # [{'limit': 350, 'limit_real': 350}, {'limit': 600, 'limit_real': 600}, {'limit': 800, 'limit_real': 800}]
+                    # allow legal exceeding options only depending on setting
+                    legal = mdev.device.get("legal_limit", 0)
+                    max_limit = (
+                        0 if mdev.device.get("exceed_legal_output_limit") else legal
+                    )
                     self._attr_options = [
-                        str(d.get("limit"))
-                        for d in options
-                        if isinstance(d, dict)
-                        for key, item in d.items()
-                        if key == "limit"
+                        str(v)
+                        for opt in options
+                        if isinstance(opt, dict)
+                        and (v := int(opt.get("limit") or 0))
+                        and (not max_limit or v <= max_limit)
                     ]
                     number_sort = True
                 else:
@@ -1521,7 +1547,7 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
             if not self._attr_options or len(self._attr_options) < 2:
                 # update screensaver option list only upon init, will later be done upon state change only
                 self._attr_options = (
-                    self.coordinator.client.api.get_charger_theme_options(
+                    self.coordinator.client.api.get_display_theme_options(
                         deviceSn=self.coordinator_context
                     )
                 )
@@ -1616,26 +1642,22 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                 # update image url if required
                 elif self._attribute_name == "display_theme":
                     if state := self.entity_description.value_fn(data, key):
+                        # update screensaver image and option list only upon init and change of theme
                         if state != self._attr_current_option:
-                            self._attr_entity_picture = (
-                                data.get("display_theme", {}).get("image_url") or None
-                            )
-                            # update screensaver option list only upon init and change of theme
+                            theme = data.get("display_theme", {})
+                            # remove image for embedded themes
+                            if 0 <= theme.get("type", -1) <= 2:
+                                self._attr_entity_picture = None
+                            else:
+                                self._attr_entity_picture = (
+                                    theme.get("image_url") or None
+                                )
                             self._attr_options = (
-                                self.coordinator.client.api.get_charger_theme_options(
+                                self.coordinator.client.api.get_display_theme_options(
                                     deviceSn=self.coordinator_context
                                 )
                             )
                             self._attr_options.sort()
-                            # trigger MQTT theme request to update MQTT theme detail settings if changed externally
-                            # wrap the async method
-                            if self.hass and SolixMqttCommands.theme_request in mdev.controls:
-                                self.hass.add_job(
-                                    mdev.run_command(
-                                        cmd=SolixMqttCommands.theme_request,
-                                        toFile=self.coordinator.client.testmode(),
-                                    )
-                                )
                     else:
                         self._attr_entity_picture = None
                 # expand charger custom mode state since that needs also different MQTT command
@@ -1983,23 +2005,16 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                         resp = await self.coordinator.client.api.set_sb2_ac_charge(
                             siteId=data.get("site_id", ""),
                             deviceSn=self.coordinator_context,
+                            backup_start=datetime.fromtimestamp(
+                                min(ts, datetime.now().timestamp())
+                            ).astimezone()
+                            if (ts := data.get("preset_manual_backup_start"))
+                            else None,
                             backup_switch=True,
                             toFile=self.coordinator.client.testmode(),
                         )
                     else:
-                        # Ensure an active backup mode will be disabled first in cache, the Api call will be done in the home load method
-                        if (
-                            getattr(SolarbankUsageMode, self._attr_current_option, None)
-                            == SolarbankUsageMode.backup.value
-                        ):
-                            resp = await self.coordinator.client.api.set_sb2_ac_charge(
-                                siteId=data.get("site_id", ""),
-                                deviceSn=self.coordinator_context,
-                                backup_switch=False,
-                                # Use test schedule to ensure change is done in cache only
-                                test_schedule=data.get("schedule") or {},
-                                toFile=self.coordinator.client.testmode(),
-                            )
+                        # The mode change method must ensure to disable an active overlay mode like manual backup
                         resp = await self.coordinator.client.api.set_sb2_home_load(
                             siteId=data.get("site_id", ""),
                             deviceSn=self.coordinator_context,
@@ -2339,16 +2354,19 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                     parm="set_theme_url",
                 ):
                     # trigger a delayed theme request to get updated MQTT message
-                    async_call_later(
-                        self.hass,
-                        2.0,
-                        lambda _: self.hass.create_task(
-                            mdev.run_command(
-                                cmd=SolixMqttCommands.theme_request,
-                                toFile=self.coordinator.client.testmode(),
-                            )
-                        ),
-                    )
+                    if SolixMqttCommands.theme_request in mdev.controls:
+                        async_call_later(
+                            self.hass,
+                            2.0,
+                            lambda _: self.hass.create_task(
+                                mdev.run_command(
+                                    cmd=SolixMqttCommands.theme_request,
+                                    toFile=self.coordinator.client.testmode(),
+                                )
+                            ),
+                        )
+                    # update active theme in cache to avoid flip back of entity
+                    mdev.get_active_display_theme(fromFile=self.coordinator.client.testmode())
 
             # Trigger MQTT commands depending on changed entity
             elif self.entity_description.mqtt_cmd and mdev:
@@ -2401,8 +2419,8 @@ class AnkerSolixSelect(CoordinatorEntity, SelectEntity):
                     toFile=self.coordinator.client.testmode(),
                 )
             elif self._attribute_name == "display_theme":
-                # change theme via helper
-                resp = await mdev.set_clock_theme(
+                # change theme via helper to ensure required MQTT command is used
+                resp = await mdev.set_display_theme(
                     name=option,
                     toFile=self.coordinator.client.testmode(),
                 )

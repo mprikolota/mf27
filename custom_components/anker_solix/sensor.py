@@ -34,7 +34,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .config_flow import _SCAN_INTERVAL_MIN
+from .config_flow import _OUTPUT_INCREASE_DELAY
 from .const import (
     ALLOW_EXPORT,
     ALLOW_TESTMODE,
@@ -2769,7 +2769,15 @@ DEVICE_SENSORS = [
             get_enum_name(
                 SolixDisasterStatus,
                 str(
-                    min((s or 0) for k, s in v.items() if k.endswith("disaster_status"))
+                    min(s)
+                    if (
+                        s := [
+                            int(s) if str(s).isdigit() else 0
+                            for k, s in v.items()
+                            if k.endswith("disaster_status")
+                        ]
+                    )
+                    else 0
                 ),
                 SolixDisasterStatus.unknown.name,
             )
@@ -4120,7 +4128,15 @@ SITE_SENSORS = [
             get_enum_name(
                 SolixDisasterStatus,
                 str(
-                    min((s or 0) for k, s in v.items() if k.endswith("disaster_status"))
+                    min(s)
+                    if (
+                        s := [
+                            int(s) if str(s).isdigit() else 0
+                            for k, s in v.items()
+                            if k.endswith("disaster_status")
+                        ]
+                    )
+                    else 0
                 ),
                 SolixDisasterStatus.unknown.name,
             )
@@ -4915,24 +4931,24 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                             and now
                             < (
                                 self.hass.states.get(self.entity_id).last_changed
-                                + timedelta(seconds=_SCAN_INTERVAL_MIN)
+                                + timedelta(seconds=_OUTPUT_INCREASE_DELAY)
                             )
                         ):
                             LOGGER.debug(
-                                "%s cannot be increased to %s because minimum change delay of %s seconds is not passed",
+                                "%s cannot be increased to %s because minimum increase delay of %s seconds is not passed",
                                 self.entity_id,
                                 check_load,
-                                _SCAN_INTERVAL_MIN,
+                                _OUTPUT_INCREASE_DELAY,
                             )
                             # Raise alert to frontend
                             raise ServiceValidationError(
-                                f"{self.entity_id} cannot be increased to {check_load} because minimum change delay of {_SCAN_INTERVAL_MIN} seconds is not passed",
+                                f"{self.entity_id} cannot be increased to {check_load} because minimum increase delay of {_OUTPUT_INCREASE_DELAY} seconds is not passed",
                                 translation_domain=DOMAIN,
                                 translation_key="increase_blocked",
                                 translation_placeholders={
                                     "entity_id": self.entity_id,
                                     "value": check_load,
-                                    "delay": _SCAN_INTERVAL_MIN,
+                                    "delay": _OUTPUT_INCREASE_DELAY,
                                 },
                             )
 
@@ -5154,13 +5170,8 @@ class AnkerSolixSensor(CoordinatorEntity, SensorEntity):
                             indent=2 if len(json.dumps(result)) < 200 else None,
                         ),
                     )
-
                 # update sites was required to get applied output power fields, they are not provided with get_device_parm endpoint
                 # which fetches new schedule after update. Now the output power fields are updated along with a schedule update in the cache
-                # await self.coordinator.client.api.update_sites(
-                #     siteId=site_id,
-                #     fromFile=self.coordinator.client.testmode(),
-                # )
                 # trigger coordinator update with api dictionary data
                 await self.coordinator.async_refresh_data_from_apidict()
 

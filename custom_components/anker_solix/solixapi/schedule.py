@@ -6,7 +6,7 @@ from __future__ import annotations  # noqa: TID251
 import contextlib
 import copy
 from dataclasses import fields
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -1613,9 +1613,12 @@ async def set_sb2_home_load(  # noqa: C901
     # set flag for plan deletion when set slot provided but any time field missing
     delete_plan: bool = set_slot and (not set_slot.start_time or not set_slot.end_time)
 
-    # update the usage mode in the overall schedule object or set it to the one used in the schedule
+    # init the usage mode for overall schedule object update and track if valid mode was requested
     if usage_mode is None:
         usage_mode = schedule.get("mode_type")
+        mode_set = False
+    else:
+        mode_set = True
 
     # get validated rate plan name from optional plan_name parameter or use plan name for given/active user mode, default to custom rate plan name
     rate_plan_name = next(
@@ -2118,6 +2121,11 @@ async def set_sb2_home_load(  # noqa: C901
             and not schedule.get("dynamic_price")
         )
         else usage_mode
+        if usage_mode is not None
+        # define a default new mode if no valid provided or found in schedule
+        else SolarbankUsageMode.smartmeter.value
+        if device.get("type") == SolixDeviceType.SOLARBANK_PPS.value
+        else SolarbankUsageMode.manual.value
     )
     schedule["mode_type"] = mode_type
     # Update schedule_mode if available
@@ -2153,7 +2161,7 @@ async def set_sb2_home_load(  # noqa: C901
             }
         )
     else:
-        # AC unique plans to be separated for Api call
+        # AC unique plans to be separated for Api call, they are not supposed to change in this method
         new_schedule.update(
             {
                 SolarbankRatePlan.backup: schedule.get(SolarbankRatePlan.backup) or {},
@@ -2161,6 +2169,26 @@ async def set_sb2_home_load(  # noqa: C901
                 or [],
             }
         )
+    # Ensure ongoing manual backup is disabled first if called with valid mode but overlay mode active
+    if (
+        mode_set
+        and not test_schedule
+        and device.get("preset_usage_mode") == SolarbankUsageMode.backup.value
+    ):
+        if device.get("type") == SolixDeviceType.SOLARBANK_PPS.value:
+            if (
+                ((self.sites.get(siteId) or {}).get("site_details") or {}).get(
+                    "device_disaster"
+                )
+                or {}
+            ).get("manual_disaster_switch"):
+                await self.set_manual_backup(
+                    identifier=siteId, id_type=2, enable=False, toFile=toFile
+                )
+        elif device.get("preset_backup_option"):
+            await self.set_sb2_ac_charge(
+                siteId=siteId, deviceSn=deviceSn, backup_switch=False, toFile=toFile
+            )
     # Make the Api call with the schedule subset to be applied and return result, the set call will also re-read full schedule and update api dict
     resp = await self.set_device_parm(
         siteId=siteId,
@@ -2249,13 +2277,11 @@ async def set_sb2_ac_charge(
     )
     backup_end = backup_end.astimezone() if isinstance(backup_end, datetime) else None
     backup_switch = backup_switch if isinstance(backup_switch, bool) else None
+    times_provided = not (
+        backup_start is None and backup_end is None and backup_duration is None
+    )
     # fast quit if nothing to change
-    if (
-        backup_start is None
-        and backup_end is None
-        and backup_duration is None
-        and backup_switch is None
-    ):
+    if not times_provided and backup_switch is None:
         self._logger.error(
             "Api %s no valid AC charge options provided", self.apisession.nickname
         )
@@ -2277,20 +2303,34 @@ async def set_sb2_ac_charge(
         ).get("param_data") or {}
 
     rate_plan_name = SolarbankRatePlan.backup
+    pps_type = (self.devices.get(deviceSn) or {}).get(
+        "type"
+    ) == SolixDeviceType.SOLARBANK_PPS.value
     # Consider time zone shifts of device, timestamp conversion is absolute and timezone aware
     now = datetime.now().replace(second=0, microsecond=0).astimezone()
     # create new structure if none exists yet or get old times if not provided for validation
-    if not (new_rate_plan := schedule.get(rate_plan_name) or {}):
+    disaster = (self.sites.get(siteId, {}).get("site_details") or {}).get(
+        "device_disaster"
+    ) or {}
+    new_rate_plan = (
+        {
+            "ranges": disaster.get("disaster_details") or [],
+            "switch": bool(disaster.get("manual_disaster_switch")),
+        }
+        if pps_type
+        else (schedule.get(rate_plan_name) or {})
+    )
+    if not new_rate_plan:
         new_rate_plan["ranges"] = []
         new_rate_plan["switch"] = False
     else:
         if not backup_start:
             backup_start = datetime.fromtimestamp(
-                (new_rate_plan.get("ranges") or [{}])[0].get("start_time") or 0, UTC
+                (new_rate_plan.get("ranges") or [{}])[0].get("start_time") or 0
             ).astimezone()
         if not backup_end:
             backup_end = datetime.fromtimestamp(
-                (new_rate_plan.get("ranges") or [{}])[0].get("end_time") or 0, UTC
+                (new_rate_plan.get("ranges") or [{}])[0].get("end_time") or 0
             ).astimezone()
 
     if backup_switch is None:
@@ -2317,13 +2357,34 @@ async def set_sb2_ac_charge(
                 "end_time": int(backup_end.timestamp()),
             }
         ]
-
-    schedule.update({rate_plan_name: new_rate_plan})
-    self._logger.debug(
-        "Api %s schedule to be applied: %s", self.apisession.nickname, schedule
-    )
-    # return resulting schedule for test purposes without Api call
+    # update cached schedule with new backup plan
+    if pps_type:
+        self._logger.debug(
+            "Api %s manual disaster details to be applied: %s",
+            self.apisession.nickname,
+            new_rate_plan,
+        )
+    else:
+        schedule.update({rate_plan_name: new_rate_plan})
+        self._logger.debug(
+            "Api %s schedule to be applied: %s", self.apisession.nickname, schedule
+        )
     if test_schedule:
+        # update cache only and return resulting schedule for test purposes without Api call
+        if pps_type:
+            # Keep manual_disaster_switch intact when disabling via test_schedule without time edits
+            # so a subsequent set_sb2_home_load() still sees active backup and disables it via API
+            if times_provided or backup_switch:
+                rng = (new_rate_plan.get("ranges") or [{}])[0]
+                return await self.set_manual_backup(
+                    identifier=siteId,
+                    id_type=2,
+                    enable=bool(backup_switch),
+                    start_time=rng.get("start_time"),
+                    end_time=rng.get("end_time"),
+                    cache_only=True,
+                )
+            return disaster
         # ensure complete schedule is updated in cache for dependent fields
         await self.get_device_parm(
             siteId=siteId,
@@ -2332,6 +2393,16 @@ async def set_sb2_ac_charge(
             deviceSn=deviceSn,
         )
         return schedule
+    if pps_type:
+        rng = (new_rate_plan.get("ranges") or [{}])[0]
+        return await self.set_manual_backup(
+            identifier=siteId,
+            id_type=2,
+            enable=bool(backup_switch),
+            start_time=rng.get("start_time"),
+            end_time=rng.get("end_time"),
+            toFile=toFile,
+        )
     # The applied schedule need to separate plans for AC model and common SB2 plans
     # The mode_type must always be contained
     # TODO(SB3): This may need updates once plan names for SB3 are known and modification was tested, e.g. time_slot plan

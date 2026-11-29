@@ -3,6 +3,7 @@
 
 from collections.abc import Callable
 import contextlib
+import copy
 from datetime import datetime, timedelta
 import json
 import logging
@@ -1394,35 +1395,14 @@ class AnkerSolixBaseApi:
                                     self.notify_device(deviceSn=pps_sn)
                                 # update device Api cache for capacity calculations
                                 self.powerpanelApi._update_dev(pps_update)  # noqa: SLF001
-                    # trigger creation of embedded themes structure once
-                    if "theme_type" in check_values and "embedded_themes" not in device:
-                        device["embedded_themes"] = EMBEDDED_THEMES.get(
-                            model
-                        ) or EMBEDDED_THEMES.get("default")
-                    # trigger device cache update for display theme id change
-                    if "theme_id" in check_values:
-                        theme_type = int(check_values.get("theme_type", -1))
-                        # update web theme only if cached value different
-                        if theme_type > 2 and str(
-                            check_values.get("theme_id")
-                        ) != device.get("display_theme", {}).get("id"):
-                            self._update_dev(
-                                {
-                                    "device_sn": sn,
-                                    "theme_id": check_values.get("theme_id"),
-                                }
-                            )
-                        # update embedded theme only if cached value different
-                        # TODO: Update check to make cache update also upon embedded type changes on supported
-                        elif 0 <= theme_type <= 2 and theme_type != device.get(
-                            "display_theme", {}
-                        ).get("type", theme_type):
-                            self._update_dev(
-                                {
-                                    "device_sn": sn,
-                                    "theme_type": theme_type,
-                                }
-                            )
+                    if "theme_type" in check_values or "theme_id" in check_values:
+                        # trigger creation of embedded themes structure in device cache once
+                        if "embedded_themes" not in device and model:
+                            device["embedded_themes"] = EMBEDDED_THEMES.get(
+                                model
+                            ) or EMBEDDED_THEMES.get("default", {})
+                        # notify MQTT device to update active active theme
+                        notify = True
                     # update marker should also indicate increase in extracted keys
                     updated = updated or (oldsize != len(device_mqtt))
                     # notify registered devices if new mqtt data cache was generated or dynamic description state changed
@@ -1458,7 +1438,7 @@ class AnkerSolixBaseApi:
         Implement this method to get the latest info for all accessible sites or only the provided siteId and update class cache dictionaries.
         """
         # define excluded categories to skip for queries
-        if not exclude or not isinstance(exclude, set):
+        if not isinstance(exclude, set):
             exclude = set()
         if siteId and (self.sites.get(siteId) or {}):
             # update only the provided site ID
@@ -1528,7 +1508,7 @@ class AnkerSolixBaseApi:
         and it updates just the nested site_details dictionary in the sites dictionary as well as the account dictionary
         """
         # define excluded categories to skip for queries
-        if not exclude or not isinstance(exclude, set):
+        if not isinstance(exclude, set):
             exclude = set()
         self._logger.debug(
             "Updating api %s sites details",
@@ -1551,7 +1531,7 @@ class AnkerSolixBaseApi:
         It was found that energy data is tracked only per site, but not individual devices even if a device SN parameter may be mandatory in the Api request.
         """
         # check exclusion list, default to all energy data
-        if not exclude or not isinstance(exclude, set):
+        if not isinstance(exclude, set):
             exclude = set()
         for site_id, site in self.sites.items():
             self._logger.debug(
@@ -1579,7 +1559,7 @@ class AnkerSolixBaseApi:
         which will also update most device details as found in the site data response.
         """
         # define excluded device types or categories to skip for queries
-        if not exclude or not isinstance(exclude, set):
+        if not isinstance(exclude, set):
             exclude = set()
         self._logger.debug(
             "Updating api %s device details",
@@ -2827,45 +2807,70 @@ class AnkerSolixBaseApi:
         return result
 
     async def get_device_disaster(
-        self, identifier: str, id_type: int = 2, fromFile: bool = False
+        self,
+        identifier: str,
+        id_type: int = 2,
+        fromFile: bool = False,
+        testSchedule: dict | None = None,
     ) -> dict:
         """Get the manual/auto backup (disaster preparedness) configuration of a system or standalone device.
 
         Verified on A17B1 Home Power Panel, id_type=2 for power panel sites, and AS220 id_type=1 for S2000 PPS
+        Works also for Solarbank PPS sites. If testSchedule is provided, cache is updated with that data
         Example data:
         {"auto_disaster_switch": false,"manual_disaster_switch": true,"disaster_details": [
             {"uuid": "00000000-0000-0000-0000-000000000001","disaster_type": 1,"event": "","start_time": 1780988280,
             "end_time": 1780991880,"charging_time": 36,"event_key": ""}]}
         """
-        self._logger.debug(
-            "Getting api %s site device disaster config for ID %s",
-            self.apisession.nickname,
-            identifier,
-        )
-        data = {"identifier_id": identifier, "type": id_type}
-        if fromFile:
-            # For file data, verify first if there is a modified file to be used for testing
-            if not (
-                resp := await self.apisession.loadFromFile(
-                    Path(self.testDir())
-                    / f"{API_FILEPREFIXES['charging_get_site_device_disaster']}_modified_{identifier}.json"
-                )
-            ):
-                resp = await self.apisession.loadFromFile(
-                    Path(self.testDir())
-                    / f"{API_FILEPREFIXES['charging_get_site_device_disaster']}_{identifier}.json"
-                )
-        else:
-            resp = await self.apisession.request(
-                "post", API_CHARGING_ENDPOINTS["get_site_device_disaster"], json=data
+        if not isinstance(testSchedule, dict):
+            testSchedule = None
+        if testSchedule is None:
+            self._logger.debug(
+                "Getting api %s site device disaster config for ID %s",
+                self.apisession.nickname,
+                identifier,
             )
-        if result := resp.get("data") or {}:
+            data = {"identifier_id": identifier, "type": id_type}
+            if fromFile:
+                # For file data, verify first if there is a modified file to be used for testing
+                if not (
+                    resp := await self.apisession.loadFromFile(
+                        Path(self.testDir())
+                        / f"{API_FILEPREFIXES['charging_get_site_device_disaster']}_modified_{identifier}.json"
+                    )
+                ):
+                    resp = await self.apisession.loadFromFile(
+                        Path(self.testDir())
+                        / f"{API_FILEPREFIXES['charging_get_site_device_disaster']}_{identifier}.json"
+                    )
+            else:
+                resp = await self.apisession.request(
+                    "post",
+                    API_CHARGING_ENDPOINTS["get_site_device_disaster"],
+                    json=data,
+                )
+            result = resp.get("data") or {}
+        else:
+            result = testSchedule
+        if result:
             if id_type == 1:
                 # cache under device_details
                 self._update_dev({"device_sn": identifier, "device_disaster": result})
             else:
                 # cache under site_details
                 self._update_site(identifier, {"device_disaster": result})
+                # update extracted data from backup schedule for sites with devices using device_disaster, like Solarbank PPS
+                for dev in [
+                    d
+                    for d in self.devices.values()
+                    if d.get("site_id") == identifier and d.get("schedule")
+                ]:
+                    self._update_dev(
+                        {
+                            "device_sn": dev.get("device_sn"),
+                            "schedule": dev.get("schedule"),
+                        }
+                    )
         return result
 
     async def get_device_disaster_status(
@@ -2889,10 +2894,17 @@ class AnkerSolixBaseApi:
         )
         data = {"identifier_id": identifier, "type": id_type}
         if fromFile:
-            resp = await self.apisession.loadFromFile(
-                Path(self.testDir())
-                / f"{API_FILEPREFIXES['charging_get_site_device_disaster_status']}_{identifier}.json"
-            )
+            # For file data, verify first if there is a modified file to be used for testing
+            if not (
+                resp := await self.apisession.loadFromFile(
+                    Path(self.testDir())
+                    / f"{API_FILEPREFIXES['charging_get_site_device_disaster_status']}_modified_{identifier}.json"
+                )
+            ):
+                resp = await self.apisession.loadFromFile(
+                    Path(self.testDir())
+                    / f"{API_FILEPREFIXES['charging_get_site_device_disaster_status']}_{identifier}.json"
+                )
         else:
             resp = await self.apisession.request(
                 "post",
@@ -2942,7 +2954,7 @@ class AnkerSolixBaseApi:
             if not await self.apisession.saveToFile(
                 Path(self.testDir())
                 / f"{API_FILEPREFIXES['charging_get_site_device_disaster']}_modified_{identifier}.json",
-                data={"code": 0, "msg": "success!", "data": data},
+                data={"code": 0, "msg": "success!", "data": filedata},
             ):
                 return {}
         else:
@@ -2967,79 +2979,140 @@ class AnkerSolixBaseApi:
         enable: bool = False,
         start_time: int | datetime | None = None,
         end_time: int | datetime | None = None,
-        disaster_type: int = 1,
+        disaster_type: int = 1,  # 1 = manual disaster plan
         toFile: bool = False,
+        cache_only: bool = False,
     ) -> dict:
         """Disable or enable manual backup mode for a system or standalone device over a time window.
 
-        Notes: When disabled, the device ramps power down gradually rather than cutting off instantly.
+        Notes: This method currently supports only a single manual backup slot.
+        When disabled, the device ramps power down gradually rather than cutting off instantly.
         Disaster_type other than 1 is accepted but stored/returned as 1;
         start_time / end_time are unix epoch seconds; end_time must be after start_time.
         The server auto-generates the event uuid.
+        If cache_only is True, only the api cache structure will be updated without api calls (e.g. for testing)
         Returns the refreshed disaster configuration or an empty dict upon error
         """
         if isinstance(start_time, datetime):
             start_time = int(start_time.timestamp())
         elif not isinstance(start_time, int):
-            start_time = 0
+            start_time = None
         if isinstance(end_time, datetime):
             end_time = int(end_time.timestamp())
         elif not isinstance(end_time, int):
-            end_time = 0
+            end_time = None
+        if not isinstance(enable, bool):
+            enable = bool(enable)
         data = {
             "identifier_id": identifier,
             "type": id_type,
-            "manual_disaster_switch": bool(enable),
+            "manual_disaster_switch": enable,
         }
+        if (
+            enable
+            and not cache_only
+            and not (start_time and end_time and end_time > start_time)
+        ):
+            self._logger.error(
+                "Api %s error for set_manual_backup: end_time '%s' must be after start_time '%s'",
+                self.apisession.nickname,
+                start_time,
+                end_time,
+            )
+            return {}
+        filedata = {}
+        if toFile or cache_only:
+            # change only relevant parts of existing disaster details
+            if id_type == 1:
+                filedata = copy.deepcopy(
+                    self.devices.get(identifier, {}).get("device_disaster") or {}
+                )
+            else:
+                filedata = copy.deepcopy(
+                    self.sites.get(identifier, {})
+                    .get("site_details", {})
+                    .get("device_disaster")
+                    or {}
+                )
+            filedata["manual_disaster_switch"] = enable
+            if start_time or end_time:
+                # Obtain previous details or mock them
+                if (filedetails := filedata.get("disaster_details")) and isinstance(
+                    filedetails, list
+                ):
+                    filedetails = filedetails[0]
+                else:
+                    # Mock the details
+                    filedetails = {
+                        "uuid": "00000000-0000-0000-0000-000000000001",
+                        "charging_time": None,
+                        "event": "",
+                        "event_key": "",
+                    }
+                filedetails["disaster_type"] = disaster_type
+                filedetails["start_time"] = (
+                    start_time or filedetails.get("start_time") or 0
+                )
+                filedetails["end_time"] = end_time or filedetails.get("end_time") or 0
+                filedata["disaster_details"] = [filedetails]
+            if cache_only:
+                # return refreshed config and update cache
+                return await self.get_device_disaster(
+                    identifier=identifier,
+                    id_type=id_type,
+                    fromFile=toFile,
+                    testSchedule=filedata,
+                )
         # When disabled, the payload MUST omit manual_disaster_detail.
         # Sending manual_disaster_detail=None returns code:-1 'Failed to request.'.
         if enable:
-            if end_time <= start_time:
-                self._logger.error(
-                    "Api %s error for set_manual_backup: start_time %s must be before end_time %s",
-                    self.apisession.nickname,
-                    start_time,
-                    end_time,
-                )
-                return {}
             data["manual_disaster_detail"] = {
                 "disaster_type": disaster_type,
                 "start_time": start_time,
                 "end_time": end_time,
             }
         if toFile:
-            # change only relevant parts of existing status
-            if id_type == 1:
-                filedata = self.devices.get(identifier, {}).get("device_disaster") or {}
-            else:
-                filedata = (
-                    self.sites.get(identifier, {})
-                    .get("site_details", {})
-                    .get("device_disaster")
-                    or {}
-                )
-            filedata["manual_disaster_switch"] = bool(enable)
-            if details := data.get("manual_disaster_detail"):
-                if (filedetails := filedata.get("disaster_details")) and isinstance(
-                    filedetails, list
-                ):
-                    filedetails[0].update(details)
-                else:
-                    # Mock the details if it just got enabled without previous information
-                    filedetails = (
-                        {"uuid": "00000000-0000-0000-0000-000000000001"}
-                        | details
-                        | {"charging_time": 36, "event_key": ""}
-                    )
-                filedata["disaster_details"] = [filedetails]
-            else:
-                filedata["disaster_details"] = []
             if not await self.apisession.saveToFile(
                 Path(self.testDir())
                 / f"{API_FILEPREFIXES['charging_get_site_device_disaster']}_modified_{identifier}.json",
-                data={"code": 0, "msg": "success!", "data": data},
+                data={"code": 0, "msg": "success!", "data": filedata},
             ):
                 return {}
+            # mock also the disaster status file if disabled or enabled with an active backup
+            if not enable or (start_time < datetime.now().timestamp() < end_time):
+                # Mock status in place and use it to update the file as well to skip a reload
+                if id_type == 1:
+                    # cache under device_details
+                    statusdata = (
+                        self.devices.get(identifier, {}).get("device_disaster_status") or {}
+                    )
+                else:
+                    # cache under site_details
+                    statusdata = (
+                        self.sites.get(identifier, {})
+                        .get("site_details", {})
+                        .get("device_disaster_status")
+                        or {}
+                    )
+                status = (
+                    1
+                    if enable and (start_time < datetime.now().timestamp() < end_time)
+                    else 2
+                )
+                if "manual_disaster_status" in statusdata:
+                    statusdata["manual_disaster_status"] = status
+                if "current_disaster_detail" in statusdata:
+                    current = statusdata.get("current_disaster_detail") or {}
+                    if status == 1:
+                        current.update(filedetails)
+                    else:
+                        current = None
+                    statusdata["current_disaster_detail"] = current
+                await self.apisession.saveToFile(
+                    Path(self.testDir())
+                    / f"{API_FILEPREFIXES['charging_get_site_device_disaster_status']}_modified_{identifier}.json",
+                    data={"code": 0, "msg": "success!", "data": statusdata},
+                )
         else:
             code = (
                 await self.apisession.request(
@@ -3059,6 +3132,9 @@ class AnkerSolixBaseApi:
         self, devices: bool = False, fromFile: bool = False, exclude: set | None = None
     ) -> dict:
         """Update the manual and auto disaster status if supported by site or optional standalone devices."""
+        # define excluded device types or categories to skip for queries
+        if not isinstance(exclude, set):
+            exclude = set()
         # cycle through all sites
         for site_id, site in self.sites.items():
             if {site.get("site_type")} - exclude and site.get("site_details", {}).get(

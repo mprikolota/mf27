@@ -69,7 +69,7 @@ class AnkerSolixHesApi(AnkerSolixBaseApi):
             site_details = (self.sites[siteId]).get("site_details") or {}
             site_details.update(details)
         else:
-            site_details = details
+            site_details = details or {}
             self.sites[siteId] = {}
         self.sites[siteId]["site_details"] = site_details
 
@@ -123,36 +123,38 @@ class AnkerSolixHesApi(AnkerSolixBaseApi):
                                 .get(device.get("device_code", ""), {})
                                 .get("custom_fields", {})
                             )
-                        # Flag device for supported mqtt trigger if admin and device not passive
+                        # Flag device for MQTT support
                         if (
                             device.get("is_admin") or device.get("owner_user_id")
-                        ) and not (
-                            device.get("is_passive") or devData.get("is_passive")
                         ):
                             device["mqtt_supported"] = True
-                            # update customizable setting whether MQTT values should overlay Api values upon cache merge
+                            # init customizable setting whether MQTT values should overlay Api values upon cache merge
                             device["mqtt_overlay"] = bool(
                                 device.get("mqtt_overlay") or False
                             )
-                            # update customizable setting for desired MQTT status request interval
-                            device["mqtt_status_interval"] = device.get(
-                                "mqtt_status_interval", 0
-                            )
-                            # check once if device supports status requests from description
-                            if "mqtt_status_request" not in device:
-                                device["mqtt_status_request"] = bool(
-                                    [
-                                        cmd
-                                        for cmd in SOLIXMQTTMAP.get(
-                                            str(value), {}
-                                        ).values()
-                                        if SolixMqttCommands.status_request
-                                        in [
-                                            cmd.get(COMMAND_NAME),
-                                            *cmd.get(COMMAND_LIST, []),
-                                        ]
-                                    ]
+                            if not (
+                                device.get("is_passive") or devData.get("is_passive")
+                            ):
+                                # Add MQTT flags for subscribeable devices
+                                # init customizable setting for desired MQTT status request interval
+                                device["mqtt_status_interval"] = device.get(
+                                    "mqtt_status_interval", 0
                                 )
+                                # check once if device has non default status request from description
+                                if "mqtt_status_request" not in device:
+                                    device["mqtt_status_request"] = bool(
+                                        [
+                                            cmd
+                                            for cmd in SOLIXMQTTMAP.get(
+                                                str(value), {}
+                                            ).values()
+                                            if SolixMqttCommands.status_request
+                                            in [
+                                                cmd.get(COMMAND_NAME),
+                                                *cmd.get(COMMAND_LIST, []),
+                                            ]
+                                        ]
+                                    )
                         # try to get capacity from category definitions
                         if (
                             hasattr(SolixDeviceCapacity, str(value))
@@ -455,7 +457,7 @@ class AnkerSolixHesApi(AnkerSolixBaseApi):
         Implement this method to get the latest info for all hes sites or only the provided siteId and update class cache dictionaries.
         """
         # define excluded categories to skip for queries
-        if not exclude or not isinstance(exclude, set):
+        if not isinstance(exclude, set):
             exclude = set()
         if not siteData or not isinstance(siteData, dict):
             siteData = {}
@@ -698,7 +700,7 @@ class AnkerSolixHesApi(AnkerSolixBaseApi):
         and it updates just the nested site_details dictionary in the sites dictionary as well as the account dictionary
         """
         # define excluded categories to skip for queries
-        if not exclude or not isinstance(exclude, set):
+        if not isinstance(exclude, set):
             exclude = set()
         self._logger.debug(
             "Updating api %s HES Sites details",
@@ -734,8 +736,9 @@ class AnkerSolixHesApi(AnkerSolixBaseApi):
                     self.apisession.nickname,
                 )
             await self.get_co2_ranking(siteId=site_id, fromFile=fromFile)
+            # NOTE: The dynamic price providers are deprecated and will be skipped
             # Fetch dynamic price providers and prices if supported for site
-            if {ApiCategories.site_price} - exclude:
+            if {ApiCategories.site_price} - exclude and False:
                 for model in {
                     m
                     for m in (site.get("site_info") or {}).get(
@@ -791,7 +794,7 @@ class AnkerSolixHesApi(AnkerSolixBaseApi):
         It was found that energy data is tracked only per site, but not individual devices even if a device SN parameter may be mandatory in the Api request.
         """
         # check exclusion list, default to all energy data
-        if not exclude or not isinstance(exclude, set):
+        if not isinstance(exclude, set):
             exclude = set()
         for site_id, site in self.sites.items():
             query_types: set = set()
@@ -876,7 +879,7 @@ class AnkerSolixHesApi(AnkerSolixBaseApi):
         which will also update most device details as found in the site data response.
         """
         # define excluded device types or categories to skip for queries
-        if not exclude or not isinstance(exclude, set):
+        if not isinstance(exclude, set):
             exclude = set()
         self._logger.debug(
             "Updating api %s HES Device details",
@@ -1079,12 +1082,13 @@ class AnkerSolixHesApi(AnkerSolixBaseApi):
                                 startDay=checkdate,
                                 endDay=checkdate,
                             )
-                        # generate list of SOC timestamps different from 0 and pick last one
+                        # generate list of SOC timestamps different from 0 and pick last one, exclude 24:00 slots if any since duplicates of next day 00:00
                         if (
                             soclist := [
                                 item
                                 for item in (data.get("chargeLevel") or [])
                                 if (item.get("value") or "0") != "0"
+                                and not str(item.get("time")).startswith("24:")
                             ]
                         ) and soclist[-1].get("time"):
                             last = datetime.strptime(
