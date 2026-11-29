@@ -44,3 +44,6 @@ Thumbs.db
 
 # IDE & editor settings
 .vscode/
+
+# Data exports
+data/
