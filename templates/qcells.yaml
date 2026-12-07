@@ -165,7 +165,13 @@
         {% elif state_attr('sensor.qcells_cloud', 'inverterStatus') == "113" %}
           Gen Run Mode
         {% else %}
-          Unknown status
+          {% set raw = state_attr('sensor.qcells_cloud', 'inverterStatus') %}
+          {% if raw is none %}
+            {% set local = states('sensor.solax_4_inverter_run_mode') %}
+            {{ local if local not in ['unknown', 'unavailable'] else 'Unavailable' }}
+          {% else %}
+            Unknown status
+          {% endif %}
         {% endif %}
 
     - name: "QCells Update time"
