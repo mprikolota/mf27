@@ -43,12 +43,19 @@ the info handshake carries no capability entry:
   found/missing onto its per-id error contract.
 * ``ha_mcp_tools/blueprint_get`` — the full body of one installed blueprint
   (``{metadata, config, yaml}``), which core's ``blueprint/list`` never returns (it
-  serves only ``{metadata}``). The path is jailed under
-  ``<config>/blueprints/<domain>/`` (symlink-safe containment, mirroring the
+  serves only ``{metadata}``). The path is jailed under the folder of Core's
+  blueprint store for the domain (symlink-safe containment, mirroring the
   file-tool jail) and the file read + parse run off the event loop in the async
   prep. ``!input`` markers are preserved; every other custom tag (``!secret`` /
   ``!include`` / …) is neutralized to ``None`` at load time, so no resolved
   secret plaintext can ever reach the body.
+* ``ha_mcp_tools/blueprint_validate``, ``ha_mcp_tools/blueprint_consumers``,
+  ``ha_mcp_tools/blueprint_domains`` and ``ha_mcp_tools/blueprint_yaml`` — Core's
+  compatibility check of a blueprint before ``blueprint/save``, which skips it,
+  the entities built on a blueprint, which ``search/related`` cannot list for a
+  template blueprint, the domains Core keeps blueprint stores for, and a
+  blueprint as Core has loaded it (Core's dump: ``!include`` and ``!env_var``
+  already resolved, unlike ``blueprint_get``). See ``blueprint_checks.py``.
 * ``ha_mcp_tools/device_get`` — one device registry entry by id
   (``{device: <DeviceEntry.dict_repr> | None}``), so a single-device lookup no
   longer pulls the entire device registry. The body is core's
@@ -78,17 +85,21 @@ the info handshake carries no capability entry:
   ``area_id`` / label *ids*, not resolved names) without the caller fanning out
   its own area/floor/label registry reads. Registry-only entities (no state) are
   enriched too — the join keys off the registry, not the state machine.
+* ``ha_mcp_tools/entity_aliases`` — Core's own names for a set of entity_ids
+  (``er.async_get_entity_aliases``), which the statistics listing's query
+  matches.
 * ``ha_mcp_tools/exposure`` — voice-assistant exposure with names/areas attached.
   List mode mirrors core's ``ws_list_exposed_entities`` (``{exposed_entities:
   {id: {assistant: True}}}`` — the same entries as ``homeassistant/expose_entity/
   list``); single-entity mode reads core's module-level
-  ``async_get_entity_settings``. Both add a sibling ``entity_info`` map enriching
-  each id through the same registry join (friendly_name/domain/area/floor/labels),
-  so the server no longer needs a second search + manual correlation to name an
-  exposed entity. Three parity guardrails hold: only ``should_expose``-true
-  assistants are reported (the raw helper is not pre-filtered like the legacy
-  shape); core's ``HomeAssistantError("Unknown entity")`` on a junk id degrades to
-  the not-exposed default (the legacy path never raises on junk); and a missing
+  ``async_get_entity_settings``. Both add a sibling ``entity_info`` map naming
+  each id: area/floor/labels from the same registry join, the composed
+  ``full_name``, ``domain``, and the live friendly_name/state, so the server no
+  longer needs a second search + manual correlation to name an exposed entity.
+  Three parity guardrails hold: only ``should_expose``-true assistants are
+  reported (the raw helper is not pre-filtered like the legacy shape);
+  core's ``HomeAssistantError("Unknown entity")`` on a junk id degrades to the
+  not-exposed default (the legacy path never raises on junk); and a missing
   ``hass.states.get(id)`` omits the live-state fields (friendly_name/state) rather
   than crashing.
 * ``ha_mcp_tools/dashboards`` — Lovelace dashboards read in-process, four modes.
@@ -122,8 +133,9 @@ the info handshake carries no capability entry:
 * ``ha_mcp_tools/automation_config`` — Core's automation validator run on a
   proposed config (``validate``: Core's ``validation_status`` and humanized
   error), Core's trigger/condition descriptions (``describe``), and an
-  automation's registry row, validation repair issue and references
-  (``lookup``). See ``automation_config.py``.
+  automation's or, with ``domain: "script"`` (capability ``script_lookup``), a
+  script's registry row, validation repair issue and references (``lookup``).
+  See ``automation_config.py``.
 * ``ha_mcp_tools/config_references`` — a proposed automation, script or scene
   validated by Core, its references collected by Core's own helpers and
   checked against Core's registries, and each entity target put to Core's
@@ -132,13 +144,15 @@ the info handshake carries no capability entry:
   config or options flow (most helper flows): each form's fields as Core
   serializes a form it shows, and the step that follows it, read from the
   loaded flow handler on every call. A form or next step Core computes from
-  earlier answers is marked, not evaluated. See ``flow_outline.py``.
-* ``ha_mcp_tools/flow_record`` — what a config, options, subentry or Repairs
-  fix flow in progress was started for (its handler, source, entry and issue
-  anchors), read from the flow manager that holds it. Core's flow endpoints
-  do not report it, and the server binds a ``flow_id`` it did not open itself
-  (it restarted, or Core opened the flow, as it opens a reauth flow) to a
-  call's target with it. See ``flow_record.py``.
+  earlier answers is marked, not evaluated. On Home Assistant 2026.12 each
+  declared form's fields carry Core's labels and help text, from Core's flow
+  formatter. See ``flow_outline.py``.
+* ``ha_mcp_tools/flow_step`` — starts, inspects, answers or aborts a config,
+  options, reconfigure, subentry or Repairs fix flow through Core's own flow
+  tools of its Home Assistant LLM API, called in process as the connection's
+  user, with full ids and the texts Core's formatter does not present (submit
+  label, menu option descriptions, select option and object field labels).
+  See ``flow_step.py``.
 * ``ha_mcp_tools/update_entities`` — every update state, restored ones
   included, with its integration, the names of its ``UpdateEntityFeature``
   flags and, for a loaded hassio entity, the kind its Core class gives it,
@@ -146,6 +160,10 @@ the info handshake carries no capability entry:
 * ``ha_mcp_tools/config_file_items`` — the scripts, scenes and automations
   whose definition draws on a given config file, from the configuration loaded
   the way Core loads it. See ``config_file_items.py``.
+* ``ha_mcp_tools/loaded_config`` — the automation or script definition Core
+  has loaded and the file and line its YAML loader read it from, for one
+  defined outside the storage Core's config API edits. See
+  ``loaded_config.py``.
 * ``ha_mcp_tools/recorder_status`` — the recorder's purge settings and oldest
   state, and whether it records an entity, which Core's API does not serve;
   with ``wait``, held until the recorder has finished its work. See
@@ -153,11 +171,25 @@ the info handshake carries no capability entry:
 * ``ha_mcp_tools/scene_ignored_domains`` — the domains the scene editor leaves
   out of a picked device's entities, read from the installed frontend build,
   the only place the list exists. See ``scene_editor.py``.
+* ``ha_mcp_tools/config_keys`` — the top-level keys an automation or script
+  config takes, read from Core's schema for the domain and the blueprint
+  instance fields. See ``config_keys.py``.
+* ``ha_mcp_tools/energy_suggestions`` — the energy, gas and water meters
+  Settings > Energy suggests adding, computed by the installed frontend's own
+  function on Core's statistics, preferences and states and the connected
+  user's dismissals, with its map of the field each slot fills. Read only. See
+  ``energy_suggestions.py``.
+* ``ha_mcp_tools/config_entry_health`` — each config entry's health as the
+  integration health dialog rates it, computed by the installed frontend's own
+  function on the entry, its registry rows and states and the Repairs, system
+  log, flow and setup answers the caller passes. Read only. See
+  ``config_entry_health.py``.
 * ``ha_mcp_tools/logbook_events`` — Core's own logbook query run in-process:
   ``EventProcessor`` with the REST flags (``timestamp=False`` ISO ``when``,
   ``include_entity_name=True``) and the ``logbook/get_events`` filter set
   (``entity_ids`` / ``device_ids`` / ``context_id``), so names, context fields
-  and row shape come from Core itself. The recorder read AND the result
+  and row shape come from Core itself; ``action_calls`` reads Core's action-call
+  view, and ``page`` one bounded recorder page. The recorder read AND the result
   encoding run in the async prep (Core's own approach for this command), so
   the handler sends finished bytes instead of encoding on the event loop; the
   server's ``ha_get_logs`` logbook source prefers this command and keeps
@@ -188,10 +220,15 @@ the info handshake carries no capability entry:
   ``visibility_warnings`` carried by the response so filtering is not silently
   incomplete.
 * ``ha_mcp_tools/server_entry`` — the component locates its OWN server config
-  entry (``entry.data[CONF_ENTRY_TYPE] == server``, the one marker key it reads
-  from ``entry.data``) and returns ``{entry_id, channel, pip_spec}`` (channel /
-  pip_spec from ``entry.options``), so ``ha_dev_manage_server`` need not probe
-  every ``ha_mcp_tools``-domain entry's options-flow schema from the outside.
+  entry (``entry.data[CONF_ENTRY_TYPE] == server``) and returns
+  ``{entry_id, pip_spec, install_pending}`` (pip_spec from ``entry.options``;
+  install_pending, gated by ``server_entry_install_pending``, compares the spec
+  bring-up resolves with the one the component recorded after its last
+  completed, non-deferred package step, ``_server_entry_prep``), so
+  ``ha_dev_manage_server`` need not probe every ``ha_mcp_tools``-domain entry's
+  options-flow schema from the outside. The type marker and that record are
+  the two ``entry.data`` keys this package reads, the data-minimization
+  exception: neither is returned, install_pending is only a boolean or null.
 * ``ha_mcp_tools/server_entry_update`` — the WRITE counterpart of ``server_entry``:
   applies a ``channel`` / ``pip_spec`` delta to the server entry via
   ``hass.config_entries.async_update_entry`` DIRECTLY (what core's finish-flow
@@ -373,17 +410,32 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .. import (
+    app_details,
+    app_ingress,
     automation_config,
+    blueprint_checks,
+    config_entry_health,
     config_file_items,
+    config_keys,
     config_references,
     core_contract,
+    core_log_records,
+    core_log_window,
     dashboard_cards_ws,
+    energy_suggestions,
     entity_restore,
+    fault_log,
     flow_outline,
-    flow_record,
+    flow_step,
     helper_collections,
+    history_page,
+    loaded_config,
+    log_time_window,
     recorder_status,
+    registry_name_search,
     scene_editor,
+    supervisor_log,
+    system_log_entries,
     todo_items,
     update_entities,
 )
@@ -403,6 +455,7 @@ from .lookups import (
     _blueprint_get_prep,
     _do_blueprint_get,
     _do_device_list,
+    _do_entity_aliases,
     _do_entity_enrich,
     _do_entity_lookup,
     _do_exposure,
@@ -422,6 +475,7 @@ from .schemas import (
     _dashboards_schema,
     _device_get_schema,
     _device_list_schema,
+    _entity_aliases_schema,
     _entity_enrich_schema,
     _entity_lookup_schema,
     _exposure_schema,
@@ -450,6 +504,7 @@ from .system import (
     _do_server_entry_update,
     _do_system_snapshot,
     _do_template_diagnose,
+    _server_entry_prep,
     _server_entry_update_prep,
     _template_diagnose_prep,
     do_info,
@@ -496,6 +551,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     """
     for schema, do_fn, prep in _command_specs():
         websocket_api.async_register_command(hass, _build_handler(schema, do_fn, prep))
+    loaded_config.async_follow_loads(hass)
     _LOGGER.debug(
         "Registered ha_mcp_tools WS commands: schema_version=%s capabilities=%s",
         SCHEMA_VERSION,
@@ -522,6 +578,7 @@ def _command_specs() -> list[tuple[dict[Any, Any], Any, Any]]:
         (_device_get_schema(), do_device_get, None),
         (_device_list_schema(), _do_device_list, None),
         (_entity_enrich_schema(), _do_entity_enrich, None),
+        (_entity_aliases_schema(), _do_entity_aliases, None),
         (_exposure_schema(), _do_exposure, None),
         (_config_entries_schema(), _do_config_entries, _config_entries_prep),
         (_registry_lookup_schema(), _do_registry_lookup, None),
@@ -540,7 +597,7 @@ def _command_specs() -> list[tuple[dict[Any, Any], Any, Any]]:
         # Core's live trace store: one in-process pass matches a run's own
         # context or a triggering parent context across every stored item.
         (_trace_context_schema(), _do_trace_context, _trace_context_prep),
-        (_server_entry_schema(), _do_server_entry, None),
+        (_server_entry_schema(), _do_server_entry, _server_entry_prep),
         # The WRITE counterpart of server_entry: the deferred ``async_update_entry``
         # scheduling is inherently async, so it lives in ``_server_entry_update_prep``
         # and ``_do_server_entry_update`` is a pure formatter (same seam as the
@@ -571,15 +628,30 @@ def _command_specs() -> list[tuple[dict[Any, Any], Any, Any]]:
         *core_contract.command_specs(vol),
         *todo_items.command_specs(vol),
         *update_entities.command_specs(vol),
-        *flow_record.command_specs(vol),
         *flow_outline.command_specs(vol),
+        *flow_step.command_specs(vol),
         *scene_editor.command_specs(vol),
+        *config_keys.command_specs(vol),
+        *energy_suggestions.command_specs(vol),
+        *config_entry_health.command_specs(vol),
         *automation_config.command_specs(vol),
         *config_references.command_specs(vol),
         *config_file_items.command_specs(vol),
+        *loaded_config.command_specs(vol),
         *recorder_status.command_specs(vol),
+        *blueprint_checks.command_specs(vol),
+        *registry_name_search.command_specs(),
         *dashboard_cards_ws.command_specs(vol),
         *_oauth_callback_specs(),
+        *history_page.command_specs(vol),
+        *fault_log.command_specs(vol),
+        *system_log_entries.command_specs(vol),
+        *core_log_window.command_specs(vol),
+        *core_log_records.command_specs(vol),
+        *supervisor_log.command_specs(vol),
+        *app_details.command_specs(vol),
+        *app_ingress.command_specs(vol),
+        *log_time_window.command_specs(vol),
     ]
 
 

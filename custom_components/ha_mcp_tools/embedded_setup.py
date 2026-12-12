@@ -42,6 +42,7 @@ from .const import (
     ISSUE_COMPONENT_OUTDATED,
     ISSUE_LEGACY_OAUTH_RESTART,
     ISSUE_PACKAGE_FAILED,
+    ISSUE_RESTART_NEEDED,
     ISSUE_START_FAILED,
     ISSUE_TOKEN_NEEDED,
     OPT_BIND_HOST,
@@ -67,7 +68,12 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 _NOTIFICATION_ID = "ha_mcp_tools_server_connect"
-_ISSUE_IDS = (ISSUE_PACKAGE_FAILED, ISSUE_START_FAILED, ISSUE_TOKEN_NEEDED)
+_ISSUE_IDS = (
+    ISSUE_PACKAGE_FAILED,
+    ISSUE_RESTART_NEEDED,
+    ISSUE_START_FAILED,
+    ISSUE_TOKEN_NEEDED,
+)
 
 
 async def async_bring_up_server(
@@ -452,7 +458,7 @@ def _surface_connect_urls(
     # with the panel option off the /ha-mcp route does not exist and the link
     # would 404.
     panel_line = (
-        "Manage it from the [HA-MCP settings panel](/ha-mcp) in the sidebar.\n\n"
+        "Manage server behavior from the [HA-MCP settings panel](/ha-mcp) in the sidebar.\n\n"
         if bool(entry.options.get(OPT_ENABLE_SIDEBAR_PANEL, True))
         else ""
     )
@@ -465,13 +471,11 @@ def _surface_connect_urls(
     message = (
         "The HA-MCP Server is now running inside Home Assistant.\n\n"
         f"{panel_line}"
-        "The connect URL is shown on the entry's Configure screen "
-        "(Settings - Devices & Services - “HA-MCP — Manage Home Assistant with AI” - "
-        "HA-MCP Server - Configure), which only administrators can open, "
-        "because the URL is the credential.\n\n"
-        f"{auth_note}\n\n"
-        "To disable this notification, uncheck the startup notification box "
-        "on that same configuration screen.\n"
+        "To manage the component and its connections, open the "
+        f"[integration configuration screen](/config/integrations/integration/{DOMAIN}) "
+        "and select the gear next to **HA-MCP Server**. There you can find the "
+        "connection URL, change connection settings, or turn off **Startup notification**.\n\n"
+        f"{auth_note}\n"
     )
     persistent_notification.async_create(
         hass,
@@ -506,6 +510,7 @@ def _async_update_legacy_oauth_issue(hass: HomeAssistant, restart_needed: bool) 
 
 _ISSUE_BY_KIND = {
     "package": ISSUE_PACKAGE_FAILED,
+    "restart": ISSUE_RESTART_NEEDED,
     "start": ISSUE_START_FAILED,
 }
 
@@ -517,10 +522,11 @@ def _create_issue(
 
     Exhaustive lookup on purpose: an unknown kind is a coding error and must
     raise here rather than silently filing the wrong user-facing repair issue.
-    A package failure is fixable: its fix flow reinstalls the server.
+    A package failure is fixable: its fix flow reinstalls the server. A
+    restart failure's fix flow restarts Home Assistant.
     """
     issue_id = _ISSUE_BY_KIND[kind]
-    if kind == "package":
+    if kind in ("package", "restart"):
         ir.async_create_issue(
             hass,
             DOMAIN,

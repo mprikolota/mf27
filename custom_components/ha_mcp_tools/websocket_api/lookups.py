@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import yaml  # type: ignore[import-untyped]
-from homeassistant.components.blueprint.const import BLUEPRINT_FOLDER
+from homeassistant.components.blueprint.const import DOMAIN as BLUEPRINT_DOMAIN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -55,8 +55,10 @@ def _do_blueprint_get(
     """Return one installed blueprint as ``{metadata, config, yaml}``.
 
     core's ``blueprint/list`` returns only ``{metadata}`` (no triggers /
-    conditions / actions / sequence, and never the file text), so the server can
-    otherwise serve metadata only. This reads the on-disk blueprint file once and
+    conditions / actions / sequence, and never the file text). ``get`` uses this
+    for a blueprint Core could not load or when ``blueprint_yaml`` is
+    unavailable, and the pre-write snapshot always does. It reads the on-disk
+    blueprint file once and
     returns both views of it: ``config`` is the parsed file (the server merges it
     additively over the ``blueprint/list`` metadata), ``metadata`` is its
     ``blueprint:`` section, and ``yaml`` is the raw text the server hands back for
@@ -112,7 +114,8 @@ _UNREADABLE_BLUEPRINT = _BlueprintFile(None, None)
 def _read_blueprint_file(hass: HomeAssistant, domain: str, path: str) -> _BlueprintFile:
     """Resolve + jail + read + parse one blueprint YAML file, reading it once.
 
-    Blueprint files live under ``<config>/blueprints/<domain>/``. The requested
+    Blueprint files live in the folder of Core's blueprint store for
+    ``domain``. The requested
     ``path`` is joined under that root and resolved symlink-safe (mirrors the
     file-tool jail's ``_resolves_within`` — resolve the RAW input, following
     symlinks, THEN check containment, so ``<root>/<symlink>/..`` cannot escape). A
@@ -127,12 +130,13 @@ def _read_blueprint_file(hass: HomeAssistant, domain: str, path: str) -> _Bluepr
     ``None``, so no resolved secret plaintext can ever enter the returned body
     (defense in depth — blueprints use ``!input``, not ``!secret``).
     """
-    config = getattr(hass, "config", None)
-    path_fn = getattr(config, "path", None)
-    if not callable(path_fn):
+    # The jail root comes from Core's store, never from the caller's string,
+    # so a domain such as ``..`` finds no store and reads nothing.
+    blueprints = (hass.data.get(BLUEPRINT_DOMAIN) or {}).get(domain)
+    if blueprints is None:
         return _UNREADABLE_BLUEPRINT
     try:
-        base = Path(path_fn(BLUEPRINT_FOLDER, domain))
+        base = blueprints.blueprint_folder
         candidate = Path(path) if path.startswith("/") else base / path
         real = candidate.resolve()
         base_real = base.resolve()
@@ -331,6 +335,25 @@ def _do_entity_enrich(hass: HomeAssistant, params: dict[str, Any]) -> dict[str, 
 
 
 # =============================================================================
+# ha_mcp_tools/entity_aliases
+# =============================================================================
+def _do_entity_aliases(hass: HomeAssistant, params: dict[str, Any]) -> dict[str, Any]:
+    """Core's names for each registered id, ``er.async_get_entity_aliases``: the
+    entity's aliases, an alias that stands for its name given as that name.
+
+    ``{aliases: {id: [...]}}``; an id with no registry entry is left out.
+    """
+    registry = er.async_get(hass)
+    return {
+        "aliases": {
+            entity_id: er.async_get_entity_aliases(hass, entry)
+            for entity_id in params.get("entity_ids") or []
+            if (entry := registry.async_get(entity_id)) is not None
+        }
+    }
+
+
+# =============================================================================
 # ha_mcp_tools/exposure
 # =============================================================================
 def _do_exposure(hass: HomeAssistant, params: dict[str, Any]) -> dict[str, Any]:
@@ -341,8 +364,9 @@ def _do_exposure(hass: HomeAssistant, params: dict[str, Any]) -> dict[str, Any]:
     result (``homeassistant/expose_entity/list``): only ``should_expose``-true
     assistants appear, and an entity with none is omitted from the map — so the
     server's existing exposure shaping consumes it unchanged. ``entity_info`` is
-    the additive half: each relevant id enriched through :func:`_registry_enrichment`
-    (friendly_name/domain/area/floor/labels), closing the "one call gives a bare
+    the additive half: each relevant id enriched by :func:`_exposure_enrichment`
+    (area/floor/labels from :func:`_registry_enrichment`, plus full_name, domain
+    and the live friendly_name/state), closing the "one call gives a bare
     ``{id: {assistant: bool}}`` map with no names/areas" gap.
 
     Modes:
@@ -421,11 +445,13 @@ def _entity_exposed_to(hass: HomeAssistant, entity_id: str) -> dict[str, bool]:
 def _exposure_enrichment(
     hass: HomeAssistant, view: _RegistryView, entity_id: str
 ) -> dict[str, Any]:
-    """area/floor/labels + domain for an id, plus live-state fields when present.
+    """area/floor/labels/full_name + domain for an id, plus live-state fields.
 
     Runs the id through :func:`_registry_enrichment` for area/floor/labels
-    (device-inherited names). ``domain`` comes from the id itself (no state
-    needed). ``friendly_name`` and ``state`` are LIVE-STATE fields: included only
+    (device-inherited names). ``full_name`` is the name Home Assistant shows,
+    composed by Core (:func:`_composed_entity_name`; ``None`` without a registry
+    entry or a name). ``domain`` comes from the id itself (no state needed).
+    ``friendly_name`` and ``state`` are LIVE-STATE fields: included only
     when ``hass.states.get(id)`` exists, omitted otherwise (guardrail 3 — a
     disabled / legacy-only entity has no state, so those keys are simply absent
     rather than crashing the join).
@@ -437,6 +463,7 @@ def _exposure_enrichment(
         "area": join["area"],
         "floor": join["floor"],
         "labels": join["labels"],
+        "full_name": _composed_entity_name(view, _reg_entity(view, entity_id)),
     }
     state = _state_get(hass, entity_id)
     if state is not None:
