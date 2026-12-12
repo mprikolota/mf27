@@ -116,6 +116,19 @@ HA 2026.12 removed `homeassistant.helpers.entity.UNDEFINED` and `UndefinedType`;
 
 A local patch is applied in this repo: `Undefined` is imported from `homeassistant.helpers.typing` and used in `_name_internal` in place of `entity.UNDEFINED` / `entity.UndefinedType`. This is a **local** change — a Marketplace update of meross_lan will overwrite it. Re-apply after any meross_lan update until upstream ships a fix, then drop the patch.
 
+### Hame storage is partly unavailable (hm2mqtt payload mismatch)
+
+The `JPLS-8H` storage (`009c1732de0f`) is reported through **hm2mqtt** 1.11.1, bridged to the device by the **Hame Relay** app. Both apps run and the device is online — `sensor.hame_energy_jpls_8h_009c1732de0f_wifi_signal_strength`, `battery_soc`, `combined_power` and `pv1..4_power` all update normally.
+
+hm2mqtt nevertheless logs `No response received from 009c1732de0f within timeout period` every minute: the device answers with a reduced payload that lacks the keys hm2mqtt expects (`ctType`, `dailyChargingCapacity`, the CT block, temperature alarms, host battery, the time-period 1–5 configuration). Two visible consequences:
+
+- 68 of the ~117 `hame_energy_jpls_8h_009c1732de0f_*` entities sit at `unavailable` since the 2026-12-11 restart.
+- Roughly 1 900 `Template variable warning: 'dict object' has no attribute …` entries since that restart, from the MQTT value templates.
+
+Separately, hm2mqtt publishes discovery for both `JPLS-8H` and a phantom `HMA 1` device using the same serial-based unique IDs, so the JPLS-8H `time_period_*` entities are rejected at registration (`ID 009c1732de0f_time_period_4_enabled already exists`), about 63 errors per day. Every `hame_energy_hma_1_*` entity is `disabled_by: integration`.
+
+Neither is a Home Assistant configuration error, and no sensor used by automations or dashboards is affected — `automations.yaml` uses `number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power`, which works. Left as is deliberately: the fix belongs upstream in hm2mqtt (namespace the discovery unique IDs per model and tolerate the reduced payload). Do not "fix" it by removing the `HMA 1` entity rows — hm2mqtt re-publishes them on the next discovery cycle and the collision returns.
+
 ### `energy-flow` stores one entity ID as a character dict
 
 In the `energy-flow` dashboard, `entities.grid.entity` is stored as a character-indexed object (`{"0":"s","1":"e",…}`) spelling `sensor.qcells_cloud_grid_feed`. It renders fine, but it is fragile: re-creating that card normally writes a plain string. Captured as-is in [`lovelace/dashboard_snapshots/energy_flow.yaml`](lovelace/dashboard_snapshots/energy_flow.yaml).
