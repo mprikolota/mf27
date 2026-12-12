@@ -8,8 +8,8 @@
 # notes while the file cannot be parsed, so nothing is silently overwritten.
 #
 # Set a note's status to "superseded" (or delete it) to drop it from the digest.
-# Add "pin: true" to a note to keep it in the digest when older notes no longer
-# fit — use it for the decisions that must never be reversed by accident.
+# Add "pin: true" to give a note priority in the digest. Even pinned notes can
+# be omitted when space runs out; ha-context refresh reports which ones.
 
 version: 1
 notes:
@@ -44,7 +44,8 @@ notes:
       - configuration.yaml
     integrations:
       - solax_modbus
-    status: active
+    status: superseded
+    superseded_by: 2026-12-12-solax-modbus-is-configured-at-192-168
   - id: 2026-10-03-tibber-prices-custom-integration
     date: 2026-10-03
     title: tibber_prices custom integration installed
@@ -104,4 +105,21 @@ notes:
     integrations:
       - anker_solix
       - tibber_prices
+    status: active
+  - id: 2026-12-12-solax-modbus-is-configured-at-192-168
+    date: 2026-12-12
+    title: solax_modbus is configured at 192.168.178.99, same inverter as QCells cloud
+    decision: solax_modbus is configured and loaded (entry "SolaX_4", 192.168.178.99:502, unit
+      1, 15 s poll). It reads the same physical inverter as the QCells cloud feed, so its
+      sensors are a local second path, not a second meter — do not treat the two as double
+      counting.
+    rationale: 'The superseded note wrongly said "installed but not configured" at
+      192.168.179.37. Corroborated: total_yield 30932.5 matches QCells yieldtotal,
+      battery_capacity 11 matches soc 11, and sensor.solax_4_inverter_run_mode went
+      unknown in the same 2026-12-07 03:22 to 20:58 window as the cloud freeze, which is
+      what proved the inverter/dongle itself went down.'
+    entities:
+      - sensor.solax_4_inverter_run_mode
+    integrations:
+      - solax_modbus
     status: active
