@@ -1,0 +1,7 @@
+- binary_sensor:
+    - name: "Tibber Heat Pump Boost Window"
+      unique_id: tibber_heat_pump_boost_window
+      icon: mdi:heat-pump
+      state: >
+        {{ states('sensor.mf27_current_price_level') | lower | replace(' ', '_')
+        in ['cheap', 'very_cheap'] }}

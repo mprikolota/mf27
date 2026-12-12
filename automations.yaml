@@ -375,38 +375,28 @@
     event: start
   conditions:
   - condition: template
-    value_template: >-
-      {% set lvl = states('sensor.mf27_current_price_level') %}
-      {% set traj = states('sensor.mf27_price_trajectory_3h') %}
-      {% set peak_in = states('sensor.mf27_peak_price_starts_in') | float(99) %}
-      {% if lvl == 'very_cheap' %}{% set target = 95 %}
-      {% elif lvl == 'cheap' %}{% set target = 80 %}
-      {% elif lvl == 'expensive' %}{% set target = 20 %}
-      {% elif lvl == 'very_expensive' %}{% set target = 10 %}
-      {% elif lvl == 'normal' %}
-        {% if peak_in <= 6 or traj in ['rising', 'strongly_rising'] %}{% set target = 65 %}
-        {% elif traj in ['falling', 'strongly_falling'] %}{% set target = 30 %}
-        {% else %}{% set target = 50 %}{% endif %}
-      {% else %}{% set target = none %}{% endif %}
-      {{ target is not none and states('number.solax_4_inverter_selfuse_discharge_min_soc') | int(-1) != target }}
+    value_template: "{% set lvl = states('sensor.mf27_current_price_level') %} {%
+      set traj = states('sensor.mf27_price_trajectory_3h') %} {% set peak_in = states('sensor.mf27_peak_price_starts_in')
+      | float(99) %} {% if lvl == 'very_cheap' %}{% set target = 95 %} {% elif lvl
+      == 'cheap' %}{% set target = 80 %} {% elif lvl == 'expensive' %}{% set target
+      = 20 %} {% elif lvl == 'very_expensive' %}{% set target = 10 %} {% elif lvl
+      == 'normal' %}\n  {% if peak_in <= 6 or traj in ['rising', 'strongly_rising']
+      %}{% set target = 65 %}\n  {% elif traj in ['falling', 'strongly_falling'] %}{%
+      set target = 30 %}\n  {% else %}{% set target = 50 %}{% endif %}\n{% else %}{%
+      set target = none %}{% endif %} {{ target is not none and states('number.solax_4_inverter_selfuse_discharge_min_soc')
+      | int(-1) != target }}"
   actions:
   - action: number.set_value
     target:
       entity_id: number.solax_4_inverter_selfuse_discharge_min_soc
     data:
-      value: >-
-        {% set lvl = states('sensor.mf27_current_price_level') %}
-        {% set traj = states('sensor.mf27_price_trajectory_3h') %}
-        {% set peak_in = states('sensor.mf27_peak_price_starts_in') | float(99) %}
-        {% if lvl == 'very_cheap' %}95
-        {% elif lvl == 'cheap' %}80
-        {% elif lvl == 'expensive' %}20
-        {% elif lvl == 'very_expensive' %}10
-        {% elif lvl == 'normal' %}
-          {% if peak_in <= 6 or traj in ['rising', 'strongly_rising'] %}65
-          {% elif traj in ['falling', 'strongly_falling'] %}30
-          {% else %}50{% endif %}
-        {% else %}50{% endif %}
+      value: "{% set lvl = states('sensor.mf27_current_price_level') %} {% set traj
+        = states('sensor.mf27_price_trajectory_3h') %} {% set peak_in = states('sensor.mf27_peak_price_starts_in')
+        | float(99) %} {% if lvl == 'very_cheap' %}95 {% elif lvl == 'cheap' %}80
+        {% elif lvl == 'expensive' %}20 {% elif lvl == 'very_expensive' %}10 {% elif
+        lvl == 'normal' %}\n  {% if peak_in <= 6 or traj in ['rising', 'strongly_rising']
+        %}65\n  {% elif traj in ['falling', 'strongly_falling'] %}30\n  {% else %}50{%
+        endif %}\n{% else %}50{% endif %}"
   mode: single
 - id: solix_preset_price_based
   alias: 'Solix: Home preset based on Tibber price level'
@@ -464,8 +454,39 @@
     target:
       entity_id: number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
     data:
-      value: >-
-        {% set presets = {'very_expensive': 400, 'expensive': 300, 'normal': 150, 'cheap': 0, 'very_cheap': 0} %}
-        {{ presets.get(states('sensor.mf27_current_price_level'), 150) }}
+      value: '{% set presets = {''very_expensive'': 400, ''expensive'': 300, ''normal'':
+        150, ''cheap'': 0, ''very_cheap'': 0} %} {{ presets.get(states(''sensor.mf27_current_price_level''),
+        150) }}'
   mode: single
-
+- id: '1797081997667'
+  alias: Wolf Heat Pump - Tibber Cheap Hour Boost
+  description: Boosts the Wolf heat pump via the Shelly booster during Tibber cheap
+    hours.
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.tibber_heat_pump_boost_window
+    to: 'on'
+    id: boost_start
+  - trigger: state
+    entity_id: binary_sensor.tibber_heat_pump_boost_window
+    to: 'off'
+    for:
+      minutes: 45
+    id: boost_stop
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: boost_start
+      sequence:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.technic_room_shelly_booster
+    - conditions:
+      - condition: trigger
+        id: boost_stop
+      sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.technic_room_shelly_booster
+  mode: single
