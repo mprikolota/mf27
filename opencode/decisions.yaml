@@ -123,3 +123,16 @@ notes:
     integrations:
       - solax_modbus
     status: active
+  - id: 2026-12-12-weekly-backups-are-config-database-only
+    date: 2026-12-12
+    title: Weekly backups are config+database only; Supervisor full-backup warning accepted
+    decision: "Automatic backups run weekly on Sunday 03:30: HA config + database, no add-ons,
+      4 copies retained, unencrypted, local agent hassio.local. Supervisor's
+      no_current_backup / create_full_backup suggestion is deliberately not followed."
+    rationale: Add-ons are reinstallable from the store and would push each copy to ~2.5 GB
+      against ~9.5 GB free; config, .storage, database and custom_components are the
+      irreplaceable parts. Supervisor only counts a backup containing add-ons as "full",
+      so its Resolution note persists by design. GitHub already holds the YAML.
+    integrations:
+      - backup
+    status: active
