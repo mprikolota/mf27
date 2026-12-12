@@ -45,15 +45,10 @@ class MerossTransportError(MerossError):
     """
 
     def __init__(
-        self,
-        client: "AbstractClient",
-        *args,
-        request: MerossMessage | None = None,
-        uuid: str | None = None,
+        self, client: "AbstractClient", *args, request: "MerossMessage | None" = None
     ):
         self.client = client
         self.request = request
-        self.uuid = uuid
         super().__init__(*args)
 
     def _inspect_chaining(self):
@@ -74,7 +69,7 @@ class MerossTransportError(MerossError):
         return self.cause
 
     @cached_property
-    def inner_transport_error(self) -> MerossTransportError:
+    def inner_transport_error(self) -> "MerossTransportError":
         self._inspect_chaining()
         return self.inner_transport_error
 
