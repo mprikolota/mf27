@@ -1,13 +1,13 @@
 """Common attribute utilities for Tibber Prices entities."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
+from custom_components.tibber_prices.const import CONF_EXTENDED_DESCRIPTIONS, DEFAULT_EXTENDED_DESCRIPTIONS
+from custom_components.tibber_prices.utils.translations import async_get_entity_description, get_entity_description
 
-    from ..data import TibberPricesConfigEntry  # noqa: TID252
+if TYPE_CHECKING:
+    from custom_components.tibber_prices.data import TibberPricesConfigEntry
+    from homeassistant.core import HomeAssistant
 
 
 def add_description_attributes(
@@ -48,9 +48,6 @@ def add_description_attributes(
     """
     if not translation_key or not hass:
         return
-
-    # Import here to avoid circular dependency
-    from ..const import CONF_EXTENDED_DESCRIPTIONS, DEFAULT_EXTENDED_DESCRIPTIONS, get_entity_description  # noqa: PLC0415, TID252
 
     language = hass.config.language or "en"
 
@@ -135,9 +132,6 @@ async def async_add_description_attributes(
     """
     if not translation_key or not hass:
         return
-
-    # Import here to avoid circular dependency
-    from ..const import CONF_EXTENDED_DESCRIPTIONS, DEFAULT_EXTENDED_DESCRIPTIONS, async_get_entity_description  # noqa: PLC0415, TID252
 
     language = hass.config.language or "en"
 

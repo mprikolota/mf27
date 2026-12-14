@@ -13,10 +13,9 @@
     "http"
   ],
   "documentation": "https://github.com/jpawlowski/hass.tibber_prices",
+  "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/jpawlowski/hass.tibber_prices/issues",
-  "requirements": [
-    "aiofiles>=23.2.1"
-  ],
-  "version": "0.40.0"
+  "requirements": [],
+  "version": "1.0.0"
 }

@@ -1,8 +1,4 @@
 {
-  "store": {
-    "marketplace": "the Marketplace",
-    "hacs": "HACS"
-  },
   "apexcharts": {
     "title_rating_level": "Price Phases Daily Progress",
     "title_level": "Price Level",
@@ -16,14 +12,14 @@
       },
       "missing_cards": {
         "title": "Tibber Prices: ApexCharts YAML Cannot Be Used",
-        "message": "You just generated an ApexCharts card configuration via Developer Tools, but the generated YAML **will not work** because required custom cards are missing.\n\n**Missing cards:**\n{cards}\n\n**To use the generated YAML:**\n1. Click the links above to install the missing cards from {store}\n2. Restart Home Assistant (sometimes needed)\n3. **Generate the YAML again** via Developer Tools\n4. Add the YAML to your dashboard\n\n⚠️ The current YAML code will not work until all cards are installed!"
+        "message": "You just generated an ApexCharts card configuration via Developer Tools, but the generated YAML **will not work** because required custom cards are missing.\n\n**Missing cards:**\n{cards}\n\nApexCharts Card is no longer maintained. If you don't use it yet, use the integration's own chart card instead: it needs nothing to install.\n\n**To use the generated YAML:**\n1. Click the links above to install the missing cards from the Marketplace\n2. Restart Home Assistant (sometimes needed)\n3. **Generate the YAML again** via Developer Tools\n4. Add the YAML to your dashboard\n\n⚠️ The current YAML code will not work until all cards are installed!"
       }
     }
   },
   "dashboard": {
     "overview": "Electricity prices",
     "compact": "Compact",
-    "missing_card": "This card needs {card} from {store}.",
+    "missing_card": "This card needs {card} from the Marketplace.",
     "today": "Today",
     "tomorrow": "Tomorrow",
     "connection_lost": "No connection to Tibber. Showing the last known prices.",
@@ -34,7 +30,7 @@
     "notification": {
       "title": "Tibber Prices: dashboard views incomplete",
       "intro": "You just generated dashboard views with the Get dashboard YAML action. Some parts could not be included:",
-      "cards": "**Missing custom cards** – charts show a hint instead, tab groups only their first tab:\n{cards}\n\nInstall them from {store}, reload the browser, then **generate the YAML again** and replace the views you pasted.",
+      "cards": "**Missing custom cards** – charts show a hint instead, tab groups only their first tab:\n{cards}\n\nInstall them from the Marketplace, reload the browser, then **generate the YAML again** and replace the views you pasted.",
       "entities": "**Disabled sensors** – the cards showing them were left out:\n{entities}\n\n[Open the Tibber Prices integration](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices), enable the sensors, then **generate the YAML again**.",
       "removed": "**Removed sensors** – the cards showing them were left out:\n{entities}\n\n[Reload the Tibber Prices integration](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices) to bring them back, then **generate the YAML again**.",
       "optional": "**Optional sensors** – nothing was left out, but the charts scale better with them:\n{entities}\n\nEnable them in the [Tibber Prices integration](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices) if you like; the charts pick them up without generating the YAML again."
@@ -587,7 +583,7 @@
     },
     "chart_data_export": {
       "description": "Data export for dashboard integrations",
-      "long_description": "This binary sensor calls the get_chartdata service with your configured YAML parameters and exposes the result as entity attributes. The state is 'on' when the service call succeeds and data is available, 'off' when the call fails or no configuration is set. Perfect for dashboard integrations like ApexCharts that need to read price data from entity attributes.",
+      "long_description": "This binary sensor calls the get_chartdata service with your configured YAML parameters and exposes the result as entity attributes. The state is 'on' when the service call succeeds and data is available, 'off' when the call fails or no configuration is set. Perfect for dashboard integrations that need to read price data from entity attributes.",
       "usage_tips": "Configure the YAML parameters in the integration options to match your get_chartdata service call. The sensor will automatically refresh when price data updates (typically after midnight and when tomorrow's data arrives). Access the service response data directly from the entity's attributes - the structure matches exactly what get_chartdata returns."
     },
     "chart_metadata": {
@@ -654,7 +650,7 @@
   "binary_sensor": {
     "tomorrow_data_available": {
       "description": "Whether price data for tomorrow is available",
-      "long_description": "Indicates if price data for the following day has been received from Tibber",
+      "long_description": "On once Tibber has delivered all of tomorrow's prices, every quarter hour of the day. Off while none or only part of them is there; the attribute data_status then says none or partial",
       "usage_tips": "Use this to check if tomorrow's prices are available for planning"
     },
     "peak_price_period": {

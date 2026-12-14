@@ -9,22 +9,41 @@ URL, not a query on the entry file: a query would not reach the modules it impor
 update the browser would mix new modules with old ones from its cache. The integration version
 changes the URL on every release, the newest modification time of the files on every edit during
 development.
+
+Home Assistant compresses none of this, but aiohttp's file response sends `<module>.js.gz`
+instead of the module when it exists and the browser accepts gzip (with `Content-Encoding` and
+`Vary`, the type still that of the module). The release zip carries such a copy of every module
+(`script/hooks/build.post.sh`), the repository doesn't: during development the modules go out as
+they are, so an edit is never hidden behind a stale copy. A copy that no longer matches its module
+(a manual install copied over a store install, a module patched by hand) is deleted on start, else
+aiohttp would keep sending the old code under the new URL. Bundling or minifying the cards was
+weighed against that (#271) and left out: gzip alone takes them from about 700 KB to 200 KB, the
+rest would cost a build tool from npm in the release and source maps for reading a user's error.
+
+The websocket command `tibber_prices/frontend` names that URL, so an open page can tell its cards
+are outdated (`cards/reload.js`).
 """
 
-from __future__ import annotations
-
+import gzip
+import logging
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+import probatio
 
 from custom_components.tibber_prices.const import DOMAIN
+from homeassistant.components import websocket_api
 from homeassistant.components.frontend import add_extra_js_url
 
 # Public import path, as HA core integrations use it; the http package re-exports it without __all__
 from homeassistant.components.http import StaticPathConfig  # pyright: ignore[reportPrivateImportUsage]
+from homeassistant.core import callback
 from homeassistant.loader import async_get_loaded_integration
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+_LOGGER = logging.getLogger(__name__)
 
 URL_BASE = f"/{DOMAIN}_frontend"
 CARDS_DIR = Path(__file__).parent / "cards"
@@ -36,10 +55,36 @@ def _newest_modification(directory: Path) -> int:
     return max(int(module.stat().st_mtime) for module in directory.glob("*.js"))
 
 
+def _drop_stale_copies(directory: Path) -> None:
+    """Delete gzip copies whose module is gone or differs, so aiohttp never sends outdated code."""
+    for copy in directory.glob("*.js.gz"):
+        module = copy.with_suffix("")
+        try:
+            if module.is_file() and gzip.decompress(copy.read_bytes()) == module.read_bytes():
+                continue
+        except OSError, EOFError, gzip.BadGzipFile:
+            pass  # unreadable or broken: as stale as an outdated one
+        try:
+            copy.unlink()
+        except OSError as err:
+            _LOGGER.warning("Could not delete the outdated card copy %s: %s", copy, err)
+        else:
+            _LOGGER.debug("Deleted the outdated card copy %s", copy.name)
+
+
 async def async_register_frontend(hass: HomeAssistant) -> None:
     """Serve the card modules and load the entry into the frontend (once per Home Assistant start)."""
     version = async_get_loaded_integration(hass, DOMAIN).version
+    await hass.async_add_executor_job(_drop_stale_copies, CARDS_DIR)
     modified = await hass.async_add_executor_job(_newest_modification, CARDS_DIR)
     url = f"{URL_BASE}/{version}-{modified}"
     await hass.http.async_register_static_paths([StaticPathConfig(url, str(CARDS_DIR), cache_headers=True)])
     add_extra_js_url(hass, f"{url}/{CARDS_FILE}")
+
+    @callback
+    @websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/frontend"})
+    def cards_url(_hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+        """Name the URL the cards are served under since this start."""
+        connection.send_result(msg["id"], {"url": url})
+
+    websocket_api.async_register_command(hass, cards_url)

@@ -1,16 +1,13 @@
 """Binary sensor core class for tibber_prices."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.coordinator import TIME_SENSITIVE_ENTITY_KEYS
 from custom_components.tibber_prices.coordinator.core import get_connection_state
-from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.device import entity_unique_id
+from custom_components.tibber_prices.coordinator.helpers import get_tomorrow_status
 from custom_components.tibber_prices.entity import TibberPricesEntity
 from custom_components.tibber_prices.entity_utils import get_binary_sensor_icon
-from homeassistant.components.binary_sensor import BinarySensorEntity, BinarySensorEntityDescription
+from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -30,6 +27,8 @@ if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
     from homeassistant.config_entries import ConfigSubentry
 
+    from .definitions import TibberPricesBinarySensorDescription
+
 
 # Sentinel for _last_written_state: forces first write after init or coordinator update
 _SENTINEL = object()
@@ -38,20 +37,20 @@ _SENTINEL = object()
 class TibberPricesBinarySensor(TibberPricesEntity, BinarySensorEntity, RestoreEntity):
     """tibber_prices binary_sensor class with state restoration."""
 
+    entity_description: TibberPricesBinarySensorDescription
+
     def __init__(
         self,
         coordinator: TibberPricesDataUpdateCoordinator,
-        entity_description: BinarySensorEntityDescription,
+        entity_description: TibberPricesBinarySensorDescription,
         subentry: ConfigSubentry | None = None,
     ) -> None:
         """Initialize the binary_sensor class."""
-        super().__init__(coordinator, subentry)
-        self.entity_description = entity_description
-        self._attr_unique_id = entity_unique_id(coordinator.config_entry.entry_id, entity_description.key, subentry)
+        super().__init__(coordinator, entity_description, subentry)
         self._state_getter: Callable | None = self._get_value_getter()
         self._time_sensitive_remove_listener: Callable | None = None
         # State change detection for call-avoidance optimization (see sensor/core.py for rationale)
-        self._last_written_state: bool | None | object = _SENTINEL
+        self._last_written_state: bool | object | None = _SENTINEL
 
     async def async_added_to_hass(self) -> None:
         """When entity is added to hass."""
@@ -73,7 +72,7 @@ class TibberPricesBinarySensor(TibberPricesEntity, BinarySensorEntity, RestoreEn
 
     @callback
     def async_entity_id_changed(self, old_entity_id: str) -> None:
-        """Accept an in-place rename (HA 2026.11+); see AGENTS.md "async_entity_id_changed"."""
+        """Accept an in-place rename."""
 
     async def async_will_remove_from_hass(self) -> None:
         """When entity will be removed from hass."""
@@ -179,16 +178,7 @@ class TibberPricesBinarySensor(TibberPricesEntity, BinarySensorEntity, RestoreEn
         if not self.coordinator.data:
             return None
 
-        # Check tomorrow data availability (normal operation)
-        tomorrow_prices = get_intervals_for_day_offsets(self.coordinator.data, [1])
-        tomorrow_date = self.coordinator.time.get_local_date(offset_days=1)
-        interval_count = len(tomorrow_prices)
-
-        # Get expected intervals for tomorrow (handles DST)
-        expected_intervals = self.coordinator.time.get_expected_intervals_for_day(tomorrow_date)
-
-        # True only when ALL intervals are available (partial = not available)
-        return interval_count == expected_intervals
+        return get_tomorrow_status(self.coordinator.data, time=self.coordinator.time) == "full"
 
     @property
     def available(self) -> bool:
@@ -352,8 +342,8 @@ class TibberPricesBinarySensor(TibberPricesEntity, BinarySensorEntity, RestoreEn
             has_future_periods_callback=self._has_future_periods,
         )
 
-        # Fall back to static icon from entity description
-        return icon or self.entity_description.icon
+        # Fall back to the description's fallback icon
+        return icon or self.entity_description.fallback_icon
 
     def _has_future_periods(self) -> bool:
         """

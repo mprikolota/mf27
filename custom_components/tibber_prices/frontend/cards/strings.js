@@ -23,6 +23,8 @@ export const STRINGS = {
     // Inside a sentence, where it differs ("in der Nacht zum Samstag")
     part_in_sentence: {},
     action_button: { "more-info": "More info", open: "Open", run: "Run" },
+    // The notice that the cards on an open page are outdated (reload.js)
+    update: { message: "Tibber Prices & Planning was updated. Reload to get the new cards.", reload: "Reload" },
     day_details: {
       cheapest_hour: { today: "Cheapest hour still to come today", other: "Cheapest hour" },
       cheapest_part: { today: "Cheapest part of the day still to come today", other: "Cheapest part of the day" },
@@ -305,6 +307,11 @@ export const STRINGS = {
     // Inside a sentence, where it differs ("in der Nacht zum Samstag")
     part_in_sentence: { night: "in der Nacht zum {next}" },
     action_button: { "more-info": "Mehr Infos", open: "Öffnen", run: "Ausführen" },
+    // The notice that the cards on an open page are outdated (reload.js)
+    update: {
+      message: "Tibber Prices & Planning wurde aktualisiert. Lade neu, um die neuen Karten zu bekommen.",
+      reload: "Neu laden",
+    },
     day_details: {
       cheapest_hour: { today: "Günstigste Stunde heute noch", other: "Günstigste Stunde" },
       cheapest_part: { today: "Günstigste Tageszeit heute noch", other: "Günstigste Tageszeit" },
@@ -598,6 +605,11 @@ export const STRINGS = {
     // Inside a sentence, where it differs ("in der Nacht zum Samstag")
     part_in_sentence: {},
     action_button: { "more-info": "Mer info", open: "Åpne", run: "Kjør" },
+    // The notice that the cards on an open page are outdated (reload.js)
+    update: {
+      message: "Tibber Prices & Planning er oppdatert. Last inn på nytt for å få de nye kortene.",
+      reload: "Last inn på nytt",
+    },
     day_details: {
       cheapest_hour: { today: "Billigste time resten av i dag", other: "Billigste time" },
       cheapest_part: { today: "Billigste tid på døgnet resten av i dag", other: "Billigste tid på døgnet" },
@@ -888,6 +900,11 @@ export const STRINGS = {
     // Inside a sentence, where it differs ("in der Nacht zum Samstag")
     part_in_sentence: { night: "in de nacht naar {next}" },
     action_button: { "more-info": "Meer info", open: "Openen", run: "Uitvoeren" },
+    // The notice that the cards on an open page are outdated (reload.js)
+    update: {
+      message: "Tibber Prices & Planning is bijgewerkt. Laad opnieuw voor de nieuwe kaarten.",
+      reload: "Opnieuw laden",
+    },
     day_details: {
       cheapest_hour: { today: "Goedkoopste uur nog vandaag", other: "Goedkoopste uur" },
       cheapest_part: { today: "Goedkoopste dagdeel nog vandaag", other: "Goedkoopste dagdeel" },
@@ -1185,6 +1202,11 @@ export const STRINGS = {
     // Inside a sentence, where it differs ("in der Nacht zum Samstag")
     part_in_sentence: {},
     action_button: { "more-info": "Mer info", open: "Öppna", run: "Kör" },
+    // The notice that the cards on an open page are outdated (reload.js)
+    update: {
+      message: "Tibber Prices & Planning har uppdaterats. Ladda om för att få de nya korten.",
+      reload: "Ladda om",
+    },
     day_details: {
       cheapest_hour: { today: "Billigaste timmen under resten av i dag", other: "Billigaste timmen" },
       cheapest_part: { today: "Billigaste tiden på dygnet under resten av i dag", other: "Billigaste tiden på dygnet" },
@@ -1502,6 +1524,9 @@ export const EDITOR_STRINGS = {
       "0: at any gap; else only where the price lies at least this far above or below the average",
     axis_decimals: "Decimals of the price axis",
     axis_decimals_auto: "By the unit (€, kr: one; ct, øre: none)",
+    price_decimals: "Decimals of the prices",
+    price_decimals_help: "In the head, at the cursor and on the curve (lowest, highest, average); the axis keeps its own",
+    price_decimals_auto: "By size (from 10: one; below: two)",
     axis_title_x: "Title of the time axis",
     axis_title_y: "Title of the price axis",
     units: "Units",
@@ -1568,7 +1593,7 @@ export const EDITOR_STRINGS = {
     show: "Sections",
     now_decimals: "Decimals of the current price",
     now_decimals_help: "In Now and its details; by default as set for the Current Electricity Price entity",
-    now_decimals_entity: "As the price entity",
+    decimals_entity: "As the price entity",
     scroll_buttons: "Scroll buttons",
     scroll_buttons_help:
       "The left one shows only once the strip has been scrolled away from where it rests; swiping works either way",
@@ -1733,6 +1758,9 @@ export const EDITOR_STRINGS = {
       "0: bei jeder Abweichung; sonst nur, wenn der Preis mindestens so weit über oder unter dem Durchschnitt liegt",
     axis_decimals: "Nachkommastellen der Preisachse",
     axis_decimals_auto: "Nach Einheit (€, kr: eine; ct, øre: keine)",
+    price_decimals: "Nachkommastellen der Preise",
+    price_decimals_help: "Im Kopf, am Cursor und an der Kurve (Tiefst-, Höchst-, Durchschnittspreis); die Achse hat ihre eigenen",
+    price_decimals_auto: "Nach Größe (ab 10: eine; darunter: zwei)",
     axis_title_x: "Titel der Zeitachse",
     axis_title_y: "Titel der Preisachse",
     units: "Einheiten",
@@ -1801,7 +1829,7 @@ export const EDITOR_STRINGS = {
     now_decimals: "Nachkommastellen des aktuellen Preises",
     now_decimals_help:
       "Bei Jetzt und in seinen Details; standardmäßig wie bei der Entität „Aktueller Strompreis“ eingestellt",
-    now_decimals_entity: "Wie die Preis-Entität",
+    decimals_entity: "Wie die Preis-Entität",
     scroll_buttons: "Scroll-Knöpfe",
     scroll_buttons_help:
       "Der linke erscheint erst, wenn der Streifen aus seiner Grundstellung gescrollt wurde; Wischen geht immer",
@@ -1967,6 +1995,9 @@ export const EDITOR_STRINGS = {
       "0: ved ethvert avvik; ellers bare når prisen ligger minst så langt over eller under gjennomsnittet",
     axis_decimals: "Desimaler på prisaksen",
     axis_decimals_auto: "Etter enhet (kr: én; øre: ingen)",
+    price_decimals: "Desimaler for prisene",
+    price_decimals_help: "I toppen, ved markøren og på kurven (laveste, høyeste, gjennomsnitt); aksen har sine egne",
+    price_decimals_auto: "Etter størrelse (fra 10: én; under: to)",
     axis_title_x: "Tittel på tidsaksen",
     axis_title_y: "Tittel på prisaksen",
     units: "Enheter",
@@ -2033,7 +2064,7 @@ export const EDITOR_STRINGS = {
     show: "Deler",
     now_decimals: "Desimaler for nåværende pris",
     now_decimals_help: "I Nå og detaljene; som standard som innstilt for enheten «Nåværende strømpris»",
-    now_decimals_entity: "Som prisenheten",
+    decimals_entity: "Som prisenheten",
     scroll_buttons: "Rulleknapper",
     scroll_buttons_help:
       "Den venstre vises først når stripen er rullet bort fra utgangsstillingen; sveiping fungerer uansett",
@@ -2199,6 +2230,9 @@ export const EDITOR_STRINGS = {
       "0: bij elke afwijking; anders alleen als de prijs minstens zo ver boven of onder het gemiddelde ligt",
     axis_decimals: "Decimalen van de prijsas",
     axis_decimals_auto: "Naar eenheid (€: één; ct: geen)",
+    price_decimals: "Decimalen van de prijzen",
+    price_decimals_help: "In de kop, bij de cursor en op de curve (laagste, hoogste, gemiddelde); de as heeft zijn eigen",
+    price_decimals_auto: "Naar grootte (vanaf 10: één; daaronder: twee)",
     axis_title_x: "Titel van de tijdas",
     axis_title_y: "Titel van de prijsas",
     units: "Eenheden",
@@ -2266,7 +2300,7 @@ export const EDITOR_STRINGS = {
     now_decimals: "Decimalen van de huidige prijs",
     now_decimals_help:
       "Bij Nu en in de details; standaard zoals ingesteld voor de entiteit „Huidige Elektriciteitsprijs”",
-    now_decimals_entity: "Zoals de prijsentiteit",
+    decimals_entity: "Zoals de prijsentiteit",
     scroll_buttons: "Scrollknoppen",
     scroll_buttons_help: "De linker verschijnt pas als de strook uit haar beginstand is gescrold; vegen werkt altijd",
     scroll_buttons_both: "Beide kanten",
@@ -2430,6 +2464,9 @@ export const EDITOR_STRINGS = {
       "0: vid varje avvikelse; annars bara när priset ligger minst så långt över eller under genomsnittet",
     axis_decimals: "Decimaler på prisaxeln",
     axis_decimals_auto: "Efter enhet (kr: en; öre: inga)",
+    price_decimals: "Decimaler för priserna",
+    price_decimals_help: "I huvudet, vid markören och på kurvan (lägsta, högsta, medel); axeln har sina egna",
+    price_decimals_auto: "Efter storlek (från 10: en; under: två)",
     axis_title_x: "Titel på tidsaxeln",
     axis_title_y: "Titel på prisaxeln",
     units: "Enheter",
@@ -2496,7 +2533,7 @@ export const EDITOR_STRINGS = {
     show: "Delar",
     now_decimals: "Decimaler för aktuellt pris",
     now_decimals_help: "I Nu och detaljerna; som standard som inställt för entiteten ”Aktuellt elpris”",
-    now_decimals_entity: "Som prisentiteten",
+    decimals_entity: "Som prisentiteten",
     scroll_buttons: "Rullningsknappar",
     scroll_buttons_help:
       "Den vänstra visas först när remsan har rullats bort från sitt utgångsläge; svepa fungerar ändå",

@@ -1,7 +1,5 @@
 """Calculator for rolling hour average values (5-interval windows)."""
 
-from __future__ import annotations
-
 from custom_components.tibber_prices.const import (
     CONF_PRICE_RATING_THRESHOLD_HIGH,
     CONF_PRICE_RATING_THRESHOLD_LOW,
@@ -10,11 +8,8 @@ from custom_components.tibber_prices.const import (
 )
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from custom_components.tibber_prices.entity_utils import get_rolling_hour_window
-from custom_components.tibber_prices.sensor.helpers import (
-    aggregate_average_data,
-    aggregate_level_data,
-    aggregate_rating_data,
-)
+from custom_components.tibber_prices.sensor.helpers import aggregate_average_data
+from custom_components.tibber_prices.utils.price import aggregate_level_data, aggregate_rating_data
 
 from .base import TibberPricesBaseCalculator
 

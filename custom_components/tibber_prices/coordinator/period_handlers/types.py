@@ -1,7 +1,5 @@
 """Type definitions and constants for period calculation."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, NamedTuple, TypedDict
 
 if TYPE_CHECKING:
@@ -36,6 +34,7 @@ LOW_PRICE_QUALITY_BYPASS_THRESHOLD = 0.10  # EUR/NOK major unit (= 10 ct/øre)
 # Key principle: requires periods on BOTH sides — a period ending at 21:30
 # will not be bridged because it ended naturally, not due to midnight.
 CROSS_DAY_MAX_BRIDGE_GAP_INTERVALS = 4  # Max gap: 4 intervals (1 hour) to bridge across midnight
+FLEX_GAP_MIN_QUALIFYING_RUN = 2  # Qualifying intervals in a row before a flex gap may start
 CROSS_DAY_EARLY_MORNING_HOUR = 8  # Don't extend beyond 08:00 next day (covers typical night low)
 
 # Cross-Day Supersession: When tomorrow data arrives, late-night periods that are
@@ -60,10 +59,14 @@ CROSS_DAY_OVERNIGHT_VALIDATION_HOUR = 6  # Validate 00:00-05:59 against previous
 
 # Relaxation flex increment per step (decimal, e.g. 0.03 = 3% per step).
 # Hard-coded for reliability and predictability across all callers (see
-# docs/developer/docs/period-calculation-theory.md). Keeps escalation moderate
+# docs/development/PERIODS.md). Keeps escalation moderate
 # even when the user configures a high base flex (a high base would otherwise
 # cause runaway escalation, e.g. base 40% × 1.25 → 50% in a single step).
 RELAXATION_FLEX_INCREMENT = 0.03
+
+# Two relaxation steps of flex: enough for a price plateau's noise, too little to grow
+# a period into the shoulders around it.
+RELAXED_EXTENSION_REACH = 2 * RELAXATION_FLEX_INCREMENT
 
 # Log indentation levels for visual hierarchy
 INDENT_L0 = ""  # Top level (calculate_periods_with_relaxation)

@@ -1,10 +1,9 @@
 """Base calculator class for all Tibber Prices sensor calculators."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
+from custom_components.tibber_prices.utils.price import find_price_data_for_interval
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
@@ -117,8 +116,6 @@ class TibberPricesBaseCalculator:
         """
         if not self.coordinator_data:
             return None
-
-        from custom_components.tibber_prices.utils.price import find_price_data_for_interval  # noqa: PLC0415 - avoid circular import
 
         time = self.coordinator.time
         target_time = time.get_interval_offset_time(offset)

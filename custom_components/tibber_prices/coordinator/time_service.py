@@ -20,7 +20,7 @@ This integration uses three distinct timer mechanisms:
 1. **Timer #1: API Polling (DataUpdateCoordinator)**
    - Runs every 15 minutes at a RANDOM offset (e.g., 10:04:37, 10:19:37, 10:34:37)
    - Offset determined by when last API call completed
-   - Tracked via _last_coordinator_update for next poll prediction
+   - Tracked by the coordinator's lifecycle (record_timer_run) for next poll prediction
    - NO tolerance needed - offset variation is INTENTIONAL
    - Purpose: Spread API load, avoid thundering herd problem
 
@@ -41,9 +41,7 @@ CRITICAL: The tolerance is ONLY for Timer #2 and #3 to correct HA's
 scheduling delays. It is NOT used for Timer #1's offset tracking.
 """
 
-from __future__ import annotations
-
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 import math
 from typing import TYPE_CHECKING
 
@@ -57,7 +55,7 @@ if TYPE_CHECKING:
 # =============================================================================
 #
 # Other modules may import dt_util ONLY in these cases:
-# 1. api/client.py - Rate limiting (non-critical, cosmetic)
+# 1. api/client.py - Tibber's API boundaries run on real time
 # 2. entity_utils/icons.py - Icon updates (cosmetic, independent)
 #
 # All business logic MUST use TimeService instead.
@@ -110,6 +108,7 @@ class TibberPricesTimeService:
         reference_time: datetime | None = None,
         *,
         offset: timedelta | None = None,
+        home_timezone: tzinfo | None = None,
     ) -> None:
         """
         Initialize TimeService with reference time.
@@ -123,9 +122,13 @@ class TibberPricesTimeService:
                    (negative) amount while time keeps advancing normally: a
                    new instance is created per update cycle, so each cycle
                    sees "real now + offset".
+            home_timezone: The home's timezone from Tibber, which sets the
+                   boundaries of the days Tibber publishes prices for. Without
+                   it, Home Assistant's timezone stands in.
 
         """
         self._offset = offset or timedelta()
+        self._home_timezone = home_timezone
         base = reference_time or dt_util.now()
         # Only touch the base when there is something to shift, so a live service
         # keeps the reference object it was handed.
@@ -678,6 +681,41 @@ class TibberPricesTimeService:
 
         return start, end
 
+    def get_home_day_boundaries(self, offset_days: int = 0) -> tuple[datetime, datetime]:
+        """
+        Get start and end of the day Tibber publishes for Home Assistant's day at an offset.
+
+        Tibber's days follow the home's timezone, which may differ from Home
+        Assistant's (Docker's UTC default, for one); Home Assistant's day then
+        overlaps two of them. The one holding its noon counts, which stays the
+        same all day for any difference up to twelve hours.
+
+        Args:
+            offset_days: Days from Home Assistant's today. 0 = today, 1 = tomorrow.
+
+        Returns:
+            Midnight of that day and of the next one (exclusive), in the home's timezone.
+
+        """
+        local_noon = datetime.combine(
+            self._reference_time.date() + timedelta(days=offset_days),
+            datetime.min.time(),
+            tzinfo=self._reference_time.tzinfo,
+        ) + timedelta(hours=12)
+        tz = self._home_tz()
+        day = local_noon.astimezone(tz).date()
+        start = datetime.combine(day, datetime.min.time(), tzinfo=tz)
+        end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=tz)
+        return start, end
+
+    def _home_tz(self) -> tzinfo:
+        """Return the home's timezone, or Home Assistant's when Tibber did not name one."""
+        tz = self._home_timezone or self._reference_time.tzinfo
+        if tz is None:
+            msg = "Reference time has no timezone information"
+            raise ValueError(msg)
+        return tz
+
     def get_expected_intervals_for_day(self, day_date: date | None = None) -> int:
         """
         Calculate expected number of 15-minute intervals for a day.
@@ -688,66 +726,24 @@ class TibberPricesTimeService:
         - Fall back (gain 1 hour): 100 intervals (25 hours * 4)
 
         Args:
-            day_date: Date to check. If None, uses reference date.
+            day_date: Date to check, in the home's timezone (Home Assistant's
+                     without one). If None, uses reference date.
 
         Returns:
             Expected number of 15-minute intervals for that day.
 
         """
         target_date = day_date if day_date is not None else self._reference_time.date()
-
-        # Get midnight of target day and next day in local timezone
-        #
-        # IMPORTANT: We cannot use dt_util.start_of_local_day() here due to TWO issues:
-        #
-        # Issue 1 - pytz LMT Bug:
-        #   dt_util.start_of_local_day() uses: datetime.combine(date, time(), tzinfo=tz)
-        #   With pytz, this triggers the "Local Mean Time" bug - using historical timezone
-        #   offsets from before standard timezones were established (e.g., +00:53 for Berlin
-        #   instead of +01:00/+02:00). Both timestamps get the same wrong offset, making
-        #   duration calculations incorrect for DST transitions.
-        #
-        # Issue 2 - Python datetime Subtraction Ignores Timezone Offsets:
-        #   Even with correct offsets (e.g., via zoneinfo):
-        #     start = 2025-03-30 00:00+01:00  (= 2025-03-29 23:00 UTC)
-        #     end   = 2025-03-31 00:00+02:00  (= 2025-03-30 22:00 UTC)
-        #     end - start = 1 day = 24 hours  (WRONG!)
-        #
-        #   Python's datetime subtraction uses naive date/time difference, ignoring that
-        #   timezone offsets changed between the two timestamps. The real UTC duration is
-        #   23 hours (Spring Forward) or 25 hours (Fall Back).
-        #
-        # Solution:
-        #   1. Use timezone.localize() (pytz) or replace(tzinfo=tz) (zoneinfo) to get
-        #      correct timezone-aware datetimes with proper offsets
-        #   2. Convert to UTC before calculating duration to account for offset changes
-        #
-        #   This ensures DST transitions are correctly handled:
-        #     - Spring Forward: 23 hours (92 intervals)
-        #     - Fall Back: 25 hours (100 intervals)
-        #     - Normal day: 24 hours (96 intervals)
-        #
-        tz = self._reference_time.tzinfo  # Get timezone from reference time
-        if tz is None:
-            # Should never happen - dt_util.now() always returns timezone-aware datetime
-            msg = "Reference time has no timezone information"
-            raise ValueError(msg)
+        tz = self._home_tz()
 
         # Create naive datetimes for midnight of target and next day
         start_naive = datetime.combine(target_date, datetime.min.time())
         next_day = target_date + timedelta(days=1)
         end_naive = datetime.combine(next_day, datetime.min.time())
 
-        # Localize to get correct DST offset for each date
-        if hasattr(tz, "localize"):
-            # pytz timezone - use localize() to handle DST correctly
-            # Type checker doesn't understand hasattr runtime check, but this is safe
-            start_midnight_local = tz.localize(start_naive)  # type: ignore[attr-defined]
-            end_midnight_local = tz.localize(end_naive)  # type: ignore[attr-defined]
-        else:
-            # zoneinfo or other timezone - can use replace directly
-            start_midnight_local = start_naive.replace(tzinfo=tz)
-            end_midnight_local = end_naive.replace(tzinfo=tz)
+        # Home Assistant hands out zoneinfo timezones, which resolve the DST offset on replace()
+        start_midnight_local = start_naive.replace(tzinfo=tz)
+        end_midnight_local = end_naive.replace(tzinfo=tz)
 
         # Calculate actual duration via UTC to handle timezone offset changes correctly
         # Direct subtraction (end - start) would ignore DST offset changes and always
@@ -849,4 +845,4 @@ class TibberPricesTimeService:
             future_service = time_service.with_reference_time(simulated_time)
 
         """
-        return TibberPricesTimeService(reference_time=new_time)
+        return TibberPricesTimeService(reference_time=new_time, home_timezone=self._home_timezone)

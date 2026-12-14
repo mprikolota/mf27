@@ -7,6 +7,9 @@
         "data": {
           "account_choice": "Konto"
         },
+        "data_description": {
+          "account_choice": "Füge ein Zuhause aus einem bereits eingerichteten Tibber-Konto hinzu, oder gib einen Token für ein anderes Konto ein."
+        },
         "submit": "Weiter →"
       },
       "new_token": {
@@ -15,12 +18,18 @@
         "data": {
           "access_token": "API-Zugriffstoken"
         },
+        "data_description": {
+          "access_token": "Dein persönlicher Zugriffstoken von der oben verlinkten Tibber-Entwicklerseite."
+        },
         "submit": "Token validieren"
       },
       "user": {
         "description": "Richte Tibber Prices & Planning ein.\n\nUm einen API-Zugriffstoken zu generieren, besuche [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API-Zugriffstoken"
+        },
+        "data_description": {
+          "access_token": "Dein persönlicher Zugriffstoken von der oben verlinkten Tibber-Entwicklerseite."
         },
         "submit": "Token validieren"
       },
@@ -29,6 +38,9 @@
         "data": {
           "home_id": "Zuhause"
         },
+        "data_description": {
+          "home_id": "Das Zuhause, dessen Preise dieser Eintrag zeigt. Für ein weiteres Zuhause fügst du die Integration erneut hinzu."
+        },
         "title": "Wähle ein Zuhause",
         "submit": "Zuhause auswählen"
       },
@@ -36,6 +48,9 @@
         "description": "Wähle ein Zuhause, um Preisinformationen und Bewertungen abzurufen.",
         "data": {
           "home_id": "Zuhause-ID"
+        },
+        "data_description": {
+          "home_id": "Das Zuhause, dessen Preise dieser Eintrag zeigt. Für ein weiteres Zuhause fügst du die Integration erneut hinzu."
         },
         "title": "Wähle ein Zuhause",
         "submit": "Zuhause auswählen"
@@ -46,16 +61,21 @@
         "data": {
           "access_token": "API-Zugriffstoken"
         },
+        "data_description": {
+          "access_token": "Ein neuer persönlicher Zugriffstoken von der oben verlinkten Tibber-Entwicklerseite. Deine Zuhause, Entitäten und Einstellungen bleiben, wie sie sind."
+        },
         "submit": "Token aktualisieren"
       }
     },
     "error": {
       "auth": "Der Tibber Zugangstoken ist ungültig.",
       "connection": "Verbindung zu Tibber nicht möglich. Bitte überprüfe deine Internetverbindung.",
+      "rate_limited": "Tibber begrenzt gerade die Anzahl der Anfragen. Deine Verbindung ist in Ordnung; warte ein paar Minuten und versuche es dann erneut.",
+      "service_error": "Tibber ist erreichbar, hat aber mit einem Fehler geantwortet. Das ist meist ein vorübergehendes Problem bei Tibber; versuche es in ein paar Minuten erneut.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten. Bitte überprüfe die Logs für Details.",
       "cannot_connect": "Verbindung fehlgeschlagen",
       "invalid_access_token": "Ungültiges Zugriffstoken",
-      "missing_homes": "Der neue Zugriffstoken hat keinen Zugriff auf alle konfigurierten Zuhause. Bitte verwende einen Zugriffstoken, der Zugriff auf die gleichen Tibber-Zuhause hat.",
+      "missing_homes": "Der neue Zugriffstoken hat keinen Zugriff auf dieses Zuhause. Verwende einen Zugriffstoken des Tibber-Kontos, zu dem das Zuhause gehört.",
       "home_already_configured": "Dieses Zuhause ist bereits in einem anderen Eintrag konfiguriert. Jedes Zuhause kann nur einmal konfiguriert werden.",
       "no_active_subscription": "Dieses Zuhause hat keinen aktiven Tibber-Vertrag. Nur Häuser mit aktivem Stromvertrag können zu Home Assistant hinzugefügt werden.",
       "subscription_expired": "Der Tibber-Vertrag für dieses Zuhause ist abgelaufen. Nur Häuser mit aktivem oder zukünftigem Stromvertrag können zu Home Assistant hinzugefügt werden.",
@@ -85,7 +105,9 @@
     "override_field_label_peak_price_min_distance_from_avg": "Mindestabstand",
     "override_field_label_enable_min_periods_peak": "Mindestzahl erreichen",
     "override_field_label_min_periods_peak": "Mindestperioden",
-    "override_field_label_relaxation_attempts_peak": "Lockerungsversuche"
+    "override_field_label_relaxation_attempts_peak": "Lockerungsversuche",
+    "chart_data_export_status_enabled": "✅ **Status: Sensor ist aktiviert**\n\nDer Sensor **Diagramm-Datenexport** ist aktiv und stellt seine Daten als Attribute bereit. Standardmäßig exportiert er heute und morgen in 15-Minuten-Intervallen, nur Preise.\n\n**Andere Daten:** Rufe die Aktion `tibber_prices.get_chartdata` auf, die jeden Parameter pro Aufruf nimmt. Der `chart_export`-Block in der `configuration.yaml` ist abgekündigt.",
+    "chart_data_export_status_disabled": "❌ **Status: Sensor ist deaktiviert**\n\n**Sensor aktivieren:**\n\n1. Öffne **Einstellungen > Geräte & Dienste > Tibber Prices & Planning**\n2. Wähle dein Zuhause und suche **Diagramm-Datenexport** im Diagnosebereich\n3. Aktiviere den Sensor"
   },
   "config_subentries": {
     "time_travel": {
@@ -93,13 +115,15 @@
       "initiate_flow": {
         "user": "Zeitreise-Ansicht erstellen"
       },
-      "title": "Zeitreise-Ansicht erstellen",
       "step": {
         "user": {
           "title": "Versatzmodus wählen",
           "description": "Wie soll diese Zeitreise-Ansicht ihr Datum bestimmen?\n\n**Eine Anzahl Tage zurück** verschiebt um eine feste Anzahl Tage – praktisch, um Automationen an einem kürzlich vergangenen Tag zu proben.\n\n**Dasselbe Datum in einem früheren Jahr** vergleicht Gleiches mit Gleichem über Jahre hinweg (z. B. letztes Weihnachten).",
           "data": {
             "virtual_time_offset_mode": "Versatzmodus"
+          },
+          "data_description": {
+            "virtual_time_offset_mode": "Eine feste Anzahl Tage zurück, oder dasselbe Datum in einem früheren Jahr."
           }
         },
         "offset": {
@@ -237,7 +261,7 @@
             "data_description": {
               "best_price_min_period_length": "Mindestdauer für einen Zeitraum um als 'Bestpreis' zu gelten. Längere Zeiträume sind praktischer für Geräte wie Geschirrspüler oder Wärmepumpen. Bestpreis-Zeiträume benötigen mindestens 60 Minuten (vs. 30 Minuten für Spitzenlast-Warnungen), da sie aussagekräftige Zeitfenster für die Verbrauchsplanung bieten sollten.",
               "best_price_max_level": "Nur Bestpreis-Zeiträume anzeigen, wenn sie Intervalle mit Preisniveaus ≤ dem ausgewählten Wert enthalten. Beispiel: Auswahl '**Günstig**' bedeutet, der Zeitraum muss mindestens ein '**Sehr günstig**' oder '**Günstig**' Intervall enthalten. Dies stellt sicher, dass 'Bestpreis'-Zeiträume nicht nur relativ billig für den Tag sind, sondern auch absolut günstig. Wähle '**Alle**' um Bestpreise unabhängig vom absoluten Preisniveau anzuzeigen.",
-              "best_price_max_level_gap_count": "Maximale Anzahl aufeinanderfolgender Intervalle, die um genau eine Preisstufe vom erforderlichen Niveau abweichen dürfen. Beispiel: Mit '**Günstig**'-Filter und Lückenzähler 1 wird eine Sequenz '**Günstig**, **Günstig**, **Normal**, **Günstig**' akzeptiert (**Normal** ist eine Stufe über **Günstig**). Dies verhindert, dass Zeiträume durch gelegentliche Niveauabweichungen aufgeteilt werden. **Hinweis:** Lückentoleranz erfordert Zeiträume ≥90 Minuten (6 Intervalle), um Ausreißer effektiv zu erkennen. Standard: 0 (strikte Filterung, keine Toleranz)."
+              "best_price_max_level_gap_count": "Maximale Anzahl aufeinanderfolgender Intervalle, die um genau eine Preisstufe vom erforderlichen Niveau abweichen dürfen. Beispiel: Mit '**Günstig**'-Filter und Lückenzähler 1 wird eine Sequenz '**Günstig**, **Günstig**, **Normal**, **Günstig**' akzeptiert (**Normal** ist eine Stufe über **Günstig**). Dies verhindert, dass Zeiträume durch gelegentliche Niveauabweichungen aufgeteilt werden. **Hinweis:** Für Niveauabweichungen erfordert die Lückentoleranz Zeiträume ≥90 Minuten (6 Intervalle), um Ausreißer effektiv zu erkennen. Dieselbe Toleranz überbrückt auch Intervalle höchstens 3 % jenseits der eingestellten Flexibilität, die noch den Mindestabstand zum Tagesdurchschnitt einhalten, mit oder ohne Niveaufilter. Standard: 1."
             }
           },
           "flexibility_settings": {
@@ -302,7 +326,7 @@
             "data_description": {
               "peak_price_min_period_length": "Minimale Dauer, damit ein Zeitraum als 'Spitzenpreis' gilt. Spitzenpreis-Warnungen sind für kürzere Zeiträume zulässig (mindestens 30 Minuten im Vergleich zu 60 Minuten für Bestpreis), da kurze teure Spitzen eine Warnung wert sind, auch wenn sie für die Verbrauchsplanung zu kurz sind.",
               "peak_price_min_level": "Zeigt Spitzenpreis-Zeiträume nur an, wenn sie Intervalle mit Preisniveaus ≥ dem gewählten Wert enthalten. Beispiel: Wahl von '**Teuer**' bedeutet, dass der Zeitraum mindestens ein '**Teuer**' oder '**Sehr teuer**' Intervall haben muss. Dies stellt sicher, dass Spitzenpreis-Zeiträume nicht nur relativ teuer für den Tag sind, sondern tatsächlich teuer in absoluten Zahlen. Wähle '**Beliebig**' um Spitzenpreise unabhängig vom absoluten Preisniveau anzuzeigen.",
-              "peak_price_max_level_gap_count": "Maximale Anzahl aufeinanderfolgender Intervalle, die exakt um eine Niveaustufe vom geforderten Level abweichen dürfen. Beispiel: Bei Filter '**Teuer**' und Lückentoleranz 2 wird die Sequenz '**Teuer**, **Normal**, **Normal**, **Teuer**' akzeptiert (**Normal** ist eine Stufe unter **Teuer**). Dies verhindert, dass Zeiträume durch gelegentliche Niveau-Abweichungen aufgespalten werden. **Hinweis:** Lückentoleranz erfordert Zeiträume ≥90 Minuten (6 Intervalle), um Ausreißer effektiv zu erkennen. Standard: 0 (strenge Filterung, keine Toleranz)."
+              "peak_price_max_level_gap_count": "Maximale Anzahl aufeinanderfolgender Intervalle, die exakt um eine Niveaustufe vom geforderten Level abweichen dürfen. Beispiel: Bei Filter '**Teuer**' und Lückentoleranz 2 wird die Sequenz '**Teuer**, **Normal**, **Normal**, **Teuer**' akzeptiert (**Normal** ist eine Stufe unter **Teuer**). Dies verhindert, dass Zeiträume durch gelegentliche Niveau-Abweichungen aufgespalten werden. **Hinweis:** Für Niveauabweichungen erfordert die Lückentoleranz Zeiträume ≥90 Minuten (6 Intervalle), um Ausreißer effektiv zu erkennen. Dieselbe Toleranz überbrückt auch Intervalle höchstens 3 % jenseits der eingestellten Flexibilität, die noch den Mindestabstand zum Tagesdurchschnitt einhalten, mit oder ohne Niveaufilter. Standard: 1."
             }
           },
           "flexibility_settings": {
@@ -400,6 +424,9 @@
         "description": "⚠️ **Warnung:** Dies setzt **ALLE** Einstellungen auf Werkseinstellungen zurück.\n\n**Was wird zurückgesetzt:**\n• Alle Preisbewertungs-Schwellwerte\n• Alle Volatilitäts-Schwellwerte\n• Alle Preistrend-Schwellwerte\n• Alle Einstellungen für Best-Price-Perioden\n• Alle Einstellungen für Peak-Price-Perioden\n• Anzeigeeinstellungen\n• Allgemeine Einstellungen\n\n**Was wird NICHT zurückgesetzt:**\n• Dein Tibber API-Token\n• Ausgewähltes Zuhause\n• Währung\n\n**💡 Tipp:** Nützlich, wenn du nach dem Experimentieren mit Einstellungen neu beginnen möchtest.",
         "data": {
           "confirm_reset": "Ja, alles auf Werkseinstellungen zurücksetzen"
+        },
+        "data_description": {
+          "confirm_reset": "Lass das Feld leer, um ohne Änderung abzubrechen."
         },
         "submit": "Jetzt zurücksetzen"
       }
@@ -5442,6 +5469,10 @@
           }
         }
       }
+    },
+    "deprecated_yaml_chart_export": {
+      "title": "Die chart_export-Konfiguration in der configuration.yaml fällt weg",
+      "description": "Deine configuration.yaml enthält unter `tibber_prices` einen `chart_export`-Block. Er funktioniert vorerst weiter, ein künftiges Release liest ihn aber nicht mehr.\n\nDieselben Daten bekommst du, wenn du die Aktion `tibber_prices.get_chartdata` mit denselben Parametern aufrufst, zum Beispiel aus einem Template-Sensor oder einer Karte, die Aktionen unterstützt. Sie nimmt die Parameter bei jedem Aufruf, eine Änderung braucht also keinen Neustart.\n\nSobald du umgestellt hast, entferne den `chart_export`-Block und starte Home Assistant neu. Dann verschwindet dieser Hinweis."
     }
   },
   "exceptions": {
@@ -5451,8 +5482,17 @@
     "multiple_entries_no_entry_id": {
       "message": "Mehrere Tibber Prices Einträge gefunden. Bitte gib 'entry_id' an, um den gewünschten Eintrag auszuwählen."
     },
-    "invalid_entry_id": {
-      "message": "Ungültige oder nicht verfügbare Konfigurations-Entry. Bitte überprüfe die Entry-ID und stelle sicher, dass die Integration geladen ist."
+    "entry_missing_home_id": {
+      "message": "„{title}“ ist kein Tibber-Zuhause zugeordnet. Lösche diesen Eintrag und füge das Zuhause erneut hinzu."
+    },
+    "missing_access_token": {
+      "message": "Für „{title}“ ist kein Tibber-Zugriffstoken hinterlegt. Gib deinen Token erneut ein, um fortzufahren."
+    },
+    "invalid_access_token": {
+      "message": "Tibber akzeptiert den Zugriffstoken nicht mehr. Gib einen neuen Token ein, um fortzufahren."
+    },
+    "api_request_failed": {
+      "message": "Die Anfrage an Tibber ist fehlgeschlagen: {error}"
     },
     "missing_home_id": {
       "message": "Home-ID nicht im Konfigurationseintrag gefunden. Bitte konfiguriere die Integration neu."
@@ -5465,9 +5505,6 @@
     },
     "end_before_start": {
       "message": "Der Endzeitpunkt ({search_end}) muss nach dem Startzeitpunkt ({search_start}) liegen. Überprüfe die Zeit-Parameter und eventuelle Day-Offsets."
-    },
-    "price_fetch_failed": {
-      "message": "Preisdaten für den angeforderten Suchbereich konnten nicht abgerufen werden."
     },
     "invalid_search_scope": {
       "message": "Ungültiger Suchbereich. Gültige Werte sind: today, tomorrow, remaining_today, next_24h, next_48h."
@@ -5599,7 +5636,7 @@
   "services": {
     "get_price": {
       "name": "Preisdaten abrufen",
-      "description": "Preisdaten für einen bestimmten Zeitraum mit automatischem Routing abrufen. Entwicklungs- und Test-Service für die price_info_for_range API-Funktion. Verwendet automatisch PRICE_INFO, PRICE_INFO_RANGE oder beide basierend auf der Zeitraumgrenze.",
+      "description": "Preisdaten für einen bestimmten Zeitraum mit automatischem Routing abrufen. Service für Entwicklung und Tests. Verwendet automatisch PRICE_INFO, PRICE_INFO_RANGE oder beide basierend auf der Zeitraumgrenze.",
       "fields": {
         "entry_id": {
           "name": "Eintrag-ID",
@@ -5621,7 +5658,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "ApexCharts-Karten-YAML abrufen",
-      "description": "⚠️ WICHTIG: Dieser Service generiert eine GRUNDLEGENDE BEISPIEL-Konfiguration für die ApexCharts-Karte als Startpunkt. Es ist KEINE vollständige Lösung für alle ApexCharts-Funktionen. Diese Integration ist primär ein DATENLIEFERANT. Das generierte YAML zeigt, wie du den `get_chartdata`-Service zum Abrufen von Preisdaten nutzt. Aufgrund der segmentierten Natur unserer Daten (verschiedene Zeitabschnitte pro Serie) und der Nutzung von Home Assistants Service-API statt Entity-Attributen sind viele erweiterte ApexCharts-Funktionen (wie in_header, bestimmte Transformationen) nicht kompatibel oder erfordern manuelle Anpassung. Du darfst das generierte YAML gerne für deine spezifischen Bedürfnisse anpassen, aber bitte verstehe, dass umfassender ApexCharts-Konfigurations-Support außerhalb des Umfangs dieser Integration liegt. Community-Beiträge mit verbesserten Konfigurationen sind immer willkommen - wenn du ein besseres Setup findest, das funktioniert, teile es bitte, damit alle davon profitieren können! Für direkten Datenzugriff zum Erstellen eigener Diagramme nutze stattdessen den `get_chartdata`-Service.",
+      "description": "Die ApexCharts Card wird nicht mehr gepflegt. Für neue Dashboards nutze die eigene Chart-Karte der Integration (`get_dashboard_yaml` baut eine Ansicht damit); diese Aktion bleibt für bestehende ApexCharts-Setups. ⚠️ WICHTIG: Dieser Service generiert eine GRUNDLEGENDE BEISPIEL-Konfiguration für die ApexCharts-Karte als Startpunkt. Es ist KEINE vollständige Lösung für alle ApexCharts-Funktionen. Diese Integration ist primär ein DATENLIEFERANT. Das generierte YAML zeigt, wie du den `get_chartdata`-Service zum Abrufen von Preisdaten nutzt. Aufgrund der segmentierten Natur unserer Daten (verschiedene Zeitabschnitte pro Serie) und der Nutzung von Home Assistants Service-API statt Entity-Attributen sind viele erweiterte ApexCharts-Funktionen (wie in_header, bestimmte Transformationen) nicht kompatibel oder erfordern manuelle Anpassung. Du darfst das generierte YAML gerne für deine spezifischen Bedürfnisse anpassen, aber bitte verstehe, dass umfassender ApexCharts-Konfigurations-Support außerhalb des Umfangs dieser Integration liegt. Community-Beiträge mit verbesserten Konfigurationen sind immer willkommen - wenn du ein besseres Setup findest, das funktioniert, teile es bitte, damit alle davon profitieren können! Für direkten Datenzugriff zum Erstellen eigener Diagramme nutze stattdessen den `get_chartdata`-Service.",
       "fields": {
         "entry_id": {
           "name": "Eintrags-ID",
@@ -5663,7 +5700,7 @@
     },
     "get_dashboard_yaml": {
       "name": "Dashboard-YAML abrufen",
-      "description": "Liefert eine Dashboard-Ansicht für ein Zuhause als Startpunkt: die Preisempfehlung für jetzt, Charts und den Tagesverlauf mit Tageszeiten, heute und morgen. Kopiere die Antwort unter `views:` in den Rohkonfigurations-Editor eines deiner Dashboards und passe sie dann an. Es wird in kein Dashboard geschrieben, und spätere Updates ändern deine Kopie nicht. Die Charts zeichnet standardmäßig die Chart-Karte der Integration, ohne dass etwas zu installieren ist. Mit ApexCharts als Chart-Karte nutzen sie ApexCharts Card, Config Template Card und TabDeck Card aus dem Marketplace oder HACS; fehlen sie, zeigt die Antwort an Stelle der Charts einen Hinweis und von jeder Tab-Gruppe nur den ersten Tab.",
+      "description": "Liefert eine Dashboard-Ansicht für ein Zuhause als Startpunkt: die Preisempfehlung für jetzt, Charts und den Tagesverlauf mit Tageszeiten, heute und morgen. Kopiere die Antwort unter `views:` in den Rohkonfigurations-Editor eines deiner Dashboards und passe sie dann an. Es wird in kein Dashboard geschrieben, und spätere Updates ändern deine Kopie nicht. Die Charts zeichnet standardmäßig die Chart-Karte der Integration, ohne dass etwas zu installieren ist. Mit ApexCharts als Chart-Karte nutzen sie ApexCharts Card, Config Template Card und TabDeck Card aus dem Marketplace; fehlen sie, zeigt die Antwort an Stelle der Charts einen Hinweis und von jeder Tab-Gruppe nur den ersten Tab.",
       "fields": {
         "entry_id": {
           "name": "Eintrags-ID",
@@ -5683,7 +5720,7 @@
         },
         "chart_card": {
           "name": "Chart-Karte",
-          "description": "Was die Charts zeichnet: die eigene Chart-Karte der Integration (Standard: nichts zu installieren, ein Cursor über der Kurve zeigt jeden Preis) oder ApexCharts-Charts in Tabs (ApexCharts Card, Config Template Card und TabDeck Card aus dem Marketplace oder HACS)."
+          "description": "Was die Charts zeichnet: die eigene Chart-Karte der Integration (Standard: nichts zu installieren, ein Cursor über der Kurve zeigt jeden Preis) oder ApexCharts-Charts in Tabs (ApexCharts Card, Config Template Card und TabDeck Card aus dem Marketplace). Die ApexCharts Card wird nicht mehr gepflegt, wähle sie also nur für bestehende Setups."
         },
         "language": {
           "name": "Sprache",
@@ -5693,7 +5730,7 @@
     },
     "get_chartdata": {
       "name": "Diagrammdaten abrufen",
-      "description": "Gibt Preisdaten in einem einfachen, diagrammfreundlichen Format kompatibel mit der Tibber Core Integration zurück. Perfekt für beliebte Diagramm-Karten wie ha-price-timeline-card, ApexCharts Card, Plotly Graph Card, Mini Graph Card oder die eingebaute History Graph Card. Feldnamen und Datenstruktur können an die Anforderungen deines Diagramms angepasst werden.",
+      "description": "Gibt Preisdaten in einem einfachen, diagrammfreundlichen Format kompatibel mit der Tibber Core Integration zurück. Perfekt für beliebte Diagramm-Karten wie ha-price-timeline-card, Plotly Graph Card, Mini Graph Card oder die eingebaute History Graph Card. Feldnamen und Datenstruktur können an die Anforderungen deines Diagramms angepasst werden.",
       "sections": {
         "general": {
           "name": "Allgemein",
@@ -5858,7 +5895,7 @@
       }
     },
     "find_cheapest_block": {
-      "name": "Günstigsten Block finden (Experimentell)",
+      "name": "Günstigsten Block finden",
       "description": "Findet das günstigste zusammenhängende Zeitfenster einer bestimmten Dauer. Gedacht für Geräteplanung: Spülmaschine, Waschmaschine, Trockner usw. Gibt das günstigste Fenster mit Start-/Endzeiten und Preisstatistiken zurück.",
       "sections": {
         "search_range": {
@@ -5982,7 +6019,7 @@
       }
     },
     "find_most_expensive_block": {
-      "name": "Teuersten Block finden (Experimentell)",
+      "name": "Teuersten Block finden",
       "description": "Findet das teuerste zusammenhängende Zeitfenster einer bestimmten Dauer. Nützlich zur Erkennung von Spitzenpreiszeiträumen, die vermieden werden sollten. Gibt das teuerste Fenster mit Start-/Endzeiten und Preisstatistiken zurück.",
       "sections": {
         "search_range": {
@@ -6106,7 +6143,7 @@
       }
     },
     "find_cheapest_hours": {
-      "name": "Günstigste Stunden finden (Experimentell)",
+      "name": "Günstigste Stunden finden",
       "description": "Findet die günstigsten Intervalle für eine bestimmte Gesamtdauer, nicht unbedingt zusammenhängend. Gedacht für flexible Lasten: Batterieladung, E-Auto, Warmwasserspeicher. Gibt einen Zeitplan mit Intervallen gruppiert in zusammenhängende Segmente zurück.",
       "sections": {
         "search_range": {
@@ -6234,7 +6271,7 @@
       }
     },
     "find_most_expensive_hours": {
-      "name": "Teuerste Stunden finden (Experimentell)",
+      "name": "Teuerste Stunden finden",
       "description": "Findet die teuersten Intervalle für eine bestimmte Gesamtdauer, nicht unbedingt zusammenhängend. Nützlich zur Erkennung von Spitzenpreiszeiträumen, die vermieden werden sollten. Gibt einen Zeitplan mit Intervallen gruppiert in zusammenhängende Segmente zurück.",
       "sections": {
         "search_range": {
@@ -6362,7 +6399,7 @@
       }
     },
     "find_cheapest_schedule": {
-      "name": "Günstigstes Programm planen (Experimentell)",
+      "name": "Günstigstes Programm planen",
       "description": "Plant mehrere Geräte optimal ohne Zeitüberschneidung. Jede Aufgabe erhält das günstigste verfügbare zusammenhängende Zeitfenster.",
       "sections": {
         "search_range": {

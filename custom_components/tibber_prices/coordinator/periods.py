@@ -5,8 +5,6 @@ This module handles all period calculation including level filtering,
 gap tolerance, and coordination of the period_handlers calculation functions.
 """
 
-from __future__ import annotations
-
 from datetime import date, timedelta
 import logging
 from typing import TYPE_CHECKING, Any
@@ -16,6 +14,7 @@ from custom_components.tibber_prices import const as _const
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
     from homeassistant.config_entries import ConfigEntry
 
 from .helpers import get_intervals_for_day_offsets
@@ -31,12 +30,12 @@ class TibberPricesPeriodCalculator:
     def __init__(
         self,
         config_entry: ConfigEntry,
-        log_prefix: str,
+        log: TibberPricesLogAdapter,
         get_config_override_fn: Callable[[str, str], Any | None] | None = None,
     ) -> None:
         """Initialize the period calculator."""
         self.config_entry = config_entry
-        self._log_prefix = log_prefix
+        self._log = log.for_logger(_LOGGER)
         # Replaced by the coordinator with a fresh (possibly time-shifted) service
         # each update cycle; the default keeps the calculator usable standalone.
         self.time: TibberPricesTimeService = TibberPricesTimeService()
@@ -89,7 +88,7 @@ class TibberPricesPeriodCalculator:
         try:
             normalized = float(value)
         except TypeError, ValueError:
-            self._log("warning", "Invalid numeric option %s=%r, using default %s", option_name, value, default)
+            self._log.warning("Invalid numeric option %s=%r, using default %s", option_name, value, default)
             normalized = float(default)
 
         if absolute:
@@ -109,12 +108,11 @@ class TibberPricesPeriodCalculator:
         try:
             normalized = int(value)
         except TypeError, ValueError:
-            self._log("warning", "Invalid integer option %s=%r, using default %s", option_name, value, default)
+            self._log.warning("Invalid integer option %s=%r, using default %s", option_name, value, default)
             return default
 
         if minimum is not None and normalized < minimum:
-            self._log(
-                "warning",
+            self._log.warning(
                 "Out-of-range integer option %s=%r, using default %s",
                 option_name,
                 value,
@@ -124,10 +122,10 @@ class TibberPricesPeriodCalculator:
 
         return normalized
 
-    def _log(self, level: str, message: str, *args: object, **kwargs: object) -> None:
-        """Log with calculator-specific prefix."""
-        prefixed_message = f"{self._log_prefix} {message}"
-        getattr(_LOGGER, level)(prefixed_message, *args, **kwargs)
+    @property
+    def has_cached_periods(self) -> bool:
+        """Return True if a period calculation result is cached."""
+        return self._cached_periods is not None
 
     def invalidate_config_cache(self) -> None:
         """Invalidate config cache when options change."""
@@ -136,7 +134,7 @@ class TibberPricesPeriodCalculator:
         # Also invalidate period calculation cache when config changes
         self._cached_periods = None
         self._last_periods_hash = None
-        self._log("debug", "Period config cache and calculation cache invalidated")
+        self._log.debug("Period config cache and calculation cache invalidated")
 
     def _compute_periods_hash(self, price_info: list[dict[str, Any]]) -> str:
         """
@@ -580,8 +578,7 @@ class TibberPricesPeriodCalculator:
         # Periods shorter than _const.MIN_INTERVALS_FOR_GAP_TOLERANCE (1.5h) use strict filtering
         if interval_count < _const.MIN_INTERVALS_FOR_GAP_TOLERANCE:
             period_type = "peak" if reverse_sort else "best"
-            self._log(
-                "debug",
+            self._log.debug(
                 "Using strict filtering for short %s period (%d intervals < %d min required for gap tolerance)",
                 period_type,
                 interval_count,
@@ -833,10 +830,10 @@ class TibberPricesPeriodCalculator:
         # Check if we can use cached periods
         current_hash = self._compute_periods_hash(price_info)
         if self._cached_periods is not None and self._last_periods_hash == current_hash:
-            self._log("debug", "Using cached period calculation results (hash match)")
+            self._log.debug("Using cached period calculation results (hash match)")
             return self._cached_periods
 
-        self._log("debug", "Calculating periods (cache miss or hash mismatch)")
+        self._log.debug("Calculating periods (cache miss or hash mismatch)")
 
         # Get all intervals at once (day before yesterday + yesterday + today + tomorrow)
         # CRITICAL: 4 days ensure stable historical period calculations

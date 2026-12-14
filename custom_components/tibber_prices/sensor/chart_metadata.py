@@ -1,71 +1,22 @@
 """Chart metadata export functionality for Tibber Prices sensors."""
 
-from __future__ import annotations
+from typing import TYPE_CHECKING, Any
 
-from typing import TYPE_CHECKING
-
-from custom_components.tibber_prices.const import (
-    CONF_CURRENCY_DISPLAY_MODE,
-    DATA_CHART_METADATA_CONFIG,
-    DISPLAY_MODE_SUBUNIT,
-    DOMAIN,
-)
+from custom_components.tibber_prices.const import CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_SUBUNIT
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
-    from homeassistant.core import HomeAssistant
 
 
-async def call_chartdata_service_for_metadata_async(
-    hass: HomeAssistant,
-    coordinator: TibberPricesDataUpdateCoordinator,
-    config_entry: TibberPricesConfigEntry,
-) -> tuple[dict | None, str | None]:
-    """
-    Call get_chartdata service with configuration from configuration.yaml for metadata (async).
-
-    Returns:
-        Tuple of (response, error_message).
-        If successful: (response_dict, None)
-        If failed: (None, error_string)
-
-    """
-    # Get configuration from hass.data (loaded from configuration.yaml)
-    domain_data = hass.data.get(DOMAIN, {})
-    chart_metadata_config = domain_data.get(DATA_CHART_METADATA_CONFIG, {})
-
-    # Use chart_metadata_config directly (already a dict from async_setup)
-    service_params = dict(chart_metadata_config) if chart_metadata_config else {}
-
-    # Add required entry_id parameter
-    service_params["entry_id"] = config_entry.entry_id
-
-    # Force metadata to "only" - this sensor ONLY provides metadata
-    service_params["metadata"] = "only"
-
-    # Use user's display unit preference from config_entry
-    # This ensures chart_metadata yaxis values match the user's configured currency display mode
-    if "subunit_currency" not in service_params:
-        display_mode = config_entry.options.get(CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_SUBUNIT)
-        service_params["subunit_currency"] = display_mode == DISPLAY_MODE_SUBUNIT
-
-    # Call get_chartdata service using official HA service system
-    try:
-        response = await hass.services.async_call(
-            DOMAIN,
-            "get_chartdata",
-            service_params,
-            blocking=True,
-            return_response=True,
-        )
-    except Exception as ex:
-        coordinator.logger.exception("Chart metadata service call failed")
-        return None, str(ex)
-    else:
-        return response, None
+def chart_metadata_params(config_entry: TibberPricesConfigEntry) -> dict[str, Any]:
+    """Return the get_chartdata parameters of the chart_metadata sensor: metadata only, in the display unit."""
+    display_mode = config_entry.options.get(CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_SUBUNIT)
+    return {
+        "metadata": "only",
+        "subunit_currency": display_mode == DISPLAY_MODE_SUBUNIT,
+    }
 
 
 def get_chart_metadata_state(

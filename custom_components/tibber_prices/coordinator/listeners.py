@@ -1,7 +1,5 @@
 """Listener management and scheduling for the coordinator."""
 
-from __future__ import annotations
-
 import logging
 from typing import TYPE_CHECKING
 
@@ -14,6 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
+    from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
     from homeassistant.core import HomeAssistant
 
     from .time_service import TibberPricesTimeService
@@ -27,10 +26,10 @@ _LOGGER = logging.getLogger(__name__)
 class TibberPricesListenerManager:
     """Manages listeners and scheduling for coordinator updates."""
 
-    def __init__(self, hass: HomeAssistant, log_prefix: str) -> None:
+    def __init__(self, hass: HomeAssistant, log: TibberPricesLogAdapter) -> None:
         """Initialize the listener manager."""
         self.hass = hass
-        self._log_prefix = log_prefix
+        self._log = log.for_logger(_LOGGER)
 
         # Listener lists
         self._time_sensitive_listeners: list[TimeServiceCallback] = []
@@ -42,11 +41,6 @@ class TibberPricesListenerManager:
 
         # Midnight turnover tracking
         self._last_midnight_check: datetime | None = None
-
-    def _log(self, level: str, message: str, *args: object, **kwargs: object) -> None:
-        """Log with coordinator-specific prefix."""
-        prefixed_message = f"{self._log_prefix} {message}"
-        getattr(_LOGGER, level)(prefixed_message, *args, **kwargs)
 
     @callback
     def async_add_time_sensitive_listener(self, update_callback: TimeServiceCallback) -> CALLBACK_TYPE:
@@ -81,8 +75,7 @@ class TibberPricesListenerManager:
         for update_callback in self._time_sensitive_listeners:
             update_callback(time_service)
 
-        self._log(
-            "debug",
+        self._log.debug(
             "Updated %d time-sensitive entities at quarter-hour boundary",
             len(self._time_sensitive_listeners),
         )
@@ -120,8 +113,7 @@ class TibberPricesListenerManager:
         for update_callback in self._minute_update_listeners:
             update_callback(time_service)
 
-        self._log(
-            "debug",
+        self._log.debug(
             "Updated %d timing entities (30-second update)",
             len(self._minute_update_listeners),
         )
@@ -147,8 +139,7 @@ class TibberPricesListenerManager:
             second=0,  # Trigger at :00, :15, :30, :45 exactly (HA handles scheduling tolerance)
         )
 
-        self._log(
-            "debug",
+        self._log.debug(
             "Scheduled quarter-hour refresh for boundaries: %s (second=0)",
             QUARTER_HOUR_BOUNDARIES,
         )
@@ -167,7 +158,7 @@ class TibberPricesListenerManager:
         Home Assistant may introduce small scheduling delays (jitter), which are
         corrected using _BOUNDARY_TOLERANCE_SECONDS in time_service.py.
 
-        Runs independently of Timer #1 (API polling), which operates at random offsets.
+        Runs independently of Timer #1 (API polling), which runs at installation-specific offsets.
         """
         # Cancel any existing timer
         if self._minute_timer_cancel:
@@ -183,8 +174,7 @@ class TibberPricesListenerManager:
             second=[0, 30],  # Trigger at :XX:00 and :XX:30
         )
 
-        self._log(
-            "debug",
+        self._log.debug(
             "Scheduled 30-second refresh for timing sensors (second=[0, 30])",
         )
 
@@ -210,8 +200,7 @@ class TibberPricesListenerManager:
 
         # Check if we've crossed into a new day
         if current_date > last_check_date:
-            self._log(
-                "debug",
+            self._log.debug(
                 "Midnight crossed: last_check=%s, current=%s",
                 last_check_date,
                 current_date,

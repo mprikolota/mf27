@@ -7,6 +7,9 @@
         "data": {
           "account_choice": "Konto"
         },
+        "data_description": {
+          "account_choice": "Legg til et hjem fra en Tibber-konto som allerede er satt opp, eller skriv inn et token for en annen konto."
+        },
         "submit": "Fortsett →"
       },
       "new_token": {
@@ -15,12 +18,18 @@
         "data": {
           "access_token": "API-tilgangstoken"
         },
+        "data_description": {
+          "access_token": "Ditt personlige tilgangstoken fra Tibbers utviklerside som er lenket ovenfor."
+        },
         "submit": "Valider token"
       },
       "user": {
         "description": "Sett opp Tibber Prices & Planning.\n\nFor å generere et API-tilgangstoken, besøk [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API-tilgangstoken"
+        },
+        "data_description": {
+          "access_token": "Ditt personlige tilgangstoken fra Tibbers utviklerside som er lenket ovenfor."
         },
         "submit": "Valider token"
       },
@@ -29,6 +38,9 @@
         "data": {
           "home_id": "Hjem"
         },
+        "data_description": {
+          "home_id": "Hjemmet som denne oppføringen viser prisene for. For et annet hjem legger du til integrasjonen på nytt."
+        },
         "title": "Velg et hjem",
         "submit": "Velg hjem"
       },
@@ -36,6 +48,9 @@
         "description": "Velg et hjem for å hente prisinformasjon og vurderinger.",
         "data": {
           "home_id": "Hjem-ID"
+        },
+        "data_description": {
+          "home_id": "Hjemmet som denne oppføringen viser prisene for. For et annet hjem legger du til integrasjonen på nytt."
         },
         "title": "Velg et hjem",
         "submit": "Velg hjem"
@@ -46,16 +61,21 @@
         "data": {
           "access_token": "API-tilgangstoken"
         },
+        "data_description": {
+          "access_token": "Et nytt personlig tilgangstoken fra Tibbers utviklerside som er lenket ovenfor. Hjemmene, entitetene og innstillingene dine forblir som de er."
+        },
         "submit": "Oppdater token"
       }
     },
     "error": {
       "auth": "Tibber-tilgangstokenet er ugyldig.",
       "connection": "Kunne ikke koble til Tibber. Vennligst sjekk internettforbindelsen din.",
+      "rate_limited": "Tibber begrenser antall forespørsler akkurat nå. Tilkoblingen din fungerer; vent noen minutter og prøv igjen.",
+      "service_error": "Tibber ble nådd, men svarte med en feil. Dette er som regel et midlertidig problem hos Tibber; prøv igjen om noen minutter.",
       "unknown": "Uventet feil",
       "cannot_connect": "Kunne ikke koble til",
       "invalid_access_token": "Ugyldig tilgangstoken",
-      "missing_homes": "Det nye tilgangstokenet har ikke tilgang til alle konfigurerte hjem. Vennligst bruk et tilgangstoken som har tilgang til de samme Tibber-hjemmene.",
+      "missing_homes": "Det nye tilgangstokenet har ikke tilgang til dette hjemmet. Bruk et tilgangstoken fra Tibber-kontoen hjemmet tilhører.",
       "home_already_configured": "Dette hjemmet er allerede konfigurert i en annen oppføring. Hvert hjem kan kun konfigureres én gang.",
       "no_active_subscription": "Dette hjemmet har ikke en aktiv Tibber-kontrakt. Bare hjem med aktive strømkontrakter kan legges til Home Assistant.",
       "subscription_expired": "Tibber-kontrakten for dette hjemmet har utløpt. Bare hjem med aktive eller fremtidige strømkontrakter kan legges til Home Assistant.",
@@ -85,7 +105,9 @@
     "override_field_label_peak_price_min_distance_from_avg": "Minimumsavstand",
     "override_field_label_enable_min_periods_peak": "Oppnå minimum antall",
     "override_field_label_min_periods_peak": "Minimumperioder",
-    "override_field_label_relaxation_attempts_peak": "Avslapningsforsøk"
+    "override_field_label_relaxation_attempts_peak": "Avslapningsforsøk",
+    "chart_data_export_status_enabled": "✅ **Status: Sensoren er aktivert**\n\nSensoren **Diagramdataeksport** er aktiv og gir dataene sine som attributter. Som standard eksporterer den i dag og i morgen i 15-minuttersintervaller, bare priser.\n\n**Andre data:** kall handlingen `tibber_prices.get_chartdata`, som tar alle parametere ved hvert kall. `chart_export`-blokken i `configuration.yaml` er avviklet.",
+    "chart_data_export_status_disabled": "❌ **Status: Sensoren er deaktivert**\n\n**Aktiver sensoren:**\n\n1. Åpne **Innstillinger > Enheter og tjenester > Tibber Prices & Planning**\n2. Velg hjemmet ditt og finn **Diagramdataeksport** i diagnosedelen\n3. Aktiver sensoren"
   },
   "config_subentries": {
     "time_travel": {
@@ -93,13 +115,15 @@
       "initiate_flow": {
         "user": "Opprett tidsreisevisning"
       },
-      "title": "Opprett tidsreisevisning",
       "step": {
         "user": {
           "title": "Velg forskyvningsmodus",
           "description": "Hvordan skal denne tidsreisevisningen velge datoen sin?\n\n**Et antall dager tilbake** forskyver med et fast antall dager.\n\n**Samme dato i et tidligere år** sammenligner like dager på tvers av år.",
           "data": {
             "virtual_time_offset_mode": "Forskyvningsmodus"
+          },
+          "data_description": {
+            "virtual_time_offset_mode": "Et fast antall dager tilbake, eller samme dato i et tidligere år."
           }
         },
         "offset": {
@@ -237,7 +261,7 @@
             "data_description": {
               "best_price_min_period_length": "Minimum varighet for at en periode skal regnes som 'beste pris'. Lengre perioder er mer praktiske for å kjøre apparater som oppvaskmaskiner eller varmepumper. Beste pris-perioder krever minimum 60 minutter (sammenlignet med 30 minutter for topppris-advarsler) fordi de skal gi meningsfulle tidsvinduer for forbruksplanlegging, ikke bare kortvarige muligheter.",
               "best_price_max_level": "Vis kun beste pris-perioder hvis de inneholder intervaller med prisnivåer ≤ valgt verdi. For eksempel: å velge '**Billig**' betyr at perioden må ha minst étt '**Veldig billig**' eller '**Billig**' intervall. Dette sikrer at 'beste pris'-perioder ikke bare er relativt billige for dagen, men faktisk billige i absolutte tall. Velg '**Alle**' for å vise beste priser uavhengig av deres absolutte prisnivå.",
-              "best_price_max_level_gap_count": "Maksimalt antall påfølgende intervaller som kan avvike med nøyaktig étt nivåtrinn fra det nødvendige nivået. For eksempel: med '**Billig**' filter og gapantall 1, aksepteres sekvensen '**Billig**, **Billig**, **Normal**, **Billig**' (**Normal** er étt trinn over **Billig**). Dette forhindrer at perioder blir delt opp av tilfeldige nivåavvik. **Merk:** Gaptoleranse krever perioder ≥90 minutter (6 intervaller) for å oppdage avvik effektivt. Standard: 0 (streng filtrering, ingen toleranse)."
+              "best_price_max_level_gap_count": "Maksimalt antall påfølgende intervaller som kan avvike med nøyaktig étt nivåtrinn fra det nødvendige nivået. For eksempel: med '**Billig**' filter og gapantall 1, aksepteres sekvensen '**Billig**, **Billig**, **Normal**, **Billig**' (**Normal** er étt trinn over **Billig**). Dette forhindrer at perioder blir delt opp av tilfeldige nivåavvik. **Merk:** For nivåavvik krever gaptoleranse perioder ≥90 minutter (6 intervaller) for å oppdage avvik effektivt. Samme toleranse bygger også bro over intervaller høyst 3 % utenfor den innstilte fleksibiliteten som fortsatt holder minsteavstanden til dagsgjennomsnittet, med eller uten nivåfilter. Standard: 1."
             }
           },
           "flexibility_settings": {
@@ -302,7 +326,7 @@
             "data_description": {
               "peak_price_min_period_length": "Minimum varighet for at en periode skal regnes som 'topppris'. Topppris-advarsler er tillatt for kortere perioder (minimum 30 minutter sammenlignet med 60 minutter for beste pris) fordi korte dyre topper er verdt å advare om, selv om de er for korte for forbruksplanlegging.",
               "peak_price_min_level": "Vis kun topprisperioder hvis de inneholder intervaller med prisnivåer ≥ valgt verdi. For eksempel: å velge '**Dyr**' betyr at perioden må ha minst étt '**Dyr**' eller '**Veldig dyr**' intervall. Dette sikrer at 'topppris'-perioder ikke bare er relativt dyre for dagen, men faktisk dyre i absolutte tall. Velg '**Alle**' for å vise topppriser uavhengig av deres absolutte prisnivå.",
-              "peak_price_max_level_gap_count": "Maksimalt antall påfølgende intervaller som kan avvike med nøyaktig étt nivåtrinn fra det nødvendige nivået. For eksempel: med '**Dyr**' filter og gapantall 1, aksepteres sekvensen '**Dyr**, **Dyr**, **Normal**, **Dyr**' (**Normal** er étt trinn under **Dyr**). Dette forhindrer at perioder blir delt opp av tilfeldige nivåavvik. **Merk:** Gaptoleranse krever perioder ≥90 minutter (6 intervaller) for å oppdage avvik effektivt. Standard: 0 (streng filtrering, ingen toleranse)."
+              "peak_price_max_level_gap_count": "Maksimalt antall påfølgende intervaller som kan avvike med nøyaktig étt nivåtrinn fra det nødvendige nivået. For eksempel: med '**Dyr**' filter og gapantall 1, aksepteres sekvensen '**Dyr**, **Dyr**, **Normal**, **Dyr**' (**Normal** er étt trinn under **Dyr**). Dette forhindrer at perioder blir delt opp av tilfeldige nivåavvik. **Merk:** For nivåavvik krever gaptoleranse perioder ≥90 minutter (6 intervaller) for å oppdage avvik effektivt. Samme toleranse bygger også bro over intervaller høyst 3 % utenfor den innstilte fleksibiliteten som fortsatt holder minsteavstanden til dagsgjennomsnittet, med eller uten nivåfilter. Standard: 1."
             }
           },
           "flexibility_settings": {
@@ -400,6 +424,9 @@
         "description": "⚠️ **Advarsel:** Dette vil tilbakestille **ALLE** innstillinger til fabrikkstandard.\n\n**Hva vil bli tilbakestilt:**\n• Alle prisvurderingsterskler\n• Alle volatilitetsterskler\n• Alle pristrendterskler\n• Alle innstillinger for beste prisperiode\n• Alle innstillinger for toppprisperiode\n• Visningsinnstillinger\n• Generelle innstillinger\n\n**Hva vil IKKE bli tilbakestilt:**\n• Ditt Tibber API-token\n• Valgt hjem\n• Valuta\n\n**💡 Tips:** Dette er nyttig hvis du vil starte på nytt etter å ha eksperimentert med innstillinger.",
         "data": {
           "confirm_reset": "Ja, tilbakestill alt til standard"
+        },
+        "data_description": {
+          "confirm_reset": "La feltet stå tomt for å avbryte uten å endre noe."
         },
         "submit": "Tilbakestill nå"
       }
@@ -5442,6 +5469,10 @@
           }
         }
       }
+    },
+    "deprecated_yaml_chart_export": {
+      "title": "chart_export-konfigurasjonen i configuration.yaml forsvinner",
+      "description": "configuration.yaml har en `chart_export`-blokk under `tibber_prices`. Den virker fortsatt, men en fremtidig versjon slutter å lese den.\n\nDu får de samme dataene ved å kalle handlingen `tibber_prices.get_chartdata` med de samme parameterne, for eksempel fra en malsensor eller et kort som støtter handlinger. Den tar parameterne ved hvert kall, så endringer krever ingen omstart.\n\nNår du har byttet, fjerner du `chart_export`-blokken og starter Home Assistant på nytt. Da forsvinner dette varselet."
     }
   },
   "exceptions": {
@@ -5451,8 +5482,17 @@
     "multiple_entries_no_entry_id": {
       "message": "Flere Tibber Prices oppføringer funnet. Vennligst angi 'entry_id' for å velge hvilken oppføring som skal brukes."
     },
-    "invalid_entry_id": {
-      "message": "Ugyldig eller utilgjengelig konfigurasjonsoppføring. Vennligst sjekk oppførings-ID-en og sørg for at integrasjonen er lastet."
+    "entry_missing_home_id": {
+      "message": "«{title}» har ikke noe Tibber-hjem tilordnet. Slett denne oppføringen og legg til hjemmet på nytt."
+    },
+    "missing_access_token": {
+      "message": "«{title}» har ikke noe Tibber-tilgangstoken. Skriv inn tokenet ditt på nytt for å fortsette."
+    },
+    "invalid_access_token": {
+      "message": "Tibber godtar ikke lenger tilgangstokenet. Skriv inn et nytt token for å fortsette."
+    },
+    "api_request_failed": {
+      "message": "Forespørselen til Tibber mislyktes: {error}"
     },
     "missing_home_id": {
       "message": "Hjemme-ID ikke funnet i konfigurasjonsoppføringen. Vennligst rekonfigurer integrasjonen."
@@ -5465,9 +5505,6 @@
     },
     "end_before_start": {
       "message": "Sluttidspunktet ({search_end}) må være etter starttidspunktet ({search_start}). Sjekk tid-parameterne og eventuelle day-offsets."
-    },
-    "price_fetch_failed": {
-      "message": "Kunne ikke hente prisdata for det forespurte søkeområdet."
     },
     "invalid_search_scope": {
       "message": "Ugyldig søkeområde. Gyldige verdier er: today, tomorrow, remaining_today, next_24h, next_48h."
@@ -5599,7 +5636,7 @@
   "services": {
     "get_price": {
       "name": "Hent prisdata",
-      "description": "Hent prisdata for et spesifikt tidsrom med automatisk ruting. Utviklings- og testtjeneste for price_info_for_range API-funksjonen. Bruker automatisk PRICE_INFO, PRICE_INFO_RANGE eller begge basert på tidsromgrensen.",
+      "description": "Hent prisdata for et spesifikt tidsrom med automatisk ruting. Tjeneste for utvikling og testing. Bruker automatisk PRICE_INFO, PRICE_INFO_RANGE eller begge basert på tidsromgrensen.",
       "fields": {
         "entry_id": {
           "name": "Oppførings-ID",
@@ -5621,7 +5658,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "Hent ApexCharts-kort YAML",
-      "description": "⚠️ VIKTIG: Denne tjenesten genererer en GRUNNLEGGENDE EKSEMPEL-konfigurasjon for ApexCharts-kort som et utgangspunkt. Det er IKKE en komplett løsning for alle ApexCharts-funksjoner. Denne integrasjonen er primært en DATALEVERANDØR. Den genererte YAML-en demonstrerer hvordan du bruker `get_chartdata`-tjenesten for å hente prisdata. På grunn av den segmenterte naturen til våre data (forskjellige tidsperioder per serie) og bruken av Home Assistants service-API i stedet for entitetsattributter, er mange avanserte ApexCharts-funksjoner (som in_header, visse transformasjoner) ikke kompatible eller krever manuell tilpasning. Du er velkommen til å tilpasse den genererte YAML for dine spesifikke behov, men vær oppmerksom på at omfattende ApexCharts-konfigurasjonsstøtte er utenfor rammen av denne integrasjonen. Bidrag fra fellesskapet med forbedrede konfigurasjoner er alltid velkomne - hvis du finner en bedre oppsett som fungerer, vennligst del det slik at alle kan dra nytte av det! For direkte datatilgang for å bygge dine egne diagrammer, bruk `get_chartdata`-tjenesten i stedet.",
+      "description": "ApexCharts Card vedlikeholdes ikke lenger. For nye dashbord, bruk integrasjonens eget diagramkort (`get_dashboard_yaml` lager en visning med det); denne handlingen blir værende for eksisterende ApexCharts-oppsett. ⚠️ VIKTIG: Denne tjenesten genererer en GRUNNLEGGENDE EKSEMPEL-konfigurasjon for ApexCharts-kort som et utgangspunkt. Det er IKKE en komplett løsning for alle ApexCharts-funksjoner. Denne integrasjonen er primært en DATALEVERANDØR. Den genererte YAML-en demonstrerer hvordan du bruker `get_chartdata`-tjenesten for å hente prisdata. På grunn av den segmenterte naturen til våre data (forskjellige tidsperioder per serie) og bruken av Home Assistants service-API i stedet for entitetsattributter, er mange avanserte ApexCharts-funksjoner (som in_header, visse transformasjoner) ikke kompatible eller krever manuell tilpasning. Du er velkommen til å tilpasse den genererte YAML for dine spesifikke behov, men vær oppmerksom på at omfattende ApexCharts-konfigurasjonsstøtte er utenfor rammen av denne integrasjonen. Bidrag fra fellesskapet med forbedrede konfigurasjoner er alltid velkomne - hvis du finner en bedre oppsett som fungerer, vennligst del det slik at alle kan dra nytte av det! For direkte datatilgang for å bygge dine egne diagrammer, bruk `get_chartdata`-tjenesten i stedet.",
       "fields": {
         "entry_id": {
           "name": "Oppførings-ID",
@@ -5663,7 +5700,7 @@
     },
     "get_dashboard_yaml": {
       "name": "Hent dashbord-YAML",
-      "description": "Gir en dashbordvisning for ett hjem som et utgangspunkt: prisvurderingen for nå, diagrammer og dagsforløpet med tider på døgnet, i dag og i morgen. Kopier svaret under `views:` inn i rå konfigurasjonsredigering for et av dashbordene dine, og tilpass det deretter. Ingenting skrives til noe dashbord, og senere oppdateringer endrer ikke kopien. Diagrammene tegnes som standard av integrasjonens eget diagramkort, uten at noe må installeres. Med ApexCharts som diagramkort bruker de ApexCharts Card, Config Template Card og TabDeck Card fra Marketplace eller HACS; uten dem viser svaret et hint i stedet for diagrammene og bare den første fanen i hver fanegruppe.",
+      "description": "Gir en dashbordvisning for ett hjem som et utgangspunkt: prisvurderingen for nå, diagrammer og dagsforløpet med tider på døgnet, i dag og i morgen. Kopier svaret under `views:` inn i rå konfigurasjonsredigering for et av dashbordene dine, og tilpass det deretter. Ingenting skrives til noe dashbord, og senere oppdateringer endrer ikke kopien. Diagrammene tegnes som standard av integrasjonens eget diagramkort, uten at noe må installeres. Med ApexCharts som diagramkort bruker de ApexCharts Card, Config Template Card og TabDeck Card fra Marketplace; uten dem viser svaret et hint i stedet for diagrammene og bare den første fanen i hver fanegruppe.",
       "fields": {
         "entry_id": {
           "name": "Oppførings-ID",
@@ -5683,7 +5720,7 @@
         },
         "chart_card": {
           "name": "Diagramkort",
-          "description": "Hva som tegner diagrammene: integrasjonens eget diagramkort (standard: ingenting å installere, en markør over kurven viser hver pris) eller ApexCharts-diagrammer i faner (ApexCharts Card, Config Template Card og TabDeck Card fra Marketplace eller HACS)."
+          "description": "Hva som tegner diagrammene: integrasjonens eget diagramkort (standard: ingenting å installere, en markør over kurven viser hver pris) eller ApexCharts-diagrammer i faner (ApexCharts Card, Config Template Card og TabDeck Card fra Marketplace). ApexCharts Card vedlikeholdes ikke lenger, så velg det bare for eksisterende oppsett."
         },
         "language": {
           "name": "Språk",
@@ -5693,7 +5730,7 @@
     },
     "get_chartdata": {
       "name": "Hent diagramdata",
-      "description": "Returnerer prisdata i et enkelt diagramvennlig format kompatibelt med Tibber Core-integrasjonens utdatastruktur. Perfekt for bruk med populære diagramkort som ha-price-timeline-card, ApexCharts Card, Plotly Graph Card, Mini Graph Card eller den innebygde History Graph Card. Feltnavn og datastruktur kan tilpasses for å matche diagrammets krav.",
+      "description": "Returnerer prisdata i et enkelt diagramvennlig format kompatibelt med Tibber Core-integrasjonens utdatastruktur. Perfekt for bruk med populære diagramkort som ha-price-timeline-card, Plotly Graph Card, Mini Graph Card eller den innebygde History Graph Card. Feltnavn og datastruktur kan tilpasses for å matche diagrammets krav.",
       "sections": {
         "general": {
           "name": "Generelt",
@@ -5858,7 +5895,7 @@
       }
     },
     "find_cheapest_block": {
-      "name": "Finn billigste blokk (Eksperimentell)",
+      "name": "Finn billigste blokk",
       "description": "Finner det billigste sammenhengende tidsvinduet med en gitt varighet. Designet for apparatplanlegging: oppvaskmaskin, vaskemaskin, tørketrommel osv. Returnerer det billigste vinduet med start-/sluttider og prisstatistikk.",
       "sections": {
         "search_range": {
@@ -5982,7 +6019,7 @@
       }
     },
     "find_most_expensive_block": {
-      "name": "Finn dyreste blokk (Eksperimentell)",
+      "name": "Finn dyreste blokk",
       "description": "Finner det dyreste sammenhengende tidsvinduet med en gitt varighet. Nyttig for å identifisere topprisperioder som bør unngås. Returnerer det dyreste vinduet med start-/sluttider og prisstatistikk.",
       "sections": {
         "search_range": {
@@ -6106,7 +6143,7 @@
       }
     },
     "find_cheapest_hours": {
-      "name": "Finn billigste timer (Eksperimentell)",
+      "name": "Finn billigste timer",
       "description": "Finner de billigste intervallene for en gitt total varighet, ikke nødvendigvis sammenhengende. Designet for fleksible laster: batterilading, elbil, varmtvannsbereder. Returnerer en tidsplan med intervaller gruppert i sammenhengende segmenter.",
       "sections": {
         "search_range": {
@@ -6234,7 +6271,7 @@
       }
     },
     "find_most_expensive_hours": {
-      "name": "Finn dyreste timer (Eksperimentell)",
+      "name": "Finn dyreste timer",
       "description": "Finner de dyreste intervallene for en gitt total varighet, ikke nødvendigvis sammenhengende. Nyttig for å identifisere topprisperioder som bør unngås. Returnerer en tidsplan med intervaller gruppert i sammenhengende segmenter.",
       "sections": {
         "search_range": {
@@ -6362,7 +6399,7 @@
       }
     },
     "find_cheapest_schedule": {
-      "name": "Finn billigste tidsplan (Eksperimentell)",
+      "name": "Finn billigste tidsplan",
       "description": "Planlegger flere apparater optimalt uten tidsoverlapp. Hver oppgave tildeles det billigste tilgjengelige sammenhengende tidsvinduet.",
       "sections": {
         "search_range": {

@@ -6,13 +6,11 @@ When a config entity is enabled, its value takes precedence over the
 options flow setting for period calculations.
 """
 
-from __future__ import annotations
-
 import logging
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.const import get_translation
-from custom_components.tibber_prices.device import build_device_info, entity_unique_id
+from custom_components.tibber_prices.entity import TibberPricesConfigEntity
+from custom_components.tibber_prices.utils.translations import get_translation
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import callback
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -26,7 +24,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class TibberPricesConfigSwitch(RestoreEntity, SwitchEntity):
+class TibberPricesConfigSwitch(TibberPricesConfigEntity, SwitchEntity, RestoreEntity):
     """
     A switch entity for configuring boolean period calculation settings at runtime.
 
@@ -37,7 +35,6 @@ class TibberPricesConfigSwitch(RestoreEntity, SwitchEntity):
     The entity restores its value after Home Assistant restart.
     """
 
-    _attr_has_entity_name = True
     entity_description: TibberPricesSwitchEntityDescription
 
     # Exclude all attributes from recorder history - config entities don't need history
@@ -47,7 +44,6 @@ class TibberPricesConfigSwitch(RestoreEntity, SwitchEntity):
             "long_description",
             "usage_tips",
             "friendly_name",
-            "icon",
         }
     )
 
@@ -58,26 +54,10 @@ class TibberPricesConfigSwitch(RestoreEntity, SwitchEntity):
         subentry: ConfigSubentry | None = None,
     ) -> None:
         """Initialize the config switch entity."""
-        self.coordinator = coordinator
-        self.entity_description = entity_description
-        self.subentry = subentry
-
-        # Set unique ID
-        self._attr_unique_id = entity_unique_id(
-            coordinator.config_entry.unique_id or coordinator.config_entry.entry_id,
-            entity_description.key,
-            subentry,
-        )
+        super().__init__(coordinator, entity_description, subentry)
 
         # Initialize with None - will be set in async_added_to_hass
         self._attr_is_on: bool | None = None
-
-        # Setup device info
-        self._setup_device_info()
-
-    def _setup_device_info(self) -> None:
-        """Set up device information (shared across all platforms - see device.py)."""
-        self._attr_device_info = build_device_info(self.coordinator, self.subentry)
 
     async def async_added_to_hass(self) -> None:
         """Handle entity which was added to Home Assistant."""
@@ -106,7 +86,7 @@ class TibberPricesConfigSwitch(RestoreEntity, SwitchEntity):
 
     @callback
     def async_entity_id_changed(self, old_entity_id: str) -> None:
-        """Accept an in-place rename (HA 2026.11+); see AGENTS.md "async_entity_id_changed"."""
+        """Accept an in-place rename."""
 
     async def async_will_remove_from_hass(self) -> None:
         """Handle entity removal from Home Assistant."""
@@ -166,6 +146,7 @@ class TibberPricesConfigSwitch(RestoreEntity, SwitchEntity):
 
         # Trigger period recalculation (same path as options update)
         await self.coordinator.async_handle_config_override_update()
+        self.async_write_ha_state()
 
         _LOGGER.debug(
             "Updated %s to %s, triggered period recalculation",
@@ -197,4 +178,4 @@ class TibberPricesConfigSwitch(RestoreEntity, SwitchEntity):
     def async_registry_entry_updated(self) -> None:
         """Handle entity registry update (enabled/disabled state change)."""
         # This is called when the entity is enabled/disabled in the UI
-        self.hass.async_create_task(self._sync_override_state())
+        self.coordinator.config_entry.async_create_task(self.hass, self._sync_override_state())

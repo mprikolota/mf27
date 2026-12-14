@@ -1,13 +1,12 @@
 """Attribute builders for binary sensors."""
 
-from __future__ import annotations
-
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.const import get_display_unit_factor
-from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.entity_utils import add_icon_color_attribute
-from custom_components.tibber_prices.sensor.attributes.metadata import _find_current_segment_in_data
+from custom_components.tibber_prices.coordinator.helpers import get_tomorrow_coverage
+from custom_components.tibber_prices.entity_utils import add_description_attributes, add_icon_color_attribute
+from custom_components.tibber_prices.entity_utils.helpers import find_current_segment_in_data
 
 # Constants for price display conversion
 _SUBUNIT_FACTOR = 100  # Conversion factor for subunit currency (ct/øre)
@@ -20,8 +19,6 @@ if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
     from homeassistant.core import HomeAssistant
 
@@ -42,7 +39,7 @@ def get_current_phase_type(coordinator_data: dict, *, time: TibberPricesTimeServ
     """
     if not coordinator_data:
         return None
-    current_index, segments = _find_current_segment_in_data(coordinator_data, time=time)
+    current_index, segments = find_current_segment_in_data(coordinator_data, time=time)
     if current_index is None or segments is None:
         return None
     return segments[current_index].get("type")
@@ -62,7 +59,7 @@ def get_phase_attributes(coordinator_data: dict, *, time: TibberPricesTimeServic
     """
     if not coordinator_data:
         return None
-    current_index, segments = _find_current_segment_in_data(coordinator_data, time=time)
+    current_index, segments = find_current_segment_in_data(coordinator_data, time=time)
     if current_index is None or segments is None:
         return None
 
@@ -98,25 +95,8 @@ def get_tomorrow_data_available_attributes(
     if not coordinator_data:
         return None
 
-    # Use helper to get tomorrow's intervals
-    tomorrow_prices = get_intervals_for_day_offsets(coordinator_data, [1])
-    tomorrow_date = time.get_local_date(offset_days=1)
-    interval_count = len(tomorrow_prices)
-
-    # Get expected intervals for tomorrow (handles DST)
-    expected_intervals = time.get_expected_intervals_for_day(tomorrow_date)
-
-    if interval_count == 0:
-        status = "none"
-    elif interval_count == expected_intervals:
-        status = "full"
-    else:
-        status = "partial"
-
-    return {
-        "intervals_available": interval_count,
-        "data_status": status,
-    }
+    count, status = get_tomorrow_coverage(coordinator_data, time=time)
+    return {"intervals_available": count, "data_status": status}
 
 
 def get_price_intervals_attributes(
@@ -158,9 +138,10 @@ def get_price_intervals_attributes(
     if not period_data:
         return build_no_periods_result(time=time)
 
+    period_metadata = period_data.get("metadata", {})
     period_summaries = period_data.get("periods", [])
     if not period_summaries:
-        return build_no_periods_result(time=time)
+        return build_no_periods_result(time=time, period_metadata=period_metadata)
 
     # Filter periods for today+tomorrow (sensors don't show yesterday's periods)
     # Coordinator cache contains yesterday/today/tomorrow, but sensors only need today+tomorrow
@@ -169,7 +150,7 @@ def get_price_intervals_attributes(
     filtered_periods = [period for period in period_summaries if period.get("end") and period["end"] >= today_start]
 
     if not filtered_periods:
-        return build_no_periods_result(time=time)
+        return build_no_periods_result(time=time, period_metadata=period_metadata)
 
     # Recalculate position metadata after filtering (coordinator stamped values include yesterday)
     # Use shallow copies so coordinator dicts are not mutated
@@ -203,21 +184,20 @@ def get_price_intervals_attributes(
                 current_period = period
                 break
 
-    # Extract calculation metadata for diagnostic attributes
-    period_metadata = period_data.get("metadata", {})
-
     # Build final attributes (use filtered_periods for display)
     return build_final_attributes_simple(
         current_period, filtered_periods, time=time, config_entry=config_entry, period_metadata=period_metadata
     )
 
 
-def build_no_periods_result(*, time: TibberPricesTimeService) -> dict:
+def build_no_periods_result(*, time: TibberPricesTimeService, period_metadata: dict | None = None) -> dict:
     """
     Build result when no periods exist (not filtered, just none available).
 
+    The calculation summary stays, as it explains why a day has no period.
+
     Returns:
-        A dict with empty periods and timestamp.
+        A dict with empty periods, the timestamp and the calculation summary when one is known.
 
     """
     # Calculate timestamp: current time rounded down to last quarter hour
@@ -225,12 +205,15 @@ def build_no_periods_result(*, time: TibberPricesTimeService) -> dict:
     current_minute = (now.minute // 15) * 15
     timestamp = now.replace(minute=current_minute, second=0, microsecond=0)
 
-    return {
+    result: dict = {
         "timestamp": timestamp,
         "start": None,
         "end": None,
-        "periods": [],
     }
+    if period_metadata:
+        add_calculation_summary_attributes(result, period_metadata)
+    result["periods"] = []
+    return result
 
 
 def add_time_attributes(attributes: dict, current_period: dict, timestamp: datetime) -> None:
@@ -375,8 +358,6 @@ def add_period_count_attributes(
         if hasattr(start, "date"):
             period_date = start.date()
         else:
-            from datetime import datetime  # noqa: PLC0415
-
             period_date = datetime.fromisoformat(str(start)).date()
 
         if period_date == today:
@@ -393,19 +374,13 @@ def add_relaxation_attributes(attributes: dict, current_period: dict) -> None:
     """
     Add relaxation information attributes (priority 6).
 
-    Only adds relaxation attributes if the period was actually relaxed.
-    If relaxation_active is False or missing, no attributes are added.
+    Always present: relaxation_active is False for a period found with the original
+    filters, and the level and thresholds are None then.
     """
-    if current_period.get("relaxation_active"):
-        attributes["relaxation_active"] = True
-        if "relaxation_level" in current_period:
-            attributes["relaxation_level"] = current_period["relaxation_level"]
-        if "relaxation_threshold_original_percent" in current_period:
-            attributes["relaxation_threshold_original_percent"] = current_period[
-                "relaxation_threshold_original_percent"
-            ]
-        if "relaxation_threshold_applied_percent" in current_period:
-            attributes["relaxation_threshold_applied_percent"] = current_period["relaxation_threshold_applied_percent"]
+    relaxed = bool(current_period.get("relaxation_active"))
+    attributes["relaxation_active"] = relaxed
+    for key in ("relaxation_level", "relaxation_threshold_original_percent", "relaxation_threshold_applied_percent"):
+        attributes[key] = current_period.get(key) if relaxed else None
 
 
 def add_calculation_summary_attributes(attributes: dict, period_metadata: dict) -> None:
@@ -415,10 +390,10 @@ def add_calculation_summary_attributes(attributes: dict, period_metadata: dict) 
     Provides diagnostic visibility into the period calculation: whether any flat days
     triggered adaptive min_periods, and whether relaxation could not satisfy all days.
 
-    Only adds non-default/interesting values to avoid clutter:
-    - min_periods_configured: always added (useful reference for automations)
-    - flat_days_detected: only when > 0 (explains why fewer periods than configured)
-    - relaxation_incomplete: only when True (diagnostic flag for troubleshooting)
+    All three are present whenever the calculation ran:
+    - min_periods_configured: the configured target
+    - flat_days_detected: days whose target was reduced to 1 for uniform prices, 0 if none
+    - relaxation_incomplete: whether relaxation could not reach the target on some day
 
     """
     relaxation_meta = period_metadata.get("relaxation", {})
@@ -428,12 +403,8 @@ def add_calculation_summary_attributes(attributes: dict, period_metadata: dict) 
     if "min_periods_requested" in relaxation_meta:
         attributes["min_periods_configured"] = relaxation_meta["min_periods_requested"]
 
-    flat_days = relaxation_meta.get("flat_days_detected", 0)
-    if flat_days > 0:
-        attributes["flat_days_detected"] = flat_days
-
-    if relaxation_meta.get("relaxation_incomplete"):
-        attributes["relaxation_incomplete"] = True
+    attributes["flat_days_detected"] = relaxation_meta.get("flat_days_detected", 0)
+    attributes["relaxation_incomplete"] = bool(relaxation_meta.get("relaxation_incomplete"))
 
 
 def _convert_periods_to_display_units(period_summaries: list[dict], factor: int) -> list[dict]:
@@ -500,7 +471,7 @@ def build_final_attributes_simple(
      5. Day context (day_volatility_percent, day_price_min, day_price_max, day_price_span)
      6. Detail information (period_interval_count, period_position, period_count_total, period_count_remaining)
      7. Relaxation information (relaxation_active, relaxation_level, relaxation_threshold_original_percent,
-       relaxation_threshold_applied_percent) - only if current period was relaxed
+       relaxation_threshold_applied_percent)
      8. Calculation summary (min_periods_configured, flat_days_detected,
        relaxation_incomplete) - diagnostic info about the overall calculation
      9. Meta information (periods list)
@@ -548,7 +519,7 @@ def build_final_attributes_simple(
         # 6.5 Per-day period counts (how many cheap/peak periods per day)
         add_period_count_attributes(attributes, period_summaries, time)
 
-        # 7. Relaxation information (only if current period was relaxed)
+        # 7. Relaxation information
         add_relaxation_attributes(attributes, current_period)
 
         # 8. Calculation summary (diagnostic: min_periods_configured, flat_days_detected, etc.)
@@ -621,8 +592,6 @@ def build_sync_extra_state_attributes(
     add_icon_color_attribute(attributes, entity_key, is_on=is_on)
 
     # Add description attributes (always last, via central utility)
-    from ..entity_utils import add_description_attributes  # noqa: PLC0415, TID252
-
     add_description_attributes(
         attributes,
         "binary_sensor",

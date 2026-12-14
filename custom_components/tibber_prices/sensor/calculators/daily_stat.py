@@ -1,7 +1,5 @@
 """Calculator for daily statistics (min/max/avg within calendar day)."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.const import (
@@ -12,8 +10,8 @@ from custom_components.tibber_prices.const import (
     get_display_precision,
 )
 from custom_components.tibber_prices.entity_utils import get_price_value
-from custom_components.tibber_prices.sensor.helpers import aggregate_level_data, aggregate_rating_data
 from custom_components.tibber_prices.utils.average import calculate_median
+from custom_components.tibber_prices.utils.price import aggregate_level_data, aggregate_rating_data
 
 from .base import TibberPricesBaseCalculator
 

@@ -1,7 +1,5 @@
 """Core sensor class for Tibber Prices integration."""
 
-from __future__ import annotations
-
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -13,7 +11,6 @@ from custom_components.tibber_prices.const import (
     DEFAULT_AVERAGE_SENSOR_DISPLAY,
     DEFAULT_PRICE_RATING_THRESHOLD_HIGH,
     DEFAULT_PRICE_RATING_THRESHOLD_LOW,
-    DOMAIN,
     format_price_unit_base,
     get_display_precision,
     get_display_unit_factor,
@@ -21,7 +18,6 @@ from custom_components.tibber_prices.const import (
 )
 from custom_components.tibber_prices.coordinator import MINUTE_UPDATE_ENTITY_KEYS, TIME_SENSITIVE_ENTITY_KEYS
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.device import entity_unique_id
 from custom_components.tibber_prices.entity import TibberPricesEntity
 from custom_components.tibber_prices.entity_utils import add_icon_color_attribute, get_price_value
 from custom_components.tibber_prices.entity_utils.icons import (
@@ -30,7 +26,12 @@ from custom_components.tibber_prices.entity_utils.icons import (
     uses_icons_json,
 )
 from custom_components.tibber_prices.utils.average import calculate_next_n_hours_mean
-from custom_components.tibber_prices.utils.price import calculate_volatility_level
+from custom_components.tibber_prices.utils.price import (
+    aggregate_level_data,
+    aggregate_rating_data,
+    calculate_volatility_level,
+)
+from custom_components.tibber_prices.utils.translations import get_custom_translation
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
@@ -44,7 +45,6 @@ from .attributes import (
 from .calculators import (
     TibberPricesDailyStatCalculator,
     TibberPricesIntervalCalculator,
-    TibberPricesLifecycleCalculator,
     TibberPricesMetadataCalculator,
     TibberPricesRollingHourCalculator,
     TibberPricesTimeTravelCalculator,
@@ -53,14 +53,10 @@ from .calculators import (
     TibberPricesVolatilityCalculator,
     TibberPricesWindow24hCalculator,
 )
-from .chart_data import build_chart_data_attributes, call_chartdata_service_async, get_chart_data_state
-from .chart_metadata import (
-    build_chart_metadata_attributes,
-    call_chartdata_service_for_metadata_async,
-    get_chart_metadata_state,
-)
+from .chart_data import build_chart_data_attributes, build_chart_response, chart_data_params, get_chart_data_state
+from .chart_metadata import build_chart_metadata_attributes, chart_metadata_params, get_chart_metadata_state
 from .definitions import TibberPricesSensorDescription
-from .helpers import aggregate_level_data, aggregate_rating_data, normalize_enum_state
+from .helpers import normalize_enum_state
 from .value_getters import get_value_getter_mapping
 
 if TYPE_CHECKING:
@@ -107,10 +103,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         subentry: ConfigSubentry | None = None,
     ) -> None:
         """Initialize the sensor class."""
-        super().__init__(coordinator, subentry)
-        self.entity_description = entity_description
-        self._attr_unique_id = entity_unique_id(coordinator.config_entry.entry_id, entity_description.key, subentry)
-        self._attr_has_entity_name = True
+        super().__init__(coordinator, entity_description, subentry)
         # Cached data for attributes (e.g., median values)
         self.cached_data: dict[str, Any] = {}
         # Instantiate calculators
@@ -122,7 +115,6 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         self._interval_calculator = TibberPricesIntervalCalculator(coordinator)
         self._timing_calculator = TibberPricesTimingCalculator(coordinator)
         self._trend_calculator = TibberPricesTrendCalculator(coordinator)
-        self._lifecycle_calculator = TibberPricesLifecycleCalculator(coordinator)
         self._time_travel_calculator = TibberPricesTimeTravelCalculator(coordinator)
         self._value_getter: Callable | None = self._get_value_getter()
         self._time_sensitive_remove_listener: Callable | None = None
@@ -214,16 +206,16 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         # For chart_data_export, trigger initial service call as background task
         # (non-blocking to avoid delaying entity setup)
         if self.entity_description.key == "chart_data_export":
-            self.hass.async_create_task(self._refresh_chart_data())
+            self.coordinator.config_entry.async_create_task(self.hass, self._refresh_chart_data())
 
         # For chart_metadata, trigger initial service call as background task
         # (non-blocking to avoid delaying entity setup)
         if self.entity_description.key == "chart_metadata":
-            self.hass.async_create_task(self._refresh_chart_metadata())
+            self.coordinator.config_entry.async_create_task(self.hass, self._refresh_chart_metadata())
 
     @callback
     def async_entity_id_changed(self, old_entity_id: str) -> None:
-        """Accept an in-place rename (HA 2026.11+); see AGENTS.md "async_entity_id_changed"."""
+        """Accept an in-place rename."""
 
     async def async_will_remove_from_hass(self) -> None:
         """When entity will be removed from hass."""
@@ -323,12 +315,12 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         # Refresh chart data when coordinator updates (new price data or user data)
         if self.entity_description.key == "chart_data_export":
             # Schedule async refresh as a task (we're in a callback)
-            self.hass.async_create_task(self._refresh_chart_data())
+            self.coordinator.config_entry.async_create_task(self.hass, self._refresh_chart_data())
 
         # Refresh chart metadata when coordinator updates (new price data or user data)
         if self.entity_description.key == "chart_metadata":
             # Schedule async refresh as a task (we're in a callback)
-            self.hass.async_create_task(self._refresh_chart_metadata())
+            self.coordinator.config_entry.async_create_task(self.hass, self._refresh_chart_metadata())
 
         # Coordinator updates bring new API data — always write to ensure fresh state.
         # Reset _last_written_value so timer-based handlers also write next cycle.
@@ -356,7 +348,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
             timing_calculator=self._timing_calculator,
             volatility_calculator=self._volatility_calculator,
             metadata_calculator=self._metadata_calculator,
-            lifecycle_calculator=self._lifecycle_calculator,
+            get_lifecycle_state=lambda: self.coordinator.lifecycle.state,
             time_travel_calculator=self._time_travel_calculator,
             get_next_avg_n_hours_value=self._get_next_avg_n_hours_value,
             get_data_timestamp=self._get_data_timestamp,
@@ -525,29 +517,11 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         if not self.hass or not level:
             return level
         language = self.hass.config.language or "en"
-        cache_key = f"{DOMAIN}_translations_{language}"
-        translations = self.hass.data.get(cache_key)
-        if (
-            translations
-            and "sensor" in translations
-            and "current_interval_price_rating" in translations["sensor"]
-            and "price_levels" in translations["sensor"]["current_interval_price_rating"]
-            and level in translations["sensor"]["current_interval_price_rating"]["price_levels"]
-        ):
-            return translations["sensor"]["current_interval_price_rating"]["price_levels"][level]
-        # Fallback to English if not found
-        if language != "en":
-            en_cache_key = f"{DOMAIN}_translations_en"
-            en_translations = self.hass.data.get(en_cache_key)
-            if (
-                en_translations
-                and "sensor" in en_translations
-                and "current_interval_price_rating" in en_translations
-                and "price_levels" in en_translations["sensor"]["current_interval_price_rating"]
-                and level in en_translations["sensor"]["current_interval_price_rating"]["price_levels"]
-            ):
-                return en_translations["sensor"]["current_interval_price_rating"]["price_levels"][level]
-        return level
+        translated = get_custom_translation(
+            ["sensor", "current_interval_price_rating", "price_levels", level],
+            language,
+        )
+        return translated if isinstance(translated, str) else level
 
     def _get_next_avg_n_hours_value(self, hours: int) -> float | None:
         """
@@ -897,8 +871,8 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
             ),
         )
 
-        # Fall back to static icon from entity description
-        return icon or self.entity_description.icon
+        # Fall back to the description's fallback icon
+        return icon or self.entity_description.fallback_icon
 
     # Interval price sensors that show individual quarter-hour prices.
     # These get full data precision (subunit→2, base→4) as display default
@@ -1013,7 +987,6 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
                 "last_rating_level": self._interval_calculator.get_last_rating_level(),
                 "data_timestamp": getattr(self, "_data_timestamp", None),
                 "rolling_hour_level": self._get_rolling_hour_level_for_cached_data(key),
-                "lifecycle_calculator": self._lifecycle_calculator,  # For lifecycle sensor attributes
             }
         )
 
@@ -1054,12 +1027,8 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         )
 
     async def _refresh_chart_data(self) -> None:
-        """Refresh chart data by calling get_chartdata service."""
-        response, error = await call_chartdata_service_async(
-            hass=self.hass,
-            coordinator=self.coordinator,
-            config_entry=self.coordinator.config_entry,
-        )
+        """Rebuild the chart data from this sensor's own coordinator."""
+        response, error = build_chart_response(self.coordinator, chart_data_params(self.hass))
         self._chart_data_response = response
         time = self.coordinator.time
         self._chart_data_last_update = time.now()
@@ -1088,12 +1057,8 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         )
 
     async def _refresh_chart_metadata(self) -> None:
-        """Refresh chart metadata by calling get_chartdata service with metadata=only."""
-        response, error = await call_chartdata_service_for_metadata_async(
-            hass=self.hass,
-            coordinator=self.coordinator,
-            config_entry=self.coordinator.config_entry,
-        )
+        """Rebuild the chart metadata from this sensor's own coordinator."""
+        response, error = build_chart_response(self.coordinator, chart_metadata_params(self.coordinator.config_entry))
         self._chart_metadata_response = response
         time = self.coordinator.time
         self._chart_metadata_last_update = time.now()

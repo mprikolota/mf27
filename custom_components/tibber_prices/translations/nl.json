@@ -7,6 +7,9 @@
         "data": {
           "account_choice": "Account"
         },
+        "data_description": {
+          "account_choice": "Voeg een huis toe uit een Tibber-account dat al is ingesteld, of voer een token in voor een ander account."
+        },
         "submit": "Doorgaan →"
       },
       "new_token": {
@@ -15,12 +18,18 @@
         "data": {
           "access_token": "API-toegangstoken"
         },
+        "data_description": {
+          "access_token": "Je persoonlijke toegangstoken van de hierboven gelinkte Tibber-ontwikkelaarspagina."
+        },
         "submit": "Token valideren"
       },
       "user": {
         "description": "Stel Tibber Prices & Planning in.\n\nOm een API-toegangstoken te genereren, bezoek [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API-toegangstoken"
+        },
+        "data_description": {
+          "access_token": "Je persoonlijke toegangstoken van de hierboven gelinkte Tibber-ontwikkelaarspagina."
         },
         "submit": "Token valideren"
       },
@@ -29,6 +38,9 @@
         "data": {
           "home_id": "Huis"
         },
+        "data_description": {
+          "home_id": "Het huis waarvan deze vermelding de prijzen toont. Voor een ander huis voeg je de integratie opnieuw toe."
+        },
         "title": "Kies een huis",
         "submit": "Huis selecteren"
       },
@@ -36,6 +48,9 @@
         "description": "Selecteer een huis om prijsinformatie en beoordelingen op te halen.",
         "data": {
           "home_id": "Huis-ID"
+        },
+        "data_description": {
+          "home_id": "Het huis waarvan deze vermelding de prijzen toont. Voor een ander huis voeg je de integratie opnieuw toe."
         },
         "title": "Kies een huis",
         "submit": "Huis selecteren"
@@ -46,16 +61,21 @@
         "data": {
           "access_token": "API-toegangstoken"
         },
+        "data_description": {
+          "access_token": "Een nieuwe persoonlijke toegangstoken van de hierboven gelinkte Tibber-ontwikkelaarspagina. Je huizen, entiteiten en instellingen blijven zoals ze zijn."
+        },
         "submit": "Token bijwerken"
       }
     },
     "error": {
       "auth": "Het Tibber-toegangstoken is ongeldig.",
       "connection": "Kan geen verbinding maken met Tibber. Controleer je internetverbinding.",
+      "rate_limited": "Tibber beperkt op dit moment het aantal verzoeken. Je verbinding is in orde; wacht een paar minuten en probeer het opnieuw.",
+      "service_error": "Tibber is bereikbaar, maar antwoordde met een fout. Dit is meestal een tijdelijk probleem bij Tibber; probeer het over een paar minuten opnieuw.",
       "unknown": "Onverwachte fout",
       "cannot_connect": "Verbinding mislukt",
       "invalid_access_token": "Ongeldig toegangstoken",
-      "missing_homes": "Het nieuwe toegangstoken heeft geen toegang tot alle geconfigureerde huizen. Gebruik een toegangstoken dat toegang heeft tot dezelfde Tibber-huizen.",
+      "missing_homes": "Het nieuwe toegangstoken heeft geen toegang tot dit huis. Gebruik een toegangstoken van het Tibber-account waar het huis bij hoort.",
       "home_already_configured": "Dit huis is al geconfigureerd in een ander item. Elk huis kan slechts één keer worden geconfigureerd.",
       "no_active_subscription": "Dit huis heeft geen actief Tibber-contract. Alleen huizen met actieve elektriciteitscontracten kunnen worden toegevoegd aan Home Assistant.",
       "subscription_expired": "Het Tibber-contract voor dit huis is verlopen. Alleen huizen met actieve of toekomstige elektriciteitscontracten kunnen worden toegevoegd aan Home Assistant.",
@@ -85,7 +105,9 @@
     "override_field_label_peak_price_min_distance_from_avg": "Minimale afstand",
     "override_field_label_enable_min_periods_peak": "Minimum aantal bereiken",
     "override_field_label_min_periods_peak": "Minimale periodes",
-    "override_field_label_relaxation_attempts_peak": "Ontspanningspogingen"
+    "override_field_label_relaxation_attempts_peak": "Ontspanningspogingen",
+    "chart_data_export_status_enabled": "✅ **Status: sensor is ingeschakeld**\n\nDe sensor **Grafiekdata Export** is actief en levert zijn gegevens als attributen. Standaard exporteert hij vandaag en morgen in intervallen van 15 minuten, alleen prijzen.\n\n**Andere gegevens:** roep de actie `tibber_prices.get_chartdata` aan, die elke parameter per aanroep neemt. Het `chart_export`-blok in `configuration.yaml` is verouderd.",
+    "chart_data_export_status_disabled": "❌ **Status: sensor is uitgeschakeld**\n\n**Sensor inschakelen:**\n\n1. Open **Instellingen > Apparaten & diensten > Tibber Prices & Planning**\n2. Kies je woning en zoek **Grafiekdata Export** in het diagnosegedeelte\n3. Schakel de sensor in"
   },
   "config_subentries": {
     "time_travel": {
@@ -93,13 +115,15 @@
       "initiate_flow": {
         "user": "Tijdreisweergave Aanmaken"
       },
-      "title": "Tijdreisweergave Aanmaken",
       "step": {
         "user": {
           "title": "Kies verschuivingsmodus",
           "description": "Hoe moet deze tijdreis-weergave haar datum bepalen?\n\n**Een aantal dagen geleden** verschuift met een vast aantal dagen.\n\n**Dezelfde datum in een eerder jaar** vergelijkt gelijkwaardige dagen over jaren heen.",
           "data": {
             "virtual_time_offset_mode": "Verschuivingsmodus"
+          },
+          "data_description": {
+            "virtual_time_offset_mode": "Een vast aantal dagen terug, of dezelfde datum in een eerder jaar."
           }
         },
         "offset": {
@@ -237,7 +261,7 @@
             "data_description": {
               "best_price_min_period_length": "Minimale duur voor een periode om als 'beste prijs' te worden beschouwd. Langere periodes zijn praktischer voor apparaten zoals vaatwassers of warmtepompen. Beste prijs periodes vereisen minimaal 60 minuten (versus 30 minuten voor piekprijs waarschuwingen) omdat ze betekenisvolle tijdvensters voor verbruiksplanning moeten bieden, niet alleen korte kansen.",
               "best_price_max_level": "Toon alleen beste prijs periodes als ze intervallen bevatten met prijsniveaus ≤ geselecteerde waarde. Bijvoorbeeld, bij selectie '**Goedkoop**' moet de periode minimaal één '**Zeer goedkoop**' of '**Goedkoop**' interval hebben. Dit zorgt ervoor dat 'beste prijs' periodes niet alleen relatief goedkoop zijn voor de dag, maar daadwerkelijk goedkoop in absolute termen. Selecteer '**Alles**' om beste prijzen te tonen ongeacht hun absolute prijsniveau.",
-              "best_price_max_level_gap_count": "Maximaal aantal opeenvolgende intervallen toegestaan die precies één niveaustap afwijken van het vereiste niveau. Bijvoorbeeld: met '**Goedkoop**' filter en gat telling 1, wordt een reeks '**Goedkoop**, **Goedkoop**, **Normaal**, **Goedkoop**' geaccepteerd (**Normaal** is één stap boven **Goedkoop**). Dit voorkomt dat periodes worden gesplitst door incidentele niveauafwijkingen. **Let op:** Gat tolerantie vereist periodes ≥90 minuten (6 intervallen) om uitschieters effectief te detecteren. Standaard: 0 (strikte filtering, geen tolerantie)."
+              "best_price_max_level_gap_count": "Maximaal aantal opeenvolgende intervallen toegestaan die precies één niveaustap afwijken van het vereiste niveau. Bijvoorbeeld: met '**Goedkoop**' filter en gat telling 1, wordt een reeks '**Goedkoop**, **Goedkoop**, **Normaal**, **Goedkoop**' geaccepteerd (**Normaal** is één stap boven **Goedkoop**). Dit voorkomt dat periodes worden gesplitst door incidentele niveauafwijkingen. **Let op:** Voor niveauafwijkingen vereist gat tolerantie periodes ≥90 minuten (6 intervallen) om uitschieters effectief te detecteren. Dezelfde tolerantie overbrugt ook intervallen maximaal 3 % buiten de ingestelde flexibiliteit die nog de minimale afstand tot het daggemiddelde aanhouden, met of zonder niveaufilter. Standaard: 1."
             }
           },
           "flexibility_settings": {
@@ -302,7 +326,7 @@
             "data_description": {
               "peak_price_min_period_length": "Minimale duur voor een periode om als 'piekprijs' te worden beschouwd. Piekprijs waarschuwingen zijn toegestaan voor kortere periodes (30 minuten minimum vs. 60 minuten voor beste prijs) omdat korte dure pieken de moeite waard zijn om voor te waarschuwen, zelfs als ze te kort zijn voor verbruiksplanning.",
               "peak_price_min_level": "Toon alleen piekprijs periodes als ze intervallen bevatten met prijsniveaus ≥ geselecteerde waarde. Bijvoorbeeld, bij selectie '**Duur**' moet de periode minimaal één '**Duur**' of '**Zeer duur**' interval hebben. Dit zorgt ervoor dat 'piekprijs' periodes niet alleen relatief duur zijn voor de dag, maar daadwerkelijk duur in absolute termen. Selecteer '**Alles**' om piekprijzen te tonen ongeacht hun absolute prijsniveau.",
-              "peak_price_max_level_gap_count": "Maximaal aantal opeenvolgende intervallen toegestaan die precies één niveaustap afwijken van het vereiste niveau. Bijvoorbeeld: met '**Duur**' filter en gat telling 2, wordt een reeks '**Duur**, **Normaal**, **Normaal**, **Duur**' geaccepteerd (**Normaal** is één stap onder **Duur**). Dit voorkomt dat periodes worden gesplitst door incidentele niveauafwijkingen. **Let op:** Gat tolerantie vereist periodes ≥90 minuten (6 intervallen) om uitschieters effectief te detecteren. Standaard: 0 (strikte filtering, geen tolerantie)."
+              "peak_price_max_level_gap_count": "Maximaal aantal opeenvolgende intervallen toegestaan die precies één niveaustap afwijken van het vereiste niveau. Bijvoorbeeld: met '**Duur**' filter en gat telling 2, wordt een reeks '**Duur**, **Normaal**, **Normaal**, **Duur**' geaccepteerd (**Normaal** is één stap onder **Duur**). Dit voorkomt dat periodes worden gesplitst door incidentele niveauafwijkingen. **Let op:** Voor niveauafwijkingen vereist gat tolerantie periodes ≥90 minuten (6 intervallen) om uitschieters effectief te detecteren. Dezelfde tolerantie overbrugt ook intervallen maximaal 3 % buiten de ingestelde flexibiliteit die nog de minimale afstand tot het daggemiddelde aanhouden, met of zonder niveaufilter. Standaard: 1."
             }
           },
           "flexibility_settings": {
@@ -400,6 +424,9 @@
         "description": "⚠️ **Waarschuwing:** Dit zal **ALLE** instellingen naar fabrieksinstellingen terugzetten.\n\n**Wat wordt gereset:**\n• Alle prijsbeoordeling drempelwaarden\n• Alle volatiliteit drempelwaarden\n• Alle prijstrend drempelwaarden\n• Alle beste prijsperiode instellingen\n• Alle piekprijs periode instellingen\n• Weergave-instellingen\n• Algemene instellingen\n\n**Wat wordt NIET gereset:**\n• Je Tibber API-token\n• Geselecteerd huis\n• Valuta\n\n**💡 Tip:** Dit is handig als je opnieuw wilt beginnen na het experimenteren met instellingen.",
         "data": {
           "confirm_reset": "Ja, reset alles naar standaardwaarden"
+        },
+        "data_description": {
+          "confirm_reset": "Laat dit leeg om te annuleren zonder iets te wijzigen."
         },
         "submit": "Nu Resetten"
       }
@@ -5442,6 +5469,10 @@
           }
         }
       }
+    },
+    "deprecated_yaml_chart_export": {
+      "title": "De chart_export-configuratie in configuration.yaml verdwijnt",
+      "description": "Je configuration.yaml bevat onder `tibber_prices` een `chart_export`-blok. Dat werkt voorlopig nog, maar een toekomstige release leest het niet meer.\n\nDezelfde gegevens krijg je door de actie `tibber_prices.get_chartdata` met dezelfde parameters aan te roepen, bijvoorbeeld vanuit een template-sensor of een kaart die acties ondersteunt. De actie neemt de parameters bij elke aanroep, dus een wijziging vraagt geen herstart.\n\nZodra je bent overgestapt, verwijder je het `chart_export`-blok en start je Home Assistant opnieuw. Dan verdwijnt deze melding."
     }
   },
   "exceptions": {
@@ -5451,8 +5482,17 @@
     "multiple_entries_no_entry_id": {
       "message": "Meerdere Tibber Prices items gevonden. Geef 'entry_id' op om het gewenste item te selecteren."
     },
-    "invalid_entry_id": {
-      "message": "Ongeldige of niet-beschikbare configuratie-item. Controleer de item-ID en zorg dat de integratie geladen is."
+    "entry_missing_home_id": {
+      "message": "Aan „{title}” is geen Tibber-huis gekoppeld. Verwijder deze vermelding en voeg het huis opnieuw toe."
+    },
+    "missing_access_token": {
+      "message": "Voor „{title}” is geen Tibber-toegangstoken opgeslagen. Voer je token opnieuw in om verder te gaan."
+    },
+    "invalid_access_token": {
+      "message": "Tibber accepteert de toegangstoken niet meer. Voer een nieuwe token in om verder te gaan."
+    },
+    "api_request_failed": {
+      "message": "Het verzoek aan Tibber is mislukt: {error}"
     },
     "missing_home_id": {
       "message": "Huis-ID niet gevonden in het configuratie-item. Configureer de integratie opnieuw."
@@ -5465,9 +5505,6 @@
     },
     "end_before_start": {
       "message": "Het eindtijdstip ({search_end}) moet na het starttijdstip ({search_start}) liggen. Controleer je tijdparameters en eventuele day-offsets."
-    },
-    "price_fetch_failed": {
-      "message": "Kan geen prijsgegevens ophalen voor het gevraagde zoekbereik."
     },
     "invalid_search_scope": {
       "message": "Ongeldig zoekbereik. Geldige waarden zijn: today, tomorrow, remaining_today, next_24h, next_48h."
@@ -5599,7 +5636,7 @@
   "services": {
     "get_price": {
       "name": "Prijsgegevens Ophalen",
-      "description": "Haal prijsgegevens op voor een specifiek tijdsbereik met automatische routing. Ontwikkelings- en testservice voor de price_info_for_range API-functie. Gebruikt automatisch PRICE_INFO, PRICE_INFO_RANGE of beide op basis van de tijdsbereikgrens.",
+      "description": "Haal prijsgegevens op voor een specifiek tijdsbereik met automatische routing. Service voor ontwikkeling en testen. Gebruikt automatisch PRICE_INFO, PRICE_INFO_RANGE of beide op basis van de tijdsbereikgrens.",
       "fields": {
         "entry_id": {
           "name": "Item-ID",
@@ -5621,7 +5658,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "ApexCharts-kaart YAML ophalen",
-      "description": "⚠️ BELANGRIJK: Deze service genereert een BASALE VOORBEELD-configuratie voor ApexCharts-kaart als startpunt. Het is GEEN complete oplossing voor alle ApexCharts-functies. Deze integratie is primair een GEGEVENSLEVERANCIER. De gegenereerde YAML demonstreert hoe je de `get_chartdata`-service gebruikt om prijsgegevens op te halen. Vanwege de gesegmenteerde aard van onze gegevens (verschillende tijdsperioden per serie) en het gebruik van Home Assistant's service-API in plaats van entiteitsattributen, zijn veel geavanceerde ApexCharts-functies (zoals in_header, bepaalde transformaties) niet compatibel of vereisen handmatige aanpassing. Je bent welkom om de gegenereerde YAML aan te passen voor jouw specifieke behoeften, maar begrijp alsjeblieft dat uitgebreide ApexCharts-configuratieondersteuning buiten het bereik van deze integratie valt. Bijdragen van de gemeenschap met verbeterde configuraties zijn altijd welkom - als je een betere setup vindt die werkt, deel het dan alsjeblieft zodat iedereen ervan kan profiteren! Voor directe gegevenstoegang om je eigen grafieken te bouwen, gebruik in plaats daarvan de `get_chartdata`-service.",
+      "description": "ApexCharts Card wordt niet meer onderhouden. Gebruik voor nieuwe dashboards de eigen grafiekkaart van de integratie (`get_dashboard_yaml` bouwt er een weergave mee); deze actie blijft voor bestaande ApexCharts-opstellingen. ⚠️ BELANGRIJK: Deze service genereert een BASALE VOORBEELD-configuratie voor ApexCharts-kaart als startpunt. Het is GEEN complete oplossing voor alle ApexCharts-functies. Deze integratie is primair een GEGEVENSLEVERANCIER. De gegenereerde YAML demonstreert hoe je de `get_chartdata`-service gebruikt om prijsgegevens op te halen. Vanwege de gesegmenteerde aard van onze gegevens (verschillende tijdsperioden per serie) en het gebruik van Home Assistant's service-API in plaats van entiteitsattributen, zijn veel geavanceerde ApexCharts-functies (zoals in_header, bepaalde transformaties) niet compatibel of vereisen handmatige aanpassing. Je bent welkom om de gegenereerde YAML aan te passen voor jouw specifieke behoeften, maar begrijp alsjeblieft dat uitgebreide ApexCharts-configuratieondersteuning buiten het bereik van deze integratie valt. Bijdragen van de gemeenschap met verbeterde configuraties zijn altijd welkom - als je een betere setup vindt die werkt, deel het dan alsjeblieft zodat iedereen ervan kan profiteren! Voor directe gegevenstoegang om je eigen grafieken te bouwen, gebruik in plaats daarvan de `get_chartdata`-service.",
       "fields": {
         "entry_id": {
           "name": "Invoer-ID",
@@ -5663,7 +5700,7 @@
     },
     "get_dashboard_yaml": {
       "name": "Dashboard-YAML ophalen",
-      "description": "Geeft een dashboardweergave voor één woning als startpunt: het prijsadvies voor nu, grafieken en het dagverloop met dagdelen, vandaag en morgen. Kopieer het antwoord onder `views:` naar de ruwe configuratie-editor van een van je dashboards en pas het daarna aan. Er wordt niets naar een dashboard geschreven, en latere updates veranderen je kopie niet. De grafieken komen standaard van de eigen grafiekkaart van de integratie, zonder dat je iets hoeft te installeren. Met ApexCharts als grafiekkaart gebruiken ze ApexCharts Card, Config Template Card en TabDeck Card uit de Marketplace of HACS; zonder deze toont het antwoord een hint in plaats van de grafieken en alleen het eerste tabblad van elke tabgroep.",
+      "description": "Geeft een dashboardweergave voor één woning als startpunt: het prijsadvies voor nu, grafieken en het dagverloop met dagdelen, vandaag en morgen. Kopieer het antwoord onder `views:` naar de ruwe configuratie-editor van een van je dashboards en pas het daarna aan. Er wordt niets naar een dashboard geschreven, en latere updates veranderen je kopie niet. De grafieken komen standaard van de eigen grafiekkaart van de integratie, zonder dat je iets hoeft te installeren. Met ApexCharts als grafiekkaart gebruiken ze ApexCharts Card, Config Template Card en TabDeck Card uit de Marketplace; zonder deze toont het antwoord een hint in plaats van de grafieken en alleen het eerste tabblad van elke tabgroep.",
       "fields": {
         "entry_id": {
           "name": "Invoer-ID",
@@ -5683,7 +5720,7 @@
         },
         "chart_card": {
           "name": "Grafiekkaart",
-          "description": "Wat de grafieken tekent: de eigen grafiekkaart van de integratie (standaard: niets te installeren, een cursor over de curve toont elke prijs) of ApexCharts-grafieken in tabbladen (ApexCharts Card, Config Template Card en TabDeck Card uit de Marketplace of HACS)."
+          "description": "Wat de grafieken tekent: de eigen grafiekkaart van de integratie (standaard: niets te installeren, een cursor over de curve toont elke prijs) of ApexCharts-grafieken in tabbladen (ApexCharts Card, Config Template Card en TabDeck Card uit de Marketplace). ApexCharts Card wordt niet meer onderhouden, kies het dus alleen voor bestaande opstellingen."
         },
         "language": {
           "name": "Taal",
@@ -5693,7 +5730,7 @@
     },
     "get_chartdata": {
       "name": "Grafiekdata Ophalen",
-      "description": "Geeft prijsgegevens terug in een eenvoudig grafiekvriendelijk formaat compatibel met de Tibber Core-integratie outputstructuur. Perfect voor gebruik met populaire grafiekkaarten zoals ha-price-timeline-card, ApexCharts Card, Plotly Graph Card, Mini Graph Card of de ingebouwde History Graph Card. Veldnamen en gegevensstructuur kunnen worden aangepast aan de vereisten van je grafiek.",
+      "description": "Geeft prijsgegevens terug in een eenvoudig grafiekvriendelijk formaat compatibel met de Tibber Core-integratie outputstructuur. Perfect voor gebruik met populaire grafiekkaarten zoals ha-price-timeline-card, Plotly Graph Card, Mini Graph Card of de ingebouwde History Graph Card. Veldnamen en gegevensstructuur kunnen worden aangepast aan de vereisten van je grafiek.",
       "sections": {
         "general": {
           "name": "Algemeen",
@@ -5858,7 +5895,7 @@
       }
     },
     "find_cheapest_block": {
-      "name": "Goedkoopste blok vinden (Experimenteel)",
+      "name": "Goedkoopste blok vinden",
       "description": "Vindt het goedkoopste aaneengesloten tijdvenster van een bepaalde duur. Ontworpen voor apparaatplanning: vaatwasser, wasmachine, droger enz. Retourneert het goedkoopste venster met start-/eindtijden en prijsstatistieken.",
       "sections": {
         "search_range": {
@@ -5982,7 +6019,7 @@
       }
     },
     "find_most_expensive_block": {
-      "name": "Duurste blok vinden (Experimenteel)",
+      "name": "Duurste blok vinden",
       "description": "Vindt het duurste aaneengesloten tijdvenster van een bepaalde duur. Nuttig voor het identificeren van piekprijsperioden die vermeden moeten worden. Retourneert het duurste venster met start-/eindtijden en prijsstatistieken.",
       "sections": {
         "search_range": {
@@ -6106,7 +6143,7 @@
       }
     },
     "find_cheapest_hours": {
-      "name": "Goedkoopste uren vinden (Experimenteel)",
+      "name": "Goedkoopste uren vinden",
       "description": "Vindt de goedkoopste intervallen voor een bepaalde totale duur, niet noodzakelijk aaneengesloten. Ontworpen voor flexibele belastingen: batterijladen, elektrisch voertuig, warmwaterboiler. Retourneert een schema van intervallen gegroepeerd in aaneengesloten segmenten.",
       "sections": {
         "search_range": {
@@ -6234,7 +6271,7 @@
       }
     },
     "find_most_expensive_hours": {
-      "name": "Duurste uren vinden (Experimenteel)",
+      "name": "Duurste uren vinden",
       "description": "Vindt de duurste intervallen voor een bepaalde totale duur, niet noodzakelijk aaneengesloten. Nuttig voor het identificeren van piekprijsperioden die vermeden moeten worden. Retourneert een schema van intervallen gegroepeerd in aaneengesloten segmenten.",
       "sections": {
         "search_range": {
@@ -6362,7 +6399,7 @@
       }
     },
     "find_cheapest_schedule": {
-      "name": "Goedkoopste schema vinden (Experimenteel)",
+      "name": "Goedkoopste schema vinden",
       "description": "Plant meerdere apparaten optimaal zonder tijdoverlap. Elke taak krijgt het goedkoopste beschikbare aaneengesloten tijdvenster.",
       "sections": {
         "search_range": {

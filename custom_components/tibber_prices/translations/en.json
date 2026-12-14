@@ -7,6 +7,9 @@
         "data": {
           "account_choice": "Account"
         },
+        "data_description": {
+          "account_choice": "Add a home from a Tibber account that is already set up, or enter a token for another account."
+        },
         "submit": "Continue →"
       },
       "new_token": {
@@ -15,12 +18,18 @@
         "data": {
           "access_token": "API access token"
         },
+        "data_description": {
+          "access_token": "Your personal access token from the Tibber developer page linked above."
+        },
         "submit": "Validate Token"
       },
       "user": {
         "description": "Set up Tibber Prices & Planning.\n\nTo generate an API access token, visit [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API access token"
+        },
+        "data_description": {
+          "access_token": "Your personal access token from the Tibber developer page linked above."
         },
         "submit": "Validate Token"
       },
@@ -29,6 +38,9 @@
         "data": {
           "home_id": "Home"
         },
+        "data_description": {
+          "home_id": "The home whose prices this entry shows. For another home, add the integration again."
+        },
         "title": "Pick a Home",
         "submit": "Select Home"
       },
@@ -36,6 +48,9 @@
         "description": "Select a home to fetch price information and ratings.",
         "data": {
           "home_id": "Home ID"
+        },
+        "data_description": {
+          "home_id": "The home whose prices this entry shows. For another home, add the integration again."
         },
         "title": "Pick a home",
         "submit": "Select Home"
@@ -46,16 +61,21 @@
         "data": {
           "access_token": "API access token"
         },
+        "data_description": {
+          "access_token": "A new personal access token from the Tibber developer page linked above. Your homes, entities and settings stay as they are."
+        },
         "submit": "Update Token"
       }
     },
     "error": {
       "auth": "The Tibber Access Token is invalid.",
       "connection": "Unable to connect to Tibber. Please check your internet connection.",
+      "rate_limited": "Tibber is limiting the number of requests right now. Your connection is fine; wait a few minutes and try again.",
+      "service_error": "Tibber was reached but answered with an error. This is usually a temporary problem at Tibber; try again in a few minutes.",
       "unknown": "Unexpected error",
       "cannot_connect": "Failed to connect",
       "invalid_access_token": "Invalid access token",
-      "missing_homes": "The new access token does not have access to all configured homes. Please use an access token that has access to the same Tibber homes.",
+      "missing_homes": "The new access token has no access to this home. Use an access token of the Tibber account the home belongs to.",
       "home_already_configured": "This home is already configured in another entry. Each home can only be configured once.",
       "no_active_subscription": "This home does not have an active Tibber contract. Only homes with active electricity contracts can be added to Home Assistant.",
       "subscription_expired": "The Tibber contract for this home has expired. Only homes with active or future electricity contracts can be added to Home Assistant.",
@@ -85,7 +105,9 @@
     "override_field_label_peak_price_min_distance_from_avg": "Minimum Distance",
     "override_field_label_enable_min_periods_peak": "Achieve Minimum Count",
     "override_field_label_min_periods_peak": "Minimum Periods",
-    "override_field_label_relaxation_attempts_peak": "Relaxation Attempts"
+    "override_field_label_relaxation_attempts_peak": "Relaxation Attempts",
+    "chart_data_export_status_enabled": "✅ **Status: Sensor is enabled**\n\nThe **Chart Data Export** sensor is active and provides its data as attributes. By default it exports today and tomorrow in 15-minute intervals, prices only.\n\n**Other data:** call the `tibber_prices.get_chartdata` action, which takes every parameter per call. The `chart_export` block in `configuration.yaml` is deprecated.",
+    "chart_data_export_status_disabled": "❌ **Status: Sensor is disabled**\n\n**Enable the sensor:**\n\n1. Open **Settings > Devices & services > Tibber Prices & Planning**\n2. Select your home and find **Chart Data Export** in the diagnostic section\n3. Enable the sensor"
   },
   "config_subentries": {
     "time_travel": {
@@ -93,13 +115,15 @@
       "initiate_flow": {
         "user": "Create Time-Travel View"
       },
-      "title": "Create Time-Travel View",
       "step": {
         "user": {
           "title": "Choose Offset Mode",
           "description": "How should this time-travel view pick its date?\n\n**A number of days ago** shifts by a fixed number of days — useful for rehearsing automations against a recent day.\n\n**The same date in an earlier year** compares like-for-like across years (e.g. last Christmas).",
           "data": {
             "virtual_time_offset_mode": "Offset Mode"
+          },
+          "data_description": {
+            "virtual_time_offset_mode": "A fixed number of days back, or the same date in an earlier year."
           }
         },
         "offset": {
@@ -237,7 +261,7 @@
             "data_description": {
               "best_price_min_period_length": "Minimum duration for a period to be considered as 'best price'. Longer periods are more practical for running appliances like dishwashers or heat pumps. Best price periods require 60 minutes minimum (vs. 30 minutes for peak price warnings) because they should provide meaningful time windows for consumption planning, not just brief opportunities.",
               "best_price_max_level": "Only show best price periods if they contain intervals with price levels ≤ selected value. For example, selecting '**Cheap**' means the period must have at least one '**Very cheap**' or '**Cheap**' interval. This ensures 'best price' periods are not just relatively cheap for the day, but actually cheap in absolute terms. Select '**Any**' to show best prices regardless of their absolute price level.",
-              "best_price_max_level_gap_count": "Maximum number of consecutive intervals allowed that deviate by exactly one level step from the required level. For example: with '**Cheap**' filter and gap count 1, a sequence '**Cheap**, **Cheap**, **Normal**, **Cheap**' is accepted (**Normal** is one step above **Cheap**). This prevents periods from being split by occasional level deviations. **Note:** Gap tolerance requires periods ≥90 minutes (6 intervals) to detect outliers effectively. Default: 0 (strict filtering, no tolerance)."
+              "best_price_max_level_gap_count": "Maximum number of consecutive intervals allowed that deviate by exactly one level step from the required level. For example: with '**Cheap**' filter and gap count 1, a sequence '**Cheap**, **Cheap**, **Normal**, **Cheap**' is accepted (**Normal** is one step above **Cheap**). This prevents periods from being split by occasional level deviations. **Note:** For level deviations, gap tolerance requires periods ≥90 minutes (6 intervals) to detect outliers effectively. The same tolerance also bridges intervals no more than 3 % beyond the flexibility setting that still keep the minimum distance from the daily average, with or without a level filter. Default: 1."
             }
           },
           "flexibility_settings": {
@@ -302,7 +326,7 @@
             "data_description": {
               "peak_price_min_period_length": "Minimum duration for a period to be considered as 'peak price'. Peak price warnings are allowed for shorter periods (30 minutes minimum vs. 60 minutes for best price) because brief expensive spikes are worth alerting about, even if they're too short for consumption planning.",
               "peak_price_min_level": "Only show peak price periods if they contain intervals with price levels ≥ selected value. For example, selecting '**Expensive**' means the period must have at least one '**Expensive**' or '**Very expensive**' interval. This ensures 'peak price' periods are not just relatively expensive for the day, but actually expensive in absolute terms. Select '**Any**' to show peak prices regardless of their absolute price level.",
-              "peak_price_max_level_gap_count": "Maximum number of consecutive intervals allowed that deviate by exactly one level step from the required level. For example: with '**Expensive**' filter and gap count 2, a sequence '**Expensive**, **Normal**, **Normal**, **Expensive**' is accepted (**Normal** is one step below **Expensive**). This prevents periods from being split by occasional level deviations. **Note:** Gap tolerance requires periods ≥90 minutes (6 intervals) to detect outliers effectively. Default: 0 (strict filtering, no tolerance)."
+              "peak_price_max_level_gap_count": "Maximum number of consecutive intervals allowed that deviate by exactly one level step from the required level. For example: with '**Expensive**' filter and gap count 2, a sequence '**Expensive**, **Normal**, **Normal**, **Expensive**' is accepted (**Normal** is one step below **Expensive**). This prevents periods from being split by occasional level deviations. **Note:** For level deviations, gap tolerance requires periods ≥90 minutes (6 intervals) to detect outliers effectively. The same tolerance also bridges intervals no more than 3 % beyond the flexibility setting that still keep the minimum distance from the daily average, with or without a level filter. Default: 1."
             }
           },
           "flexibility_settings": {
@@ -400,6 +424,9 @@
         "description": "⚠️ **Warning:** This will reset **ALL** settings to factory defaults.\n\n**What will be reset:**\n• All price rating thresholds\n• All volatility thresholds\n• All price trend thresholds\n• All best price period settings\n• All peak price period settings\n• Display settings\n• General settings\n\n**What will NOT be reset:**\n• Your Tibber API token\n• Selected home\n• Currency\n\n**💡 Tip:** This is useful if you want to start fresh after experimenting with settings.",
         "data": {
           "confirm_reset": "Yes, reset everything to defaults"
+        },
+        "data_description": {
+          "confirm_reset": "Leave this unselected to cancel without changing anything."
         },
         "submit": "Reset Now"
       }
@@ -5442,6 +5469,10 @@
           }
         }
       }
+    },
+    "deprecated_yaml_chart_export": {
+      "title": "The chart_export configuration in configuration.yaml is going away",
+      "description": "Your configuration.yaml has a `chart_export` block under `tibber_prices`. It still works for now, but a future release will stop reading it.\n\nTo get the same data, call the `tibber_prices.get_chartdata` action with the same parameters, for example from a template sensor or a card that supports actions. It takes the parameters per call, so changing them needs no restart.\n\nOnce you have switched, remove the `chart_export` block and restart Home Assistant. This notice then disappears."
     }
   },
   "exceptions": {
@@ -5451,8 +5482,17 @@
     "multiple_entries_no_entry_id": {
       "message": "Multiple Tibber Prices entries found. Please specify 'entry_id' to select which entry to use."
     },
-    "invalid_entry_id": {
-      "message": "Invalid or unavailable config entry. Please check the entry ID and ensure the integration is loaded."
+    "entry_missing_home_id": {
+      "message": "“{title}” has no Tibber home assigned. Delete this entry and add the home again."
+    },
+    "missing_access_token": {
+      "message": "“{title}” has no Tibber access token. Enter your token again to continue."
+    },
+    "invalid_access_token": {
+      "message": "Tibber no longer accepts the access token. Enter a new token to continue."
+    },
+    "api_request_failed": {
+      "message": "The request to Tibber failed: {error}"
     },
     "missing_home_id": {
       "message": "Home ID not found in the config entry. Please reconfigure the integration."
@@ -5465,9 +5505,6 @@
     },
     "end_before_start": {
       "message": "End time ({search_end}) must be after start time ({search_start}). Check your time parameters and any day offsets."
-    },
-    "price_fetch_failed": {
-      "message": "Unable to fetch price data for the requested search range."
     },
     "invalid_search_scope": {
       "message": "Invalid search scope value. Valid scopes are: today, tomorrow, remaining_today, next_24h, next_48h."
@@ -5599,7 +5636,7 @@
   "services": {
     "get_price": {
       "name": "Get Price Data",
-      "description": "Fetch price data for a specific time range with automatic routing. Development and testing service for the price_info_for_range API function. Automatically uses PRICE_INFO, PRICE_INFO_RANGE, or both based on the time range boundary.",
+      "description": "Fetch price data for a specific time range with automatic routing. A service for development and testing. Automatically uses PRICE_INFO, PRICE_INFO_RANGE, or both based on the time range boundary.",
       "fields": {
         "entry_id": {
           "name": "Entry ID",
@@ -5621,7 +5658,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "Get ApexCharts Card YAML",
-      "description": "⚠️ IMPORTANT: This service generates a BASIC EXAMPLE configuration for ApexCharts Card as a starting point. It is NOT a complete solution for all ApexCharts features. This integration is primarily a DATA PROVIDER. The generated YAML demonstrates how to use the `get_chartdata` service to fetch price data. Due to the segmented nature of our data (different time periods per series) and the use of Home Assistant's service API instead of entity attributes, many advanced ApexCharts features (like in_header, certain transformations) are not compatible or require manual customization. You are welcome to customize the generated YAML for your specific needs, but please understand that comprehensive ApexCharts configuration support is beyond the scope of this integration. Community contributions with improved configurations are always appreciated - if you find a better setup that works, please share it so everyone can benefit! For direct data access to build your own charts, use the `get_chartdata` service instead.",
+      "description": "ApexCharts Card is no longer maintained. For new dashboards, use the integration's own chart card (`get_dashboard_yaml` builds a view with it); this action stays for existing ApexCharts setups. ⚠️ IMPORTANT: This service generates a BASIC EXAMPLE configuration for ApexCharts Card as a starting point. It is NOT a complete solution for all ApexCharts features. This integration is primarily a DATA PROVIDER. The generated YAML demonstrates how to use the `get_chartdata` service to fetch price data. Due to the segmented nature of our data (different time periods per series) and the use of Home Assistant's service API instead of entity attributes, many advanced ApexCharts features (like in_header, certain transformations) are not compatible or require manual customization. You are welcome to customize the generated YAML for your specific needs, but please understand that comprehensive ApexCharts configuration support is beyond the scope of this integration. Community contributions with improved configurations are always appreciated - if you find a better setup that works, please share it so everyone can benefit! For direct data access to build your own charts, use the `get_chartdata` service instead.",
       "fields": {
         "entry_id": {
           "name": "Entry ID",
@@ -5663,7 +5700,7 @@
     },
     "get_dashboard_yaml": {
       "name": "Get dashboard YAML",
-      "description": "Returns a dashboard view for one home as a starting point: the price verdict for now, charts, and the course of the day with its parts, today and tomorrow. Copy the response under `views:` into the raw configuration editor of one of your dashboards, then adapt it. Nothing is written to any dashboard, and later updates don't change the copy. The charts come from the integration's own chart card by default, with nothing to install. With ApexCharts as the chart card, they use ApexCharts Card, Config Template Card and TabDeck Card from the Marketplace or HACS; without them, the response shows a hint in place of the charts and the first tab of each tab group.",
+      "description": "Returns a dashboard view for one home as a starting point: the price verdict for now, charts, and the course of the day with its parts, today and tomorrow. Copy the response under `views:` into the raw configuration editor of one of your dashboards, then adapt it. Nothing is written to any dashboard, and later updates don't change the copy. The charts come from the integration's own chart card by default, with nothing to install. With ApexCharts as the chart card, they use ApexCharts Card, Config Template Card and TabDeck Card from the Marketplace; without them, the response shows a hint in place of the charts and the first tab of each tab group.",
       "fields": {
         "entry_id": {
           "name": "Entry ID",
@@ -5683,7 +5720,7 @@
         },
         "chart_card": {
           "name": "Chart card",
-          "description": "What draws the charts: the integration's own chart card (default: nothing to install, move a cursor across the curve to read each price) or ApexCharts charts in tabs (ApexCharts Card, Config Template Card and TabDeck Card from the Marketplace or HACS)."
+          "description": "What draws the charts: the integration's own chart card (default: nothing to install, move a cursor across the curve to read each price) or ApexCharts charts in tabs (ApexCharts Card, Config Template Card and TabDeck Card from the Marketplace). ApexCharts Card is no longer maintained, so choose it only for existing setups."
         },
         "language": {
           "name": "Language",
@@ -5693,7 +5730,7 @@
     },
     "get_chartdata": {
       "name": "Get Chart Data",
-      "description": "Returns price data in a simple chart-friendly format compatible with the Tibber Core integration output structure. Perfect for use with popular chart cards like ha-price-timeline-card, ApexCharts Card, Plotly Graph Card, Mini Graph Card, or the built-in History Graph Card. Field names and data structure can be customized to match your specific chart requirements.",
+      "description": "Returns price data in a simple chart-friendly format compatible with the Tibber Core integration output structure. Perfect for use with popular chart cards like ha-price-timeline-card, Plotly Graph Card, Mini Graph Card, or the built-in History Graph Card. Field names and data structure can be customized to match your specific chart requirements.",
       "sections": {
         "general": {
           "name": "General",
@@ -5858,7 +5895,7 @@
       }
     },
     "find_cheapest_block": {
-      "name": "Find Cheapest Block (Experimental)",
+      "name": "Find Cheapest Block",
       "description": "Finds the cheapest contiguous time window of a given duration. Designed for appliance scheduling: dishwasher, washing machine, dryer, etc. Returns the single cheapest window with start/end times and price statistics. If no window is found, the response includes a stable reason code in the reason field (for example: no_data_in_range, no_intervals_matching_level_filter, insufficient_intervals_after_filter, insufficient_contiguous_window).",
       "sections": {
         "search_range": {
@@ -5982,7 +6019,7 @@
       }
     },
     "find_most_expensive_block": {
-      "name": "Find Most Expensive Block (Experimental)",
+      "name": "Find Most Expensive Block",
       "description": "Finds the most expensive contiguous time window of a given duration. Useful for identifying peak price periods to avoid. Returns the single most expensive window with start/end times and price statistics.",
       "sections": {
         "search_range": {
@@ -6106,7 +6143,7 @@
       }
     },
     "find_cheapest_hours": {
-      "name": "Find Cheapest Hours (Experimental)",
+      "name": "Find Cheapest Hours",
       "description": "Finds the cheapest intervals totaling a given duration, not necessarily contiguous. Designed for flexible loads: battery charging, EV, water heater. Returns a schedule of intervals grouped into contiguous segments. If no schedule is found, the response includes a stable reason code in the reason field (for example: no_data_in_range, no_intervals_matching_level_filter, insufficient_intervals_after_filter, insufficient_intervals_for_constraints).",
       "sections": {
         "search_range": {
@@ -6234,7 +6271,7 @@
       }
     },
     "find_most_expensive_hours": {
-      "name": "Find Most Expensive Hours (Experimental)",
+      "name": "Find Most Expensive Hours",
       "description": "Finds the most expensive intervals totaling a given duration, not necessarily contiguous. Useful for identifying peak price periods to avoid. Returns a schedule of intervals grouped into contiguous segments.",
       "sections": {
         "search_range": {
@@ -6362,7 +6399,7 @@
       }
     },
     "find_cheapest_schedule": {
-      "name": "Find Cheapest Schedule (Experimental)",
+      "name": "Find Cheapest Schedule",
       "description": "Schedules multiple appliances optimally without time overlap. Each task gets the cheapest available contiguous window; tasks are placed longest-first for efficient packing unless sequential ordering is enabled. Returns a per-task schedule with start/end times and price stats. If scheduling is incomplete, the response includes a stable reason code in the reason field (for example: no_data_in_range, no_intervals_matching_level_filter, insufficient_contiguous_window, insufficient_contiguous_window_for_some_tasks).",
       "sections": {
         "search_range": {

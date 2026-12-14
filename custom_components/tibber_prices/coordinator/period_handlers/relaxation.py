@@ -1,7 +1,5 @@
 """Relaxation strategy for finding minimum periods per day."""
 
-from __future__ import annotations
-
 from datetime import timedelta
 import logging
 from typing import TYPE_CHECKING, Any
@@ -14,7 +12,9 @@ if TYPE_CHECKING:
 
 from custom_components.tibber_prices.utils.price import calculate_coefficient_of_variation, calculate_iqr_stats
 
-from .period_overlap import recalculate_period_metadata, resolve_period_overlaps
+from .core import calculate_periods
+from .period_building import filter_superseded_periods
+from .period_overlap import recalculate_period_metadata, resolve_period_overlaps, touches_any_period
 from .types import (
     INDENT_L0,
     INDENT_L1,
@@ -28,7 +28,7 @@ from .types import (
 _LOGGER = logging.getLogger(__name__)
 _LOGGER_DETAILS = logging.getLogger(__name__ + ".details")
 
-# Flex thresholds for warnings (see docs/development/period-calculation-theory.md)
+# Flex thresholds for warnings (see docs/development/PERIODS.md)
 # With relaxation active, high base flex is counterproductive (reduces relaxation effectiveness)
 FLEX_WARNING_THRESHOLD_RELAXATION = 0.25  # 25% - INFO: suggest lowering to 15-20%
 MAX_FLEX_HARD_LIMIT = 0.50  # 50% - hard maximum flex value
@@ -309,8 +309,6 @@ def _try_min_duration_fallback(
         Tuple of (result dict with periods, metadata dict) or (None, empty metadata)
 
     """
-    from .core import calculate_periods  # noqa: PLC0415 - Avoid circular import
-
     metadata: dict[str, Any] = {"phases_used": [], "fallback_active": False}
 
     # Only try fallback if current min_period_length > minimum
@@ -394,7 +392,13 @@ def _try_min_duration_fallback(
                     day_patterns_by_date=day_patterns_by_date,
                 )
 
-                day_periods = day_result.get("periods", [])
+                # Only a period of the day's own counts: one touching a neighbouring day's period
+                # would merely extend that period, and the day would stay without one.
+                day_periods = [
+                    period
+                    for period in day_result.get("periods", [])
+                    if not touches_any_period(period, existing_periods)
+                ]
                 if day_periods:
                     # Mark periods with fallback metadata
                     for period in day_periods:
@@ -429,9 +433,7 @@ def _try_min_duration_fallback(
                 break
 
     if fallback_periods:
-        # Merge with existing periods
-        # resolve_period_overlaps merges adjacent/overlapping periods
-        merged_periods, _new_count = resolve_period_overlaps(
+        merged_periods = resolve_period_overlaps(
             existing_periods,
             fallback_periods,
             all_prices=all_prices,
@@ -445,7 +447,7 @@ def _try_min_duration_fallback(
 
         _LOGGER.info(
             "Min duration fallback complete: Added %d period(s), total now %d",
-            len(fallback_periods),
+            len(merged_periods) - len(existing_periods),
             len(merged_periods),
         )
 
@@ -608,10 +610,6 @@ def calculate_periods_with_relaxation(
         - reference_data: Daily min/max/avg prices
 
     """
-    # Import here to avoid circular dependency
-    from .core import calculate_periods  # noqa: PLC0415
-    from .period_building import filter_superseded_periods  # noqa: PLC0415
-
     # Compact INFO-level summary
     period_type = "PEAK PRICE" if config.reverse_sort else "BEST PRICE"
     relaxation_status = "ON" if enable_relaxation else "OFF"
@@ -917,9 +915,6 @@ def relax_all_prices(
         Tuple of (result_dict, metadata_dict)
 
     """
-    # Import here to avoid circular dependency
-    from .core import calculate_periods  # noqa: PLC0415
-
     flex_increment = RELAXATION_FLEX_INCREMENT  # 3% per step (see types.py for rationale)
     base_flex = abs(config.flex)
     original_level_filter = config.level_filter
@@ -1005,7 +1000,7 @@ def relax_all_prices(
             )
 
             # Resolve overlaps between existing and new periods
-            combined, standalone_count = resolve_period_overlaps(
+            combined = resolve_period_overlaps(
                 existing_periods=existing_periods,
                 new_relaxed_periods=new_periods,
                 all_prices=all_prices,

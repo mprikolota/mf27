@@ -1,7 +1,5 @@
 """Period statistics calculation and summary building."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -19,7 +17,12 @@ from custom_components.tibber_prices.utils.price import (
     calculate_volatility_level,
 )
 
-from .types import LOW_PRICE_QUALITY_BYPASS_THRESHOLD, PERIOD_MAX_CV
+from .types import (
+    LOW_PRICE_QUALITY_BYPASS_THRESHOLD,
+    PERIOD_MAX_CV,
+    TibberPricesPeriodData,
+    TibberPricesPeriodStatistics,
+)
 
 
 def calculate_period_price_diff(
@@ -103,7 +106,7 @@ def calculate_period_price_statistics(
 
     """
     # Keep prices in base currency (Euro/NOK/SEK) for internal storage
-    # Conversion to display units (ct/øre) happens in services/formatting layer
+    # Conversion to display units (ct/øre) happens in service_actions/formatting layer
     factor = 1  # Always use base currency for storage
     prices_display = [round(float(p["total"]) * factor, 4) for p in period_price_data]
 
@@ -152,7 +155,7 @@ def build_period_summary_dict(
         Complete period summary dictionary following attribute ordering
 
     """
-    # Build complete period summary (following attribute ordering from AGENTS.md)
+    # Build complete period summary
     summary = {
         # 1. Time information (when does this apply?)
         "start": period_data.start_time,
@@ -231,13 +234,20 @@ def _strip_geo_from_edges(period: list[dict]) -> list[dict]:
     Geo-bonus intervals in the MIDDLE of a period are preserved (they represent
     intervals genuinely inside the valley/peak zone, not boundary extensions).
 
+    A flex gap that the stripping leaves at an edge goes too: gap tolerance only bridges
+    intervals inside a period, never at its boundary.
+
     Returns an empty list only when all intervals are geo-bonus (degenerate case).
     """
+
+    def _is_edge_to_strip(interval: dict) -> bool:
+        return interval.get("geometric_bonus_applied", False) or interval.get("is_flex_gap", False)
+
     start = 0
     end = len(period)
-    while start < end and period[start].get("geometric_bonus_applied", False):
+    while start < end and _is_edge_to_strip(period[start]):
         start += 1
-    while end > start and period[end - 1].get("geometric_bonus_applied", False):
+    while end > start and _is_edge_to_strip(period[end - 1]):
         end -= 1
     return period[start:end]
 
@@ -257,6 +267,8 @@ def _add_interval_flag_counts(summary: dict, period: list[dict], *, geo_extensio
         summary["period_interval_smoothed_count"] = count
     if (count := sum(1 for i in period if i.get("is_level_gap", False))) > 0:
         summary["period_interval_level_gap_count"] = count
+    if (count := sum(1 for i in period if i.get("is_flex_gap", False))) > 0:
+        summary["period_interval_flex_gap_count"] = count
     # Geometric extension: distinguish "active" (CV passed) from "attempted" (CV failed → reverted)
     if geo_extension_status == "active":
         count = sum(1 for i in period if i.get("geometric_bonus_applied", False))
@@ -300,8 +312,6 @@ def extract_period_summaries(
         time: TibberPricesTimeService instance (required).
 
     """
-    from .types import TibberPricesPeriodData, TibberPricesPeriodStatistics  # noqa: PLC0415 - Avoid circular import
-
     # Build lookup dictionary for full price data by timestamp
     price_lookup: dict[str, dict] = {}
     for price_data in all_prices:

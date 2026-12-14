@@ -52,6 +52,7 @@ import {
   ACTION_BUTTON_POSITIONS,
   DEFAULTS,
   EDITOR_FIELDS,
+  NOW_DECIMALS,
   TOMORROW_PENDING,
   dropdown,
   marked,
@@ -60,6 +61,8 @@ import {
 import {
   averageKindOf,
   dayReferences,
+  decimalsSetting,
+  entityPriceDecimals,
   homePeriods,
   priceState,
   priceUnit,
@@ -68,7 +71,7 @@ import {
   scalePrices,
 } from "./data.js";
 import { dayBounds, homeCalendar, zoneOffset } from "./time.js";
-import { ACTION_BUTTON_STYLE, BASE_STYLE, LIVE_DOT_STYLE } from "./styles.js";
+import { ACTION_BUTTON_STYLE, BASE_STYLE, LIVE_DOT_STYLE, NO_CONTAINER_QUERIES } from "./styles.js";
 import { TibberPricesCardBase, loadEditors, validateWindowCards } from "./base.js";
 
 // The views a card can offer; yesterday only where asked for (in `views`, or in tomorrow's place
@@ -114,6 +117,9 @@ const CHART_UNIT_PLACES = { header: "full", tag: "full", axis: "none" };
 const CHART_TAP_OPENS = ["nothing", "forecast"];
 // Decimals of the price axis: by the unit (one in €/kr, none in ct/øre), or fixed
 const CHART_AXIS_DECIMALS = ["auto", "0", "1", "2", "3"];
+// Decimals of the prices in the head and on the curve: by size (one from 10 on, else two),
+// as the price entity shows them, or fixed
+const CHART_PRICE_DECIMALS = ["auto", ...NOW_DECIMALS];
 /**
  * How a view paints its curve: one or more styles (`styles`, the first is the default; with
  * `style_switch`, a small switch in the chart changes between them, remembered per view). A style
@@ -245,6 +251,9 @@ function validateChartConfig(config) {
   }
   if (config.axis_decimals !== undefined && !CHART_AXIS_DECIMALS.includes(String(config.axis_decimals))) {
     throw new Error("`axis_decimals` is `auto` (one in €/kr, none in ct/øre) or 0 to 3");
+  }
+  if (config.price_decimals !== undefined && !CHART_PRICE_DECIMALS.includes(String(config.price_decimals))) {
+    throw new Error("`price_decimals` is `auto` (one from 10 on, else two), `entity` (as the price entity) or 0 to 4");
   }
   for (const key of ["axis_title_x", "axis_title_y"]) {
     if (config[key] !== undefined && typeof config[key] !== "boolean")
@@ -585,6 +594,13 @@ function fitScale(min, max, span, headroom, footroom, count, decimals) {
 // px), and a little air to the plot's edge
 const EXTREME_ROOM = 28;
 
+const NARROW_CHART_STYLE = `
+    .price { font-size: 24px; }
+    .chip { padding: 0 7px; font-size: 12px; }
+    .segments button { font-size: 12px; padding: 0 10px; }
+    .price-source { font-size: 12px; }
+`;
+
 const CHART_STYLE = `
   ${BASE_STYLE}
   :host { display: block; height: 100%; }
@@ -700,7 +716,8 @@ const CHART_STYLE = `
   .head-action { flex: none; margin-top: 2px; }
   .card-footer { flex: none; display: flex; justify-content: flex-end; margin-top: 6px; }
   /* The curve: as high as the card leaves (rows in a sections view), else from its width */
-  .chart { position: relative; flex: 1 1 clamp(150px, 46cqw, 320px); min-height: 96px; margin: 4px 0 2px; }
+  /* The first flex for WebViews without cqw, which drop the second: https://github.com/jpawlowski/hass.tibber_prices/issues/346 */
+  .chart { position: relative; flex: 1 1 150px; flex: 1 1 clamp(150px, 46cqw, 320px); min-height: 96px; margin: 4px 0 2px; }
   .plot { position: absolute; inset: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
           cursor: crosshair; border-radius: 8px; }
   .plot:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
@@ -853,12 +870,8 @@ const CHART_STYLE = `
     .price-source { min-height: 44px; }
     .price-source input { width: 20px; height: 20px; }
   }
-  @container chart (max-width: 360px) {
-    .price { font-size: 24px; }
-    .chip { padding: 0 7px; font-size: 12px; }
-    .segments button { font-size: 12px; padding: 0 10px; }
-    .price-source { font-size: 12px; }
-  }
+  @container chart (max-width: 360px) { ${NARROW_CHART_STYLE} }
+  ${NO_CONTAINER_QUERIES} { ${NARROW_CHART_STYLE} }
 `;
 
 // A view's name, as on its tab
@@ -1364,6 +1377,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     const yesterday = dateOf(todayStart - 1);
     const yesterdayStart = dayBounds(yesterday, zone)[0];
     const end = start + (last + 1) * step;
+    const tomorrowState = entities.tomorrow && this._hass.states[entities.tomorrow];
     const days = scalePrices(stateObj.attributes.outlook_days || [], factor);
     const averageKind = averageKindOf(this._config, days);
     const average = averageOf(t, averageKind);
@@ -1372,6 +1386,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       // The quarter hours (start, step, prices, totals, levels) on the data itself
       ...quarters,
       unit,
+      entityDecimals: entityPriceDecimals(this._hass, entities.price, factor),
       // Prices in the subunit (ct, øre), not the base currency (€, kr)
       subunit: units ? unit === units.subunit : false,
       // The base currency's unit rate (€/kWh), for sums in the subunit that grow large
@@ -1384,7 +1399,9 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       tomorrowStart,
       dayAfter,
       yesterdayStart,
-      tomorrowKnown: end > tomorrowStart,
+      // Tomorrow counts once its prices are complete: the integration's answer, else (its sensor
+      // disabled) prices up to the end of tomorrow
+      tomorrowKnown: tomorrowState ? tomorrowState.state === "on" : end >= dayAfter,
       averageKind,
       averageLabel: average.label,
       references: dayReferences(stateObj, factor, days, average.key),
@@ -2037,9 +2054,11 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     );
   }
 
-  // Prices in the line above: one decimal in ct and øre, two in € and kr
+  // Prices in the line above and on the curve: as set (price_decimals), else (and while the price
+  // entity's are unknown) one decimal from 10 on (ct, øre), else two
   _readoutFormat(values) {
-    const format = fixedPriceFormat(this._hass, Math.max(...values.map(Math.abs)) >= 10 ? 1 : 2);
+    const places = decimalsSetting(this._config.price_decimals ?? "auto", this._data.entityDecimals);
+    const format = fixedPriceFormat(this._hass, places ?? (Math.max(...values.map(Math.abs)) >= 10 ? 1 : 2));
     // Negative prices with a real minus sign
     return Object.assign((value) => format(value).replace("-", "\u2212"), { decimals: format.decimals });
   }
@@ -2804,6 +2823,18 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
                 marked(e, CHART_AXIS_DECIMALS, (value) => (value === "auto" ? e.axis_decimals_auto : value), "auto")
               ),
             },
+            {
+              name: "price_decimals",
+              selector: dropdown(
+                marked(
+                  e,
+                  CHART_PRICE_DECIMALS,
+                  (value) =>
+                    value === "auto" ? e.price_decimals_auto : value === "entity" ? e.decimals_entity : value,
+                  "auto"
+                )
+              ),
+            },
             // The price lines: thickness and strength (one value for light and dark themes)
             {
               name: "",
@@ -2983,6 +3014,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       axis_title_x: false,
       axis_title_y: false,
       axis_decimals: "auto",
+      price_decimals: "auto",
       grid_line_width: CHART_GRID_WIDTH,
       day_line_width: CHART_DAY_LINE_WIDTH,
       day_shade_strength: CHART_DAY_SHADE.strength,

@@ -1,8 +1,4 @@
 {
-  "store": {
-    "marketplace": "Marketplace",
-    "hacs": "HACS"
-  },
   "apexcharts": {
     "title_rating_level": "Prisfaser dagsprogress",
     "title_level": "Prisnivå",
@@ -16,14 +12,14 @@
       },
       "missing_cards": {
         "title": "Tibber Prices: ApexCharts YAML kan inte användas",
-        "message": "Du har precis genererat en ApexCharts-kortkonfiguration via Utvecklarverktyg, men den genererade YAML:en **kommer inte att fungera** eftersom nödvändiga anpassade kort saknas.\n\n**Saknade kort:**\n{cards}\n\n**För att använda den genererade YAML:en:**\n1. Klicka på länkarna ovan för att installera de saknade korten från {store}\n2. Starta om Home Assistant (ibland nödvändigt)\n3. **Generera YAML:en igen** via Utvecklarverktyg\n4. Lägg till YAML:en i din instrumentpanel\n\n⚠️ Den nuvarande YAML-koden fungerar inte förrän alla kort är installerade!"
+        "message": "Du har precis genererat en ApexCharts-kortkonfiguration via Utvecklarverktyg, men den genererade YAML:en **kommer inte att fungera** eftersom nödvändiga anpassade kort saknas.\n\n**Saknade kort:**\n{cards}\n\nApexCharts Card underhålls inte längre. Om du inte redan använder det, använd integrationens eget diagramkort i stället: det behöver ingen installation.\n\n**För att använda den genererade YAML:en:**\n1. Klicka på länkarna ovan för att installera de saknade korten från Marketplace\n2. Starta om Home Assistant (ibland nödvändigt)\n3. **Generera YAML:en igen** via Utvecklarverktyg\n4. Lägg till YAML:en i din instrumentpanel\n\n⚠️ Den nuvarande YAML-koden fungerar inte förrän alla kort är installerade!"
       }
     }
   },
   "dashboard": {
     "overview": "Elpriser",
     "compact": "Kompakt",
-    "missing_card": "Det här kortet behöver {card} från {store}.",
+    "missing_card": "Det här kortet behöver {card} från Marketplace.",
     "today": "Idag",
     "tomorrow": "Imorgon",
     "connection_lost": "Ingen anslutning till Tibber. Visar senast kända priser.",
@@ -34,7 +30,7 @@
     "notification": {
       "title": "Tibber Prices: dashboardvyer ofullständiga",
       "intro": "Du har just skapat dashboardvyer med åtgärden ”Hämta dashboard-YAML”. Vissa delar kunde inte tas med:",
-      "cards": "**Saknade anpassade kort** – diagram visar en hint i stället, flikgrupper bara sin första flik:\n{cards}\n\nInstallera dem från {store}, ladda om webbläsaren, **generera sedan YAML igen** och ersätt vyerna du klistrade in.",
+      "cards": "**Saknade anpassade kort** – diagram visar en hint i stället, flikgrupper bara sin första flik:\n{cards}\n\nInstallera dem från Marketplace, ladda om webbläsaren, **generera sedan YAML igen** och ersätt vyerna du klistrade in.",
       "entities": "**Inaktiverade sensorer** – korten som visar dem utelämnades:\n{entities}\n\n[Öppna Tibber Prices-integrationen](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices), aktivera sensorerna och **generera sedan YAML igen**.",
       "removed": "**Borttagna sensorer** – korten som visar dem utelämnades:\n{entities}\n\n[Ladda om Tibber Prices-integrationen](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices) för att få tillbaka dem och **generera YAML-koden igen** efteråt.",
       "optional": "**Valfria sensorer** – inget utelämnades, men diagrammen skalas bättre med dem:\n{entities}\n\nAktivera dem i [Tibber Prices-integrationen](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices) om du vill; diagrammen använder dem då utan att du behöver generera YAML-koden igen."
@@ -587,7 +583,7 @@
     },
     "chart_data_export": {
       "description": "Dataexport för dashboard-integrationer",
-      "long_description": "Denna sensor anropar get_chartdata-tjänsten med din konfigurerade YAML-konfiguration och exponerar resultatet som entitetsattribut. Statusen visar 'ready' när data är tillgänglig, 'error' vid fel, eller 'pending' före första anropet. Perfekt för dashboard-integrationer som ApexCharts som behöver läsa prisdata från entitetsattribut.",
+      "long_description": "Denna sensor anropar get_chartdata-tjänsten med din konfigurerade YAML-konfiguration och exponerar resultatet som entitetsattribut. Statusen visar 'ready' när data är tillgänglig, 'error' vid fel, eller 'pending' före första anropet. Perfekt för dashboard-integrationer som behöver läsa prisdata från entitetsattribut.",
       "usage_tips": "Konfigurera YAML-parametrarna i integrationsalternativen för att matcha ditt get_chartdata-tjänstanrop. Sensorn uppdateras automatiskt när prisdata uppdateras (vanligtvis efter midnatt och när morgondagens data anländer). Få tillgång till tjänstesvarsdata direkt från entitetens attribut - strukturen matchar exakt vad get_chartdata returnerar."
     },
     "chart_metadata": {
@@ -654,7 +650,7 @@
   "binary_sensor": {
     "tomorrow_data_available": {
       "description": "Om prisdata för morgondagen är tillgänglig",
-      "long_description": "Indikerar om prisdata för följande dag har mottagits från Tibber",
+      "long_description": "På när Tibber har levererat alla morgondagens priser, varje kvart av dagen. Av så länge inga eller bara en del av dem finns; attributet data_status säger då none eller partial",
       "usage_tips": "Använd detta för att kontrollera om morgondagens priser är tillgängliga för planering"
     },
     "peak_price_period": {

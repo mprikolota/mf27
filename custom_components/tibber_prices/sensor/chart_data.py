@@ -1,58 +1,51 @@
 """Chart data export functionality for Tibber Prices sensors."""
 
-from __future__ import annotations
+import logging
+from typing import TYPE_CHECKING, Any
 
-from typing import TYPE_CHECKING
+import probatio
 
 from custom_components.tibber_prices.const import DATA_CHART_CONFIG, DOMAIN
+from custom_components.tibber_prices.utils.chart_data import build_chartdata_response, validate_chartdata_params
+from homeassistant.exceptions import HomeAssistantError
 
 if TYPE_CHECKING:
     from datetime import datetime
 
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
-    from custom_components.tibber_prices.data import TibberPricesConfigEntry
     from homeassistant.core import HomeAssistant
 
+_LOGGER = logging.getLogger(__name__)
 
-async def call_chartdata_service_async(
-    hass: HomeAssistant,
+
+def chart_data_params(hass: HomeAssistant) -> dict[str, Any]:
+    """Return the get_chartdata parameters of the chart_data_export sensor, with any deprecated chart_export settings."""
+    return {
+        **hass.data.get(DOMAIN, {}).get(DATA_CHART_CONFIG, {}),
+        "metadata": "none",
+    }
+
+
+def build_chart_response(
     coordinator: TibberPricesDataUpdateCoordinator,
-    config_entry: TibberPricesConfigEntry,
+    params: dict[str, Any],
 ) -> tuple[dict | None, str | None]:
     """
-    Call get_chartdata service with configuration from configuration.yaml (async).
+    Build the get_chartdata response a chart sensor shows, from the sensor's own coordinator.
+
+    The coordinator decides whose data is shown: a time-travel view's chart sensor shows the view, and the
+    entry does not have to be loaded yet.
 
     Returns:
-        Tuple of (response, error_message).
-        If successful: (response_dict, None)
-        If failed: (None, error_string)
+        (response, None) on success, (None, error_message) when the parameters are invalid, the
+        coordinator data has an unexpected shape, or the response cannot be built.
 
     """
-    # Get configuration from hass.data (loaded from configuration.yaml)
-    domain_data = hass.data.get(DOMAIN, {})
-    chart_config = domain_data.get(DATA_CHART_CONFIG, {})
-
-    # Use chart_config directly (already a dict from async_setup)
-    service_params = dict(chart_config) if chart_config else {}
-
-    # Add required entry_id parameter
-    service_params["entry_id"] = config_entry.entry_id
-
-    # Make sure metadata is never requested for this sensor
-    service_params["metadata"] = "none"
-
-    # Call get_chartdata service using official HA service system
     try:
-        response = await hass.services.async_call(
-            DOMAIN,
-            "get_chartdata",
-            service_params,
-            blocking=True,
-            return_response=True,
-        )
-    except Exception as ex:
-        coordinator.logger.exception("Chart data service call failed")
-        return None, str(ex)
+        response = build_chartdata_response(coordinator, validate_chartdata_params(params))
+    except (HomeAssistantError, probatio.Invalid, KeyError, TypeError, ValueError) as err:
+        coordinator.log.for_logger(_LOGGER).error("Chart sensor could not build its data: %s", err)
+        return None, str(err)
     else:
         return response, None
 

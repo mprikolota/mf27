@@ -5,17 +5,16 @@ For more details about this integration, please refer to
 https://github.com/jpawlowski/hass.tibber_prices
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 import shutil
 from typing import TYPE_CHECKING, Any
 
-import probatio as vol
+import probatio
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_ACCESS_TOKEN, Platform
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
+from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_loaded_integration
@@ -31,33 +30,36 @@ from .const import (
     CONF_VIRTUAL_TIME_OFFSET_MODE,
     CONF_VIRTUAL_TIME_OFFSET_YEARS,
     DATA_CHART_CONFIG,
-    DATA_CHART_METADATA_CONFIG,
     DISPLAY_MODE_SUBUNIT,
     DOMAIN,
     LOGGER,
     MAX_PRICE_TREND_MIN_PRICE_CHANGE,
     MAX_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY,
-    async_load_standard_translations,
-    async_load_translations,
 )
 from .coordinator import STORAGE_VERSION, TibberPricesDataUpdateCoordinator
-from .data import TibberPricesData, TibberPricesSubentryData
-from .frontend import async_register_frontend
-from .interval_pool import (
+from .coordinator.interval_pool import (
     TibberPricesIntervalPool,
     async_load_pool_state,
     async_remove_pool_storage,
     async_save_pool_state,
 )
+from .data import TibberPricesData, TibberPricesSubentryData
+from .entity_utils.device import build_device_info
+from .frontend import async_register_frontend
 from .migrations import async_migrate_entry_version, check_entity_migrations
-from .services import async_setup_services
-from .time_travel import iter_time_travel_subentries, subentry_storage_id
+from .service_actions import async_setup_services
+from .time_travel import build_log_prefix, entry_log, iter_time_travel_subentries, subentry_storage_id
+from .utils.log_adapter import TibberPricesLogAdapter
+from .utils.translations import async_load_translations
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigSubentry
     from homeassistant.core import HomeAssistant
 
     from .data import TibberPricesConfigEntry
+
+CHART_EXPORT_DOCS_URL = "https://jpawlowski.github.io/hass.tibber_prices/user/chart-third-party#adapting-the-format"
+DEPRECATED_YAML_ISSUE_ID = "deprecated_yaml_chart_export"
 
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
@@ -67,39 +69,39 @@ PLATFORMS: list[Platform] = [
 ]
 
 # Configuration schema for configuration.yaml
-CONFIG_SCHEMA = vol.Schema(
+CONFIG_SCHEMA = probatio.Schema(
     {
-        DOMAIN: vol.Schema(
+        DOMAIN: probatio.Schema(
             {
-                vol.Optional("chart_export"): vol.Schema(
+                probatio.Optional("chart_export"): probatio.Schema(
                     {
-                        vol.Optional("day"): vol.All(vol.Any(str, list), vol.Coerce(list)),
-                        vol.Optional("resolution"): str,
-                        vol.Optional("output_format"): str,
-                        vol.Optional("subunit_currency"): bool,
-                        vol.Optional("round_decimals"): vol.All(int, vol.Range(min=0, max=10)),
-                        vol.Optional("include_level"): bool,
-                        vol.Optional("include_rating_level"): bool,
-                        vol.Optional("include_average"): bool,
-                        vol.Optional("level_filter"): vol.All(vol.Any(str, list), vol.Coerce(list)),
-                        vol.Optional("rating_level_filter"): vol.All(vol.Any(str, list), vol.Coerce(list)),
-                        vol.Optional("period_filter"): str,
-                        vol.Optional("insert_nulls"): str,
-                        vol.Optional("add_trailing_null"): bool,
-                        vol.Optional("array_fields"): str,
-                        vol.Optional("start_time_field"): str,
-                        vol.Optional("end_time_field"): str,
-                        vol.Optional("price_field"): str,
-                        vol.Optional("level_field"): str,
-                        vol.Optional("rating_level_field"): str,
-                        vol.Optional("average_field"): str,
-                        vol.Optional("data_key"): str,
+                        probatio.Optional("day"): probatio.All(cv.ensure_list, [str]),
+                        probatio.Optional("resolution"): str,
+                        probatio.Optional("output_format"): str,
+                        probatio.Optional("subunit_currency"): bool,
+                        probatio.Optional("round_decimals"): probatio.All(int, probatio.Range(min=0, max=10)),
+                        probatio.Optional("include_level"): bool,
+                        probatio.Optional("include_rating_level"): bool,
+                        probatio.Optional("include_average"): bool,
+                        probatio.Optional("level_filter"): probatio.All(cv.ensure_list, [str]),
+                        probatio.Optional("rating_level_filter"): probatio.All(cv.ensure_list, [str]),
+                        probatio.Optional("period_filter"): str,
+                        probatio.Optional("insert_nulls"): str,
+                        probatio.Optional("add_trailing_null"): bool,
+                        probatio.Optional("array_fields"): str,
+                        probatio.Optional("start_time_field"): str,
+                        probatio.Optional("end_time_field"): str,
+                        probatio.Optional("price_field"): str,
+                        probatio.Optional("level_field"): str,
+                        probatio.Optional("rating_level_field"): str,
+                        probatio.Optional("average_field"): str,
+                        probatio.Optional("data_key"): str,
                     }
                 ),
             }
         ),
     },
-    extra=vol.ALLOW_EXTRA,
+    extra=probatio.ALLOW_EXTRA,
 )
 
 
@@ -152,32 +154,23 @@ def _remove_blueprints(config_dir: str) -> None:
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the Tibber Prices component from configuration.yaml."""
-    # Store chart export configuration in hass.data for sensor access
-    if DOMAIN not in hass.data:
-        hass.data[DOMAIN] = {}
-
     await async_register_frontend(hass)
+    async_setup_services(hass)
 
-    # Extract chart_export config if present
-    domain_config = config.get(DOMAIN, {})
-    chart_config = domain_config.get("chart_export", {})
-
+    chart_config = config.get(DOMAIN, {}).get("chart_export", {})
+    hass.data[DOMAIN] = {DATA_CHART_CONFIG: chart_config}
     if chart_config:
-        LOGGER.debug("Loaded chart_export configuration from configuration.yaml")
-        hass.data[DOMAIN][DATA_CHART_CONFIG] = chart_config
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            DEPRECATED_YAML_ISSUE_ID,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=DEPRECATED_YAML_ISSUE_ID,
+            learn_more_url=CHART_EXPORT_DOCS_URL,
+        )
     else:
-        LOGGER.debug("No chart_export configuration found in configuration.yaml")
-        hass.data[DOMAIN][DATA_CHART_CONFIG] = {}
-
-    # Extract chart_metadata config if present
-    chart_metadata_config = domain_config.get("chart_metadata", {})
-
-    if chart_metadata_config:
-        LOGGER.debug("Loaded chart_metadata configuration from configuration.yaml")
-        hass.data[DOMAIN][DATA_CHART_METADATA_CONFIG] = chart_metadata_config
-    else:
-        LOGGER.debug("No chart_metadata configuration found in configuration.yaml")
-        hass.data[DOMAIN][DATA_CHART_METADATA_CONFIG] = {}
+        ir.async_delete_issue(hass, DOMAIN, DEPRECATED_YAML_ISSUE_ID)
 
     # Blueprints are kept in the repo but not distributed yet.
     # await hass.async_add_executor_job(_install_blueprints, hass.config.config_dir)
@@ -197,6 +190,7 @@ async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> No
     This ensures existing configs get sensible defaults when new options are added.
     Runs automatically on integration startup.
     """
+    log = entry_log(entry, LOGGER)
     migration_performed = False
     migrated = dict(entry.options)
 
@@ -207,9 +201,8 @@ async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> No
     if CONF_CURRENCY_DISPLAY_MODE not in migrated:
         migrated[CONF_CURRENCY_DISPLAY_MODE] = DISPLAY_MODE_SUBUNIT
         migration_performed = True
-        LOGGER.info(
-            "[%s] Migrated legacy config: Set currency_display_mode=%s (preserves pre-v1.1.0 behavior)",
-            entry.title,
+        log.info(
+            "Migrated legacy config: Set currency_display_mode=%s (preserves pre-v1.1.0 behavior)",
             DISPLAY_MODE_SUBUNIT,
         )
 
@@ -228,9 +221,8 @@ async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> No
                 old_val = migrated[key]
                 migrated[key] = round(old_val / 100, 6)
                 migration_performed = True
-                LOGGER.info(
-                    "[%s] Migrated config: %s = %s -> %s (converted to base currency)",
-                    entry.title,
+                log.info(
+                    "Migrated config: %s = %s -> %s (converted to base currency)",
                     key,
                     old_val,
                     migrated[key],
@@ -239,44 +231,27 @@ async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> No
     # Save migrated options if any changes were made
     if migration_performed:
         hass.config_entries.async_update_entry(entry, options=migrated)
-        LOGGER.debug("[%s] Config migration completed", entry.title)
+        log.debug("Config migration completed")
 
 
-def _get_access_token(hass: HomeAssistant, entry: ConfigEntry) -> str:
+def _get_access_token(entry: ConfigEntry) -> str:
     """
-    Get access token from entry or parent entry.
+    Return the access token of this entry.
 
-    For parent entries, the token is stored in entry.data.
-    For subentries, we need to find the parent entry and get its token.
-
-    Args:
-        hass: HomeAssistant instance
-        entry: Config entry (parent or subentry)
-
-    Returns:
-        Access token string
+    Every home is an entry of its own and keeps its own token; the token of another entry may belong to another
+    Tibber account and never stands in.
 
     Raises:
-        ConfigEntryAuthFailed: If no access token found
+        ConfigEntryAuthFailed: If the entry has no access token
 
     """
-    # Try to get token from this entry (works for parent)
-    if CONF_ACCESS_TOKEN in entry.data:
-        return entry.data[CONF_ACCESS_TOKEN]
-
-    # This is a subentry, find parent entry
-    # Parent entry is the one without subentries in its data structure
-    # and has the same domain
-    for potential_parent in hass.config_entries.async_entries(DOMAIN):
-        # Parent has ACCESS_TOKEN and is not the current entry
-        if potential_parent.entry_id != entry.entry_id and CONF_ACCESS_TOKEN in potential_parent.data:
-            # Check if this entry is actually a subentry of this parent
-            # (HA Core manages this relationship internally)
-            return potential_parent.data[CONF_ACCESS_TOKEN]
-
-    # No token found anywhere
-    msg = f"No access token found for entry {entry.entry_id}"
-    raise ConfigEntryAuthFailed(msg)
+    if token := entry.data.get(CONF_ACCESS_TOKEN):
+        return token
+    raise ConfigEntryAuthFailed(
+        translation_domain=DOMAIN,
+        translation_key="missing_access_token",
+        translation_placeholders={"title": entry.title},
+    )
 
 
 # https://developers.home-assistant.io/docs/config_entries_index/#setting-up-an-entry
@@ -285,7 +260,7 @@ async def async_setup_entry(
     entry: TibberPricesConfigEntry,
 ) -> bool:
     """Set up this integration using UI."""
-    LOGGER.debug(f"[tibber_prices] async_setup_entry called for entry_id={entry.entry_id}")
+    LOGGER.debug("[tibber_prices] async_setup_entry called for entry_id=%s", entry.entry_id)
 
     # Migrate config options if needed (e.g., set default currency display mode for existing configs)
     await _migrate_config_options(hass, entry)
@@ -293,22 +268,21 @@ async def async_setup_entry(
     # Check for entity migrations (renames, breaking changes) and create repairs
     check_entity_migrations(hass, entry)
 
-    # Preload translations to populate the cache
-    await async_load_translations(hass, "en")
-    await async_load_standard_translations(hass, "en")
-
-    # Try to load translations for the user's configured language if not English
-    if hass.config.language and hass.config.language != "en":
-        await async_load_translations(hass, hass.config.language)
-        await async_load_standard_translations(hass, hass.config.language)
-
-    # Register services when a config entry is loaded
-    async_setup_services(hass)
+    # Entities read their descriptions and the attribution synchronously from this cache
+    await async_load_translations(hass, hass.config.language or "en")
 
     integration = async_get_loaded_integration(hass, entry.domain)
 
-    # Get access token (from this entry if parent, from parent if subentry)
-    access_token = _get_access_token(hass, entry)
+    # Get home_id from config entry (required for single-home pool architecture)
+    home_id = entry.data.get("home_id")
+    if not home_id:
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="entry_missing_home_id",
+            translation_placeholders={"title": entry.title},
+        )
+
+    access_token = _get_access_token(entry)
 
     # Create API client
     api_client = TibberPricesApiClient(
@@ -316,12 +290,6 @@ async def async_setup_entry(
         session=async_get_clientsession(hass),
         version=str(integration.version) if integration.version else "unknown",
     )
-
-    # Get home_id from config entry (required for single-home pool architecture)
-    home_id = entry.data.get("home_id")
-    if not home_id:
-        msg = f"[{entry.title}] Config entry missing home_id (required for interval pool)"
-        raise ConfigEntryAuthFailed(msg)
 
     interval_pool = await _async_create_interval_pool(hass, entry, api_client, home_id)
 
@@ -369,6 +337,12 @@ async def async_setup_entry(
     # coordinator and a set of entities that are wired up during setup.
     entry.async_on_unload(entry.add_update_listener(_async_handle_subentry_change))
 
+    # View devices link to the home device by its ID, so it must exist before any
+    # platform builds their DeviceInfo.
+    dr.async_get(hass).async_get_or_create_from_info(
+        config_entry_id=entry.entry_id, device_info=build_device_info(coordinator)
+    )
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
@@ -402,7 +376,7 @@ async def _async_create_interval_pool(
 
     """
     storage_id = subentry_storage_id(entry.entry_id, subentry)
-    label = f"{entry.title} / {subentry.title}" if subentry is not None else entry.title
+    log = TibberPricesLogAdapter(LOGGER, build_log_prefix(home_id, subentry))
 
     pool_state = await async_load_pool_state(hass, storage_id)
     if pool_state:
@@ -411,24 +385,27 @@ async def _async_create_interval_pool(
             api=api_client,
             hass=hass,
             entry_id=storage_id,
+            config_entry=entry,
+            log=log,
         )
         if restored is not None:
-            LOGGER.debug("[%s] Interval pool restored from storage (auto-save enabled)", label)
+            log.debug("Interval pool restored from storage (auto-save enabled)")
             return restored
 
         # Old multi-home format or corrupted → create new pool
-        LOGGER.info(
-            "[%s] Interval pool storage invalid/corrupted, creating new pool (will rebuild from API)",
-            label,
+        log.info(
+            "Interval pool storage invalid/corrupted, creating new pool (will rebuild from API)",
         )
     else:
-        LOGGER.debug("[%s] Created new interval pool (auto-save enabled)", label)
+        log.debug("Created new interval pool (auto-save enabled)")
 
     return TibberPricesIntervalPool(
         home_id=home_id,
         api=api_client,
         hass=hass,
         entry_id=storage_id,
+        config_entry=entry,
+        log=log,
     )
 
 
@@ -465,10 +442,8 @@ async def _async_setup_subentries(
             interval_pool=pool,
             config=dict(subentry.data),
         )
-        LOGGER.debug(
-            "[%s] Time-travel view '%s' set up: %s, headless=%s, showing %s",
-            entry.title,
-            subentry.title,
+        coordinator.log.for_logger(LOGGER).debug(
+            "Time-travel view set up: %s, headless=%s, showing %s",
             coordinator.time_shift.describe(),
             coordinator.headless,
             coordinator.time.now().isoformat(),
@@ -492,6 +467,7 @@ async def _async_handle_subentry_change(
     if entry.runtime_data is None:
         return
 
+    log = entry.runtime_data.coordinator.log.for_logger(LOGGER)
     current = {subentry.subentry_id: dict(subentry.data) for subentry in iter_time_travel_subentries(entry)}
     active = {subentry_id: view.config for subentry_id, view in entry.runtime_data.subentries.items()}
 
@@ -516,9 +492,9 @@ async def _async_handle_subentry_change(
         view = entry.runtime_data.subentries[subentry_id]
         await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.{subentry_id}").async_remove()
         await async_remove_pool_storage(hass, subentry_storage_id(entry.entry_id, view.subentry))
-        LOGGER.debug("[%s] Dropped cached data of time-travel view %s", entry.title, subentry_id)
+        log.debug("Dropped cached data of time-travel view %s", subentry_id)
 
-    LOGGER.debug("[%s] Time-travel subentries changed, reloading entry", entry.title)
+    log.debug("Time-travel subentries changed, reloading entry")
     hass.config_entries.async_schedule_reload(entry.entry_id)
 
 
@@ -549,16 +525,17 @@ async def async_unload_entry(
     # lets us tell the two apart. Reload/restart keep the cache - that is what
     # the persistent store exists for.
     being_disabled = entry.disabled_by is not None
+    log = entry_log(entry, LOGGER)
 
     # Save interval pool state before unloading
     if entry.runtime_data is not None and entry.runtime_data.interval_pool is not None:
         if being_disabled:
             await async_remove_pool_storage(hass, entry.entry_id)
-            LOGGER.debug("[%s] Entry disabled, interval pool storage dropped", entry.title)
+            log.debug("Entry disabled, interval pool storage dropped")
         else:
             pool_state = entry.runtime_data.interval_pool.to_dict()
             await async_save_pool_state(hass, entry.entry_id, pool_state)
-            LOGGER.debug("[%s] Interval pool state saved on unload", entry.title)
+            log.debug("Interval pool state saved on unload")
 
         # Shutdown interval pool (cancels background tasks)
         await entry.runtime_data.interval_pool.async_shutdown()
@@ -571,7 +548,7 @@ async def async_unload_entry(
                 await async_remove_pool_storage(hass, storage_id)
             else:
                 await async_save_pool_state(hass, storage_id, view.interval_pool.to_dict())
-                LOGGER.debug("[%s] Time-travel view %s pool state saved on unload", entry.title, subentry_id)
+                log.debug("Time-travel view %s pool state saved on unload", subentry_id)
             await view.interval_pool.async_shutdown()
 
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -588,16 +565,6 @@ async def async_unload_entry(
             for view in entry.runtime_data.subentries.values():
                 await view.coordinator.clear_cache()
 
-    # Unregister services if this was the last config entry
-    if not hass.config_entries.async_entries(DOMAIN):
-        for service in [
-            "get_chartdata",
-            "get_apexcharts_yaml",
-            "refresh_user_data",
-        ]:
-            if hass.services.has_service(DOMAIN, service):
-                hass.services.async_remove(DOMAIN, service)
-
     return unload_ok
 
 
@@ -607,13 +574,12 @@ async def async_remove_entry(
 ) -> None:
     """Handle removal of an entry."""
     # Remove coordinator cache storage
-    if storage := Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"):
-        LOGGER.debug(f"[tibber_prices] async_remove_entry removing cache store for entry_id={entry.entry_id}")
-        await storage.async_remove()
+    LOGGER.debug("[tibber_prices] async_remove_entry removing cache store for entry_id=%s", entry.entry_id)
+    await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_remove()
 
     # Remove interval pool storage
     await async_remove_pool_storage(hass, entry.entry_id)
-    LOGGER.debug(f"[tibber_prices] async_remove_entry removed interval pool storage for entry_id={entry.entry_id}")
+    LOGGER.debug("[tibber_prices] async_remove_entry removed interval pool storage for entry_id=%s", entry.entry_id)
 
     # Each time-travel view has its own cache store and interval pool storage
     for subentry in iter_time_travel_subentries(entry):
@@ -626,11 +592,3 @@ async def async_remove_entry(
     # remaining = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
     # if not remaining:
     #     await hass.async_add_executor_job(_remove_blueprints, hass.config.config_dir)
-
-
-async def async_reload_entry(
-    hass: HomeAssistant,
-    entry: TibberPricesConfigEntry,
-) -> None:
-    """Reload config entry."""
-    await hass.config_entries.async_reload(entry.entry_id)
