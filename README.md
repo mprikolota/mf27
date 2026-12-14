@@ -79,6 +79,19 @@ After pulling updates, restart Home Assistant (or reload the specific integratio
 
 Entity IDs in YAML are tied to this installation; if you rename entities in the UI, update the matching YAML.
 
+### Winter mode (Anker Solarbank 2)
+
+`input_boolean.winter_mode` switches the Solarbank 2 system load preset into a discharge-suppressing winter profile. The price-driven automation `automation.solix_home_preset_based_on_tibber_price_level` (config id `solix_preset_price_based`) re-evaluates the preset on price-level changes, on Home Assistant start, and immediately when the toggle changes.
+
+| Price level | Winter off | Winter on |
+|---|---:|---:|
+| `very_expensive` | 300 W | 300 W |
+| `expensive` | 200 W | 200 W |
+| `normal` | 100 W | **0 W (no discharge)** |
+| `cheap`, `very_cheap` | 0 W | 0 W |
+
+A 0 W preset means the station does not discharge the battery to cover house load; grid power is used instead. Expensive hours still discharge (200/300 W), and the station's own `soc_min` (10 %) remains the lower bound — no extra SOC guard was added. The solar-based automation `solix_preset_auto` must stay disabled: both automations write the same preset.
+
 ## QCells QHome-style dashboard
 
 A dedicated Lovelace dashboard (**QCells QHome**) mirrors the QHome app layout as far as stock cards allow:

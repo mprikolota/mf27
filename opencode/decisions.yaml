@@ -105,7 +105,8 @@ notes:
     integrations:
       - anker_solix
       - tibber_prices
-    status: active
+    status: superseded
+    superseded_by: 2026-12-14-anker-winter-mode-suppresses-discharge
   - id: 2026-12-12-solax-modbus-is-configured-at-192-168
     date: 2026-12-12
     title: solax_modbus is configured at 192.168.178.99, same inverter as QCells cloud
@@ -135,4 +136,28 @@ notes:
       so its Resolution note persists by design. GitHub already holds the YAML.
     integrations:
       - backup
+    status: active
+  - id: 2026-12-14-anker-winter-mode-suppresses-discharge
+    date: 2026-12-14
+    title: Anker winter mode suppresses discharge at normal/cheap prices
+    decision: Solarbank 2 preset stays price-driven; input_boolean.winter_mode sets normal=0 W
+      (no discharge), cheap/very_cheap=0 W, expensive=200 W, very_expensive=300 W. Winter
+      off keeps 300/200/100/0/0. Toggling re-runs the price automation.
+    rationale: Winter raises the value of keeping the battery charged, so normal-price hours
+      should no longer discharge it; expensive hours still discharge. The station already
+      enforces discharge_lower_limit (soc_min 10%), so no extra SOC guard was added. The
+      solar-based automation solix_preset_auto must remain disabled because both
+      automations write the same preset.
+    entities:
+      - input_boolean.winter_mode
+      - number.solarbank_2_e1600_pro_system_output_preset
+      - automation.solix_home_preset_based_on_tibber_price_level
+      - automation.solix_auto_adjust_home_preset_based_on_solar_power
+      - sensor.mf27_current_price_level
+    files:
+      - README.md
+      - automations.yaml
+    integrations:
+      - anker_solix
+      - tibber_prices
     status: active
