@@ -454,14 +454,20 @@
     entity_id: sensor.mf27_current_price_level
   - trigger: homeassistant
     event: start
+  - trigger: state
+    entity_id: input_boolean.winter_mode
   conditions: []
   actions:
   - action: number.set_value
     target:
       entity_id: number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
     data:
-      value: '{% set presets = {''very_expensive'': 400, ''expensive'': 300, ''normal'':
-        150, ''cheap'': 0, ''very_cheap'': 0} %} {{ presets.get(states(''sensor.mf27_current_price_level''),
+      value: '{% set winter = is_state(''input_boolean.winter_mode'', ''on'') %}
+
+        {% set presets = {''very_expensive'': 400, ''expensive'': 300, ''normal'':
+        0 if winter else 150, ''cheap'': 0, ''very_cheap'': 0} %}
+
+        {{ presets.get(states(''sensor.mf27_current_price_level''), 0 if winter else
         150) }}'
   mode: single
 - id: '1797081997667'

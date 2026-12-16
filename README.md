@@ -92,6 +92,19 @@ Entity IDs in YAML are tied to this installation; if you rename entities in the 
 
 A 0 W preset means the station does not discharge the battery to cover house load; grid power is used instead. Expensive hours still discharge (200/300 W), and the station's own `soc_min` (10 %) remains the lower bound — no extra SOC guard was added. The solar-based automation `solix_preset_auto` must stay disabled: both automations write the same preset.
 
+### Winter mode (Marstek Jupiter C plus)
+
+The same `input_boolean.winter_mode` is used by `automation.marstek_home_preset_based_on_tibber_price_level` (config id `marstek_preset_price_based`), which writes `number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power` (0–800 W) on the HAME JPLS-8H. It re-evaluates on price-level changes, on Home Assistant start, and immediately when the toggle changes.
+
+| Price level | Winter off | Winter on |
+|---|---:|---:|
+| `very_expensive` | 400 W | 400 W |
+| `expensive` | 300 W | 300 W |
+| `normal` | 150 W | **0 W (no discharge)** |
+| `cheap`, `very_cheap` | 0 W | 0 W |
+
+Rationale: in winter there is too little PV to recharge the batteries, so normal-price hours should not drain them further; expensive hours still discharge. No separate SOC guard was added. The five solar-band Marstek automations (`01`–`05`) are deliberately off because they write the same preset number.
+
 ## QCells QHome-style dashboard
 
 A dedicated Lovelace dashboard (**QCells QHome**) mirrors the QHome app layout as far as stock cards allow:

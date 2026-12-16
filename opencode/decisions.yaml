@@ -160,4 +160,34 @@ notes:
     integrations:
       - anker_solix
       - tibber_prices
+    status: superseded
+    superseded_by: 2026-12-14-winter-mode-suppresses-discharge-for
+  - id: 2026-12-14-winter-mode-suppresses-discharge-for
+    date: 2026-12-14
+    title: Winter mode suppresses discharge for Anker and Marstek batteries
+    decision: "input_boolean.winter_mode sets both price-driven battery presets to
+      no-discharge at normal/cheap prices. Anker: normal 0 W (else 100), expensive 200,
+      very_expensive 300. Marstek: normal 0 W (else 150), expensive 300, very_expensive
+      400. Toggling re-runs both automations."
+    rationale: Winter has too little PV to recharge the batteries, which were staying at very
+      low SOC (Marstek 16% while discharging ~197 W at a normal price). Preserving charge
+      at normal/cheap hours addresses this; expensive hours still discharge. Station-level
+      lower limits remain the only SOC guard. The solar-driven preset automations for both
+      devices stay off because they write the same preset numbers.
+    entities:
+      - input_boolean.winter_mode
+      - number.solarbank_2_e1600_pro_system_output_preset
+      - number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
+      - automation.solix_home_preset_based_on_tibber_price_level
+      - automation.marstek_home_preset_based_on_tibber_price_level
+      - automation.solix_auto_adjust_home_preset_based_on_solar_power
+      - automation.marstek_supplement_from_battery_when_solar_is_low_200w
+      - sensor.mf27_current_price_level
+    files:
+      - README.md
+      - automations.yaml
+    integrations:
+      - anker_solix
+      - tibber_prices
+      - mqtt
     status: active
