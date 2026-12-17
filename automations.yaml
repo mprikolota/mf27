@@ -365,7 +365,8 @@
   alias: 'SolaX: Min SOC based on Tibber price level'
   description: Adjusts the minimum SOC for self-use discharge based on the current
     Tibber price level and 3h lookahead. Preserves 65% before peaks, drains to 30%
-    when falling toward cheap night (keeping a morning-peak buffer).
+    when falling toward cheap night (keeping a morning-peak buffer). During a best
+    price period it forces the minimum SOC to 100% to prevent discharge.
   triggers:
   - trigger: state
     entity_id: sensor.mf27_current_price_level
@@ -373,36 +374,45 @@
     entity_id: sensor.mf27_price_trajectory_3h
   - trigger: homeassistant
     event: start
+  - trigger: state
+    entity_id: binary_sensor.mf27_best_price_period
+    to:
+    - 'on'
+    - 'off'
   conditions:
   - condition: template
-    value_template: "{% set lvl = states('sensor.mf27_current_price_level') %} {%
-      set traj = states('sensor.mf27_price_trajectory_3h') %} {% set peak_in = states('sensor.mf27_peak_price_starts_in')
-      | float(99) %} {% if lvl == 'very_cheap' %}{% set target = 95 %} {% elif lvl
-      == 'cheap' %}{% set target = 80 %} {% elif lvl == 'expensive' %}{% set target
-      = 20 %} {% elif lvl == 'very_expensive' %}{% set target = 10 %} {% elif lvl
-      == 'normal' %}\n  {% if peak_in <= 6 or traj in ['rising', 'strongly_rising']
-      %}{% set target = 65 %}\n  {% elif traj in ['falling', 'strongly_falling'] %}{%
-      set target = 30 %}\n  {% else %}{% set target = 50 %}{% endif %}\n{% else %}{%
-      set target = none %}{% endif %} {{ target is not none and states('number.solax_4_inverter_selfuse_discharge_min_soc')
-      | int(-1) != target }}"
+    value_template: '{% set best = is_state(''binary_sensor.mf27_best_price_period'',
+      ''on'') %}{% set lvl = states(''sensor.mf27_current_price_level'') %}{% set
+      traj = states(''sensor.mf27_price_trajectory_3h'') %}{% set peak_in = states(''sensor.mf27_peak_price_starts_in'')
+      | float(99) %}{% if best %}{% set target = 100 %}{% elif lvl == ''very_cheap''
+      %}{% set target = 95 %}{% elif lvl == ''cheap'' %}{% set target = 80 %}{% elif
+      lvl == ''expensive'' %}{% set target = 20 %}{% elif lvl == ''very_expensive''
+      %}{% set target = 10 %}{% elif lvl == ''normal'' %}{% if peak_in <= 6 or traj
+      in [''rising'', ''strongly_rising''] %}{% set target = 65 %}{% elif traj in
+      [''falling'', ''strongly_falling''] %}{% set target = 30 %}{% else %}{% set
+      target = 50 %}{% endif %}{% else %}{% set target = none %}{% endif %}{{ target
+      is not none and states(''number.solax_4_inverter_selfuse_discharge_min_soc'')
+      | int(-1) != target }}'
   actions:
   - action: number.set_value
     target:
       entity_id: number.solax_4_inverter_selfuse_discharge_min_soc
     data:
-      value: "{% set lvl = states('sensor.mf27_current_price_level') %} {% set traj
-        = states('sensor.mf27_price_trajectory_3h') %} {% set peak_in = states('sensor.mf27_peak_price_starts_in')
-        | float(99) %} {% if lvl == 'very_cheap' %}95 {% elif lvl == 'cheap' %}80
-        {% elif lvl == 'expensive' %}20 {% elif lvl == 'very_expensive' %}10 {% elif
-        lvl == 'normal' %}\n  {% if peak_in <= 6 or traj in ['rising', 'strongly_rising']
-        %}65\n  {% elif traj in ['falling', 'strongly_falling'] %}30\n  {% else %}50{%
-        endif %}\n{% else %}50{% endif %}"
+      value: '{% set best = is_state(''binary_sensor.mf27_best_price_period'', ''on'')
+        %}{% set lvl = states(''sensor.mf27_current_price_level'') %}{% set traj =
+        states(''sensor.mf27_price_trajectory_3h'') %}{% set peak_in = states(''sensor.mf27_peak_price_starts_in'')
+        | float(99) %}{% if best %}100{% elif lvl == ''very_cheap'' %}95{% elif lvl
+        == ''cheap'' %}80{% elif lvl == ''expensive'' %}20{% elif lvl == ''very_expensive''
+        %}10{% elif lvl == ''normal'' %}{% if peak_in <= 6 or traj in [''rising'',
+        ''strongly_rising''] %}65{% elif traj in [''falling'', ''strongly_falling'']
+        %}30{% else %}50{% endif %}{% else %}50{% endif %}'
   mode: single
 - id: solix_preset_price_based
   alias: 'Solix: Home preset based on Tibber price level'
   description: Sets the Solarbank 2 system load preset from the current Tibber price
     level. Higher preset when electricity is expensive (battery covers more of the
-    house load), lower preset when cheap (preserve battery, buy grid).
+    house load), lower preset when cheap (preserve battery, buy grid). During a best
+    price period the preset is forced to 0 W to prevent battery discharge.
   triggers:
   - trigger: state
     entity_id: sensor.mf27_current_price_level
@@ -410,19 +420,22 @@
     event: start
   - trigger: state
     entity_id: input_boolean.winter_mode
+  - trigger: state
+    entity_id: binary_sensor.mf27_best_price_period
+    to:
+    - 'on'
+    - 'off'
   conditions: []
   actions:
   - action: number.set_value
     target:
       entity_id: number.solarbank_2_e1600_pro_system_output_preset
     data:
-      value: '{% set winter = is_state(''input_boolean.winter_mode'', ''on'') %}
-
-        {% set presets = {''very_expensive'': 300, ''expensive'': 200, ''normal'':
-        0 if winter else 100, ''cheap'': 0, ''very_cheap'': 0} %}
-
-        {{ presets.get(states(''sensor.mf27_current_price_level''), 0 if winter else
-        100) }}'
+      value: '{% set best = is_state(''binary_sensor.mf27_best_price_period'', ''on'')
+        %}{% set winter = is_state(''input_boolean.winter_mode'', ''on'') %}{% set
+        presets = {''very_expensive'': 300, ''expensive'': 200, ''normal'': 0 if winter
+        else 100, ''cheap'': 0, ''very_cheap'': 0} %}{{ 0 if best else presets.get(states(''sensor.mf27_current_price_level''),
+        0 if winter else 100) }}'
   mode: single
 - id: charger_plug_recovery_sync
   alias: 'Charger Recovery: Re-evaluate Tibber price when plug comes back'
@@ -448,7 +461,8 @@
   alias: 'Marstek: Home preset based on Tibber price level'
   description: Sets the Marstek Jupiter output preset from the current Tibber price
     level. Higher preset when electricity is expensive (battery covers more of the
-    house load), lower preset when cheap (preserve battery, buy grid).
+    house load), lower preset when cheap (preserve battery, buy grid). During a best
+    price period the preset is forced to 0 W to prevent battery discharge.
   triggers:
   - trigger: state
     entity_id: sensor.mf27_current_price_level
@@ -456,19 +470,22 @@
     event: start
   - trigger: state
     entity_id: input_boolean.winter_mode
+  - trigger: state
+    entity_id: binary_sensor.mf27_best_price_period
+    to:
+    - 'on'
+    - 'off'
   conditions: []
   actions:
   - action: number.set_value
     target:
       entity_id: number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
     data:
-      value: '{% set winter = is_state(''input_boolean.winter_mode'', ''on'') %}
-
-        {% set presets = {''very_expensive'': 400, ''expensive'': 300, ''normal'':
-        0 if winter else 150, ''cheap'': 0, ''very_cheap'': 0} %}
-
-        {{ presets.get(states(''sensor.mf27_current_price_level''), 0 if winter else
-        150) }}'
+      value: '{% set best = is_state(''binary_sensor.mf27_best_price_period'', ''on'')
+        %}{% set winter = is_state(''input_boolean.winter_mode'', ''on'') %}{% set
+        presets = {''very_expensive'': 400, ''expensive'': 300, ''normal'': 0 if winter
+        else 150, ''cheap'': 0, ''very_cheap'': 0} %}{{ 0 if best else presets.get(states(''sensor.mf27_current_price_level''),
+        0 if winter else 150) }}'
   mode: single
 - id: '1797081997667'
   alias: Wolf Heat Pump - Tibber Cheap Hour Boost
