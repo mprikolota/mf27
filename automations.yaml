@@ -502,3 +502,91 @@
         target:
           entity_id: switch.technic_room_shelly_booster
   mode: single
+- id: '1797528407889'
+  alias: Wolf Heat Pump - Shelly Booster (Best Price)
+  description: Runs the Shelly booster only during best price periods, stops it during
+    peak periods, and limits continuous runtime to 3 hours.
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.mf27_best_price_period
+    to: 'on'
+    id: best_on
+  - trigger: state
+    entity_id: binary_sensor.mf27_peak_price_period
+    to: 'off'
+    id: peak_off
+  - trigger: state
+    entity_id: binary_sensor.mf27_best_price_period
+    to: 'off'
+    id: best_off
+  - trigger: state
+    entity_id: binary_sensor.mf27_peak_price_period
+    to: 'on'
+    id: peak_on
+  - trigger: state
+    entity_id: switch.technic_room_shelly_booster
+    to: 'on'
+    for:
+      hours: 3
+    id: max_runtime
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id:
+        - best_on
+        - peak_off
+      - condition: state
+        entity_id: binary_sensor.mf27_best_price_period
+        state: 'on'
+      - condition: state
+        entity_id: binary_sensor.mf27_peak_price_period
+        state: 'off'
+      sequence:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.technic_room_shelly_booster
+    - conditions:
+      - condition: trigger
+        id:
+        - best_off
+        - peak_on
+        - max_runtime
+      sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.technic_room_shelly_booster
+  mode: queued
+- id: '1797528849969'
+  alias: Trockner UG - Tibber Price Control
+  description: Turns the Trockner UG plug off when the Tibber price level is expensive
+    or very expensive, and on otherwise.
+  triggers:
+  - trigger: state
+    entity_id: sensor.mf27_current_price_level
+  - trigger: homeassistant
+    event: start
+  actions:
+  - choose:
+    - conditions:
+      - condition: state
+        entity_id: sensor.mf27_current_price_level
+        state:
+        - expensive
+        - very_expensive
+      sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.smart_plug_1908210317988025185548e1e9022b17_outlet
+    - conditions:
+      - condition: state
+        entity_id: sensor.mf27_current_price_level
+        state:
+        - very_cheap
+        - cheap
+        - normal
+      sequence:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.smart_plug_1908210317988025185548e1e9022b17_outlet
+  mode: single
