@@ -191,3 +191,24 @@ notes:
       - tibber_prices
       - mqtt
     status: active
+  - id: 2026-12-17-best-price-period-forces-zero-battery
+    date: 2026-12-17
+    title: Best Price Period forces zero battery discharge
+    decision: While binary_sensor.mf27_best_price_period is on, Anker and Marstek presets are
+      forced to 0 W and SolaX self-use discharge min SOC to 100%; price/winter rules
+      resume when it turns off.
+    rationale: Best price periods are the cheapest grid window; suppressing battery discharge
+      preserves stored energy and avoids draining batteries when grid power is cheapest.
+      Implemented via best-period state triggers in the three price automations.
+    entities:
+      - binary_sensor.mf27_best_price_period
+      - number.solarbank_2_e1600_pro_system_output_preset
+      - number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
+      - number.solax_4_inverter_selfuse_discharge_min_soc
+      - automation.solix_home_preset_based_on_tibber_price_level
+      - automation.marstek_home_preset_based_on_tibber_price_level
+      - automation.solax_min_soc_based_on_tibber_price_level
+    files:
+      - automations.yaml
+      - README.md
+    status: active

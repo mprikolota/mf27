@@ -105,6 +105,16 @@ The same `input_boolean.winter_mode` is used by `automation.marstek_home_preset_
 
 Rationale: in winter there is too little PV to recharge the batteries, so normal-price hours should not drain them further; expensive hours still discharge. No separate SOC guard was added. The five solar-band Marstek automations (`01`–`05`) are deliberately off because they write the same preset number.
 
+### Best price period (Anker, Marstek, SolaX)
+
+While `binary_sensor.mf27_best_price_period` is `on`, battery discharge is suppressed on all three systems:
+
+- **Anker Solarbank 2** — `solix_preset_price_based` forces the system load preset to **0 W**
+- **Marstek/HAME** — `marstek_preset_price_based` forces the period-0 power preset to **0 W**
+- **SolaX** — `solax_min_soc_price_based` forces `number.solax_4_inverter_selfuse_discharge_min_soc` to **100 %**
+
+All three automations also trigger on best-period `on`/`off` transitions. When the period ends, the normal price-level and winter-mode logic resumes automatically. Rationale: a best price period is the cheapest grid window, so stored energy should be preserved instead of being discharged to cover house load.
+
 ## QCells QHome-style dashboard
 
 A dedicated Lovelace dashboard (**QCells QHome**) mirrors the QHome app layout as far as stock cards allow:
