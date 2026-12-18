@@ -73,7 +73,7 @@ After pulling updates, restart Home Assistant (or reload the specific integratio
 ## Configuration highlights (YAML ↔ hardware)
 
 - **Tibber Pulse** — Whole-house power and price entities (e.g. production for load-shifting automations: `sensor.tibber_pulse_mf27_power_production` in [`automations.yaml`](automations.yaml)); configure the Tibber integration in the UI for full meter and pricing data.
-- **QCells (main system)** — REST sensor in [`configuration.yaml`](configuration.yaml) (`!secret qcells_cloud`); derived sensors and labels in [`templates/qcells.yaml`](templates/qcells.yaml) (device/state classes aligned with the Energy dashboard where applicable).
+- **QCells (main system)** — REST sensor in [`configuration.yaml`](configuration.yaml) (`!secret qcells_cloud`, `timeout: 45`); derived sensors and labels in [`templates/qcells.yaml`](templates/qcells.yaml) retain their last value while the cloud sensor is unavailable (device/state classes aligned with the Energy dashboard where applicable).
 - **Anker Solix** — `anker_solix.set_solarbank_schedule` in automations; consolidated `choose` action in `solix_preset_auto` applies preset bands. AC output capped at 800 W (Balkonkraftwerk regs). Battery solar-only, no AC charging.
 - **Marstek Jupiter C plus** — PV total and derived battery power in [`templates/marstek.yaml`](templates/marstek.yaml); solar bands use `sensor.marstek_garage_total_pv_power`.
 
@@ -115,6 +115,20 @@ While `binary_sensor.mf27_best_price_period` is `on`, battery discharge is suppr
 
 All three automations also trigger on best-period `on`/`off` transitions. When the period ends, the normal price-level and winter-mode logic resumes automatically. Rationale: a best price period is the cheapest grid window, so stored energy should be preserved instead of being discharged to cover house load.
 
+### QCells cloud resilience and SolaX local power
+
+The QCells cloud REST API can time out for minutes at a time. The `sensor.qcells_cloud` REST sensor uses a **45 s request timeout** (below Home Assistant's 60 s `SLOW_SETUP_MAX_WAIT`, so a slow request can still complete and retry instead of aborting setup). The template sensors in `templates/qcells.yaml` keep their previous state whenever the cloud sensor has no valid value, so `sensor.qcells_cloud_acpower`, `sensor.qcells_cloud_house_load`, `sensor.total_house_load`, the inverter/BMS status sensors and the `utility_meter` totals hold steady through a cloud outage and update again when the next response arrives; `QCells Inverter status` falls back to `sensor.solax_4_inverter_run_mode`. The `qcells_rest_recovery` automation reloads the REST platform and notifies if the sensor is still unavailable after startup.
+
+On the live **energy-management** power-flow card, local SolaX Modbus readings substitute for QCells cloud values so the card does not lag or freeze during a cloud outage:
+
+| Card field | Entity | Reason |
+|---|---|---|
+| Solar | `sensor.solax_4_inverter_pv_power_total` | Local DC PV total |
+| Grid load secondary info | `sensor.solax_4_inverter_grid_import` | Local grid import in W |
+| Home | `sensor.total_house_load` | Kept: sums QCells house load with Anker and HAME contributions; SolaX's own house load is inverter-only |
+
+All other dashboards, the Energy Dashboard and the lifetime `utility_meter` totals stay on QCells so historical statistics are not split. `sensor.qcells_cloud_battery_usable` is a derived Wh estimate with `device_class: energy`; its `state_class` is `total` (valid for an energy value that rises and falls with charging), avoiding the invalid `measurement`/energy combination.
+
 ## QCells QHome-style dashboard
 
 A dedicated Lovelace dashboard (**QCells QHome**) mirrors the QHome app layout as far as stock cards allow:
@@ -135,6 +149,10 @@ A dedicated Lovelace dashboard (**QCells QHome**) mirrors the QHome app layout a
 QHome’s **donut** “yield vs consumption” breakdown and some **daily self-use %** metrics need either the **Energy** dashboard (long-term statistics) or an extra card such as **ApexCharts** (HACS). The markdown note at the bottom of the view summarizes that.
 
 ## Known issues
+
+### QCells cloud REST outages
+
+QCells cloud outages are upstream (the REST endpoint intermittently takes longer than 45 s) and not a local network or SolaX fault. During an outage, QCells cloud-backed template sensors hold their last values rather than going `unavailable`, so the Energy Dashboard and history stay continuous, but live QCells cloud readings are stale until the next successful poll. The energy-management power-flow card uses local SolaX Modbus power values for its solar and grid-load fields; all other dashboards, including the QCells QHome dashboard, still show QCells cloud values. No configuration change is needed when the cloud recovers; the next successful response updates the sensors automatically.
 
 ### Meross plugs flap between available and unavailable
 
