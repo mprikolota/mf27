@@ -287,8 +287,10 @@
   mode: single
 - id: qcells_rest_recovery
   alias: 'QCells: Reload REST platform if sensor unavailable'
-  description: Recovers sensor.qcells_cloud after startup when the REST platform takes
-    over 60 seconds to set up, leaving the sensor unavailable.
+  description: 'Recovers sensor.qcells_cloud after startup when the REST platform
+    setup exceeds the 45 s timeout: reloads the REST platform if the sensor is still
+    unavailable after 3 minutes, then notifies if it remains unavailable 1 minute
+    later.'
   triggers:
   - trigger: homeassistant
     event: start

@@ -402,7 +402,7 @@
       state: "{{ 9200 * (max(states('sensor.qcells_bms_energy_soc') | float(default=0) - 10, 0) / 100) }}"
       unit_of_measurement: "Wh"
       device_class: energy
-      state_class: measurement
+      state_class: total
 
     - name: "QCells Cloud Solar plus Battery total"
       unique_id: qcells_cloud_solar_plus_battery_total
