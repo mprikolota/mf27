@@ -579,20 +579,28 @@
 - id: '1797528849969'
   alias: Trockner UG - Tibber Price Control
   description: Turns the Trockner UG plug off when the Tibber price level is expensive
-    or very expensive, and on otherwise.
+    or very expensive, or during the day's Peak Price Period, and on otherwise.
   triggers:
   - trigger: state
     entity_id: sensor.mf27_current_price_level
+  - trigger: state
+    entity_id: binary_sensor.mf27_peak_price_period
   - trigger: homeassistant
     event: start
   actions:
   - choose:
     - conditions:
-      - condition: state
-        entity_id: sensor.mf27_current_price_level
-        state:
-        - expensive
-        - very_expensive
+      - condition: or
+        conditions:
+        - condition: state
+          entity_id: sensor.mf27_current_price_level
+          state:
+          - expensive
+          - very_expensive
+        - condition: state
+          entity_id: binary_sensor.mf27_peak_price_period
+          state:
+          - 'on'
       sequence:
       - action: switch.turn_off
         target:
@@ -604,6 +612,10 @@
         - very_cheap
         - cheap
         - normal
+      - condition: state
+        entity_id: binary_sensor.mf27_peak_price_period
+        state:
+        - 'off'
       sequence:
       - action: switch.turn_on
         target:
