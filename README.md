@@ -117,7 +117,7 @@ All three automations also trigger on best-period `on`/`off` transitions. When t
 
 ### QCells cloud resilience and SolaX local power
 
-The QCells cloud REST API can time out for minutes at a time. The `sensor.qcells_cloud` REST sensor uses a **45 s request timeout** (below Home Assistant's 60 s `SLOW_SETUP_MAX_WAIT`, so a slow request can still complete and retry instead of aborting setup). The template sensors in `templates/qcells.yaml` keep their previous state whenever the cloud sensor has no valid value, so `sensor.qcells_cloud_acpower`, `sensor.qcells_cloud_house_load`, `sensor.total_house_load`, the inverter/BMS status sensors and the `utility_meter` totals hold steady through a cloud outage and update again when the next response arrives; `QCells Inverter status` falls back to `sensor.solax_4_inverter_run_mode`. The `qcells_rest_recovery` automation reloads the REST platform and notifies if the sensor is still unavailable after startup.
+The QCells cloud REST API can time out for minutes at a time. The `sensor.qcells_cloud` REST sensor uses a **45 s request timeout** (below Home Assistant's 60 s `SLOW_SETUP_MAX_WAIT`, so a slow request can still complete and retry instead of aborting setup). The template sensors in `templates/qcells.yaml` keep their previous state whenever the cloud sensor has no valid value, so `sensor.qcells_cloud_acpower`, `sensor.qcells_cloud_house_load`, the inverter/BMS status sensors and the `utility_meter` totals hold steady through a cloud outage and update again when the next response arrives; `QCells Inverter status` falls back to `sensor.solax_4_inverter_run_mode`. The `qcells_rest_recovery` automation reloads the REST platform and notifies if the sensor is still unavailable after startup.
 
 On the live **energy-management** power-flow card, local SolaX Modbus readings substitute for QCells cloud values so the card does not lag or freeze during a cloud outage:
 
@@ -125,7 +125,7 @@ On the live **energy-management** power-flow card, local SolaX Modbus readings s
 |---|---|---|
 | Solar | `sensor.solax_4_inverter_pv_power_total` | Local DC PV total |
 | Grid load secondary info | `sensor.solax_4_inverter_grid_import` | Local grid import in W |
-| Home | `sensor.total_house_load` | Kept: sums QCells house load with Anker and HAME contributions; SolaX's own house load is inverter-only |
+| Home | `sensor.total_house_load` | `min_max` sum of local `sensor.solax_4_inverter_house_load` plus Anker and HAME contributions; the SolaX reading is inverter-only, so those AC-coupled sources stay in the sum |
 
 All other dashboards, the Energy Dashboard and the lifetime `utility_meter` totals stay on QCells so historical statistics are not split. `sensor.qcells_cloud_battery_usable` is a derived Wh estimate with `device_class: energy`; its `state_class` is `total` (valid for an energy value that rises and falls with charging), avoiding the invalid `measurement`/energy combination.
 
