@@ -90,7 +90,7 @@ Entity IDs in YAML are tied to this installation; if you rename entities in the 
 | `normal` | 100 W | **0 W (no discharge)** |
 | `cheap`, `very_cheap` | 0 W | 0 W |
 
-A 0 W preset means the station does not discharge the battery to cover house load; grid power is used instead. Expensive hours still discharge (200/300 W), and the station's own `soc_min` (10 %) remains the lower bound — no extra SOC guard was added. The solar-based automation `solix_preset_auto` must stay disabled: both automations write the same preset.
+A 0 W preset means the station does not discharge the battery to cover house load; grid power is used instead. Expensive hours still discharge (200/300 W), and the station's own `soc_min` (10 %) remains the lower bound — no extra SOC guard was added. The solar-based automation `solix_preset_auto` must stay disabled: both automations write the same preset. During a peak price period, 100 W is added to the resulting preset (see **Peak price period** below).
 
 ### Winter mode (Marstek Jupiter C plus)
 
@@ -103,7 +103,17 @@ The same `input_boolean.winter_mode` is used by `automation.marstek_home_preset_
 | `normal` | 150 W | **0 W (no discharge)** |
 | `cheap`, `very_cheap` | 0 W | 0 W |
 
-Rationale: in winter there is too little PV to recharge the batteries, so normal-price hours should not drain them further; expensive hours still discharge. No separate SOC guard was added. The five solar-band Marstek automations (`01`–`05`) are deliberately off because they write the same preset number.
+Rationale: in winter there is too little PV to recharge the batteries, so normal-price hours should not drain them further; expensive hours still discharge. No separate SOC guard was added. The five solar-band Marstek automations (`01`–`05`) are deliberately off because they write the same preset number. During a peak price period, 100 W is added to the resulting preset (see **Peak price period** below).
+
+### Marstek/HAME working mode (avoiding app overrides)
+
+The Marstek Jupiter C plus / HAME JPLS-8H storage must stay in **Manual** working mode (`select.hame_energy_jpls_8h_009c1732de0f_working_mode` = `Manual`; the listed options are `Automatic`, `Manual`, `AI`). Per the hm2mqtt device documentation:
+
+- **Manual** makes the device follow its time-period schedule. `marstek_preset_price_based` writes the price-based preset to period 0 (`number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power`, all days 00:00–23:59).
+- **Automatic** follows the CT/meter in real time and ignores the time-period preset.
+- **AI** follows a plan fetched from the Marstek cloud.
+
+For the Home Assistant preset to take effect, period 0 must also be **enabled** (`switch.hame_energy_jpls_8h_009c1732de0f_time_period_0_enabled` = `on`). Writing the power number alone does not enable the period. Keep the device in Manual mode with period 0 enabled, and change the preset power only from Home Assistant. Changing the working mode or the time-period schedule in the Marstek app overrides the Home Assistant control.
 
 ### Best price period (Anker, Marstek, SolaX)
 
@@ -113,7 +123,21 @@ While `binary_sensor.mf27_best_price_period` is `on`, battery discharge is suppr
 - **Marstek/HAME** — `marstek_preset_price_based` forces the period-0 power preset to **0 W**
 - **SolaX** — `solax_min_soc_price_based` forces `number.solax_4_inverter_selfuse_discharge_min_soc` to **100 %**
 
-All three automations also trigger on best-period `on`/`off` transitions. When the period ends, the normal price-level and winter-mode logic resumes automatically. Rationale: a best price period is the cheapest grid window, so stored energy should be preserved instead of being discharged to cover house load.
+All three automations also trigger on best-period `on`/`off` transitions. When the period ends, the normal price-level and winter-mode logic resumes automatically. Best price wins over peak: if both are on, the presets stay 0 W and SolaX Min SOC stays 100 %. Rationale: a best price period is the cheapest grid window, so stored energy should be preserved instead of being discharged to cover house load.
+
+### Peak price period (day's most expensive block)
+
+`binary_sensor.mf27_peak_price_period` marks the day's most expensive price block. It is independent of `sensor.mf27_current_price_level`, so a peak block can still be rated `normal`. While it is `on`:
+
+| System / load | Peak action | Automation |
+|---|---|---|
+| Soul & Niro chargers | Both sockets forced **off**; also switched off again if turned on during peak | `automation.tibber_price_control_soul_niro_sockets` |
+| Anker Solarbank 2 preset | **+100 W** added to the computed preset (`0 W` → `100 W`) unless best price forces `0 W` | `automation.solix_home_preset_based_on_tibber_price_level` |
+| Marstek/HAME period-0 power | **+100 W** added to the computed preset (`0 W` → `100 W`) unless best price forces `0 W` | `automation.marstek_home_preset_based_on_tibber_price_level` |
+| SolaX self-use discharge min SOC | **20 %**, or **10 %** when price level is `very_expensive`; best price `100 %` still wins | `automation.solax_min_soc_based_on_tibber_price_level` |
+| Trockner UG | Plug turned **off** when price level is `expensive`/`very_expensive` or peak is `on`; on only when level is `very_cheap`/`cheap`/`normal` and peak is `off` | `automation.trockner_ug_tibber_price_control` |
+
+Rationale: during the day's most expensive block, avoid flexible consumption (EV charging, dryer) and let storage supply the house load instead of holding charge, while still preserving the battery for best-price windows. All five automations trigger on peak `on`/`off` transitions, and the SolaX Min SOC automation also triggers when `sensor.mf27_peak_price_starts_in` changes. When the peak ends, normal price-level, winter-mode and best-price logic resumes automatically. The Wolf heat pump Shelly booster also stops on peak periods and runs only during best-price windows (continuous runtime capped at 3 hours).
 
 ### QCells cloud resilience and SolaX local power
 
