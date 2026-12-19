@@ -673,3 +673,30 @@
         target:
           entity_id: switch.smart_plug_1908210317988025185548e1e9022b17_outlet
   mode: single
+- id: meross_plugs_turned_off_notify
+  alias: 'Meross Plugs: Notify when turned off'
+  description: Sends a push notification to Maksym's iPhone 17 whenever any Meross
+    smart plug switches from on to off (ignoring unavailable Wi-Fi flaps).
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.smart_plug_1908213466478425185548e1e9022289_outlet
+    - switch.smart_plug_2212097151972551080548e1e9b288f4_outlet
+    - switch.smart_plug_1908210317988025185548e1e9022b17_outlet
+    - switch.smart_plug_1908211895968225185548e1e9022b8b_outlet
+    - switch.smart_plug_2212097361490851080548e1e9b264a8_outlet
+    - switch.smart_plug_2212092775568151080548e1e9b27a77_outlet
+    - switch.smart_plug_2212092469545351080548e1e9b286fb_outlet
+    from: 'on'
+    to: 'off'
+    for:
+      seconds: 10
+  conditions: []
+  actions:
+  - action: notify.mobile_app_maksyms_iphone_17
+    data:
+      title: '{{ trigger.to_state.name }} turned OFF'
+      message: >-
+        {{ trigger.to_state.name }} switched from on to off at {{ now().strftime('%H:%M:%S') }}.
+  mode: parallel
+  max: 10
