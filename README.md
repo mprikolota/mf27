@@ -115,6 +115,17 @@ The Marstek Jupiter C plus / HAME JPLS-8H storage must stay in **Manual** workin
 
 For the Home Assistant preset to take effect, period 0 must also be **enabled** (`switch.hame_energy_jpls_8h_009c1732de0f_time_period_0_enabled` = `on`). Writing the power number alone does not enable the period. Keep the device in Manual mode with period 0 enabled, and change the preset power only from Home Assistant. Changing the working mode or the time-period schedule in the Marstek app overrides the Home Assistant control.
 
+### Load-aware preset cap (Anker + Marstek)
+
+`automation.solix_preset_price_based` and `automation.marstek_preset_price_based` compute their price/winter/peak/best-price targets independently, then cap the **combined** Anker + Marstek preset to the true house load:
+
+- `budget = max(0, sensor.total_house_load − 50 W)` (50 W safety margin for sensor lag/noise)
+- If both targets fit within `budget`, both are written unchanged.
+- Otherwise they are scaled proportionally to `budget`, floored to **50 W steps** (Anker's number step is 10 W, Marstek's 1 W; 50 W is used for both), and any leftover full 50 W step goes to the device with the larger fractional remainder (ties go to Anker).
+- Best price still forces both to `0 W`; peak still adds `100 W` to each target before the cap.
+
+`sensor.total_house_load` is the `min_max` sum of the SolaX residual house load plus Anker AC home power plus HAME combined power, so it represents true house consumption and is invariant to how much the batteries discharge (`sensor.solax_4_inverter_house_load` is the residual and goes negative when the batteries export). That is why the cap is applied to the **sum** of both presets rather than per device against the same load value. Both automations also re-evaluate every **5 minutes** (`time_pattern`) so the cap reacts to load changes between price events, and only call `number.set_value` when the computed value differs from the current preset to avoid unnecessary Anker cloud API calls.
+
 ### Best price period (Anker, Marstek, SolaX)
 
 While `binary_sensor.mf27_best_price_period` is `on`, battery discharge is suppressed on all three systems:

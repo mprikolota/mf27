@@ -453,36 +453,63 @@
     level. Higher preset when electricity is expensive (battery covers more of the
     house load), lower preset when cheap (preserve battery, buy grid). During a best
     price period the preset is forced to 0 W to prevent battery discharge. During
-    a peak price period the configured preset is increased by 100 W.
+    a peak price period the configured preset is increased by 100 W. The combined
+    Anker and Marstek presets are proportionally capped in 50 W steps to the true
+    house load (sensor.total_house_load minus a 50 W margin), so battery discharge
+    never exceeds consumption; re-evaluated every 5 minutes and written only when
+    the value changes.
   triggers:
-  - trigger: state
-    entity_id: sensor.mf27_current_price_level
-  - trigger: homeassistant
-    event: start
-  - trigger: state
-    entity_id: input_boolean.winter_mode
-  - trigger: state
-    entity_id: binary_sensor.mf27_best_price_period
+  - entity_id: sensor.mf27_current_price_level
+    trigger: state
+  - event: start
+    trigger: homeassistant
+  - entity_id: input_boolean.winter_mode
+    trigger: state
+  - entity_id: binary_sensor.mf27_best_price_period
     to:
     - 'on'
     - 'off'
-  - trigger: state
-    entity_id: binary_sensor.mf27_peak_price_period
+    trigger: state
+  - entity_id: binary_sensor.mf27_peak_price_period
     to:
     - 'on'
     - 'off'
+    trigger: state
+  - minutes: /5
+    trigger: time_pattern
   conditions: []
   actions:
-  - action: number.set_value
-    target:
-      entity_id: number.solarbank_2_e1600_pro_system_output_preset
-    data:
-      value: '{% set best = is_state(''binary_sensor.mf27_best_price_period'', ''on'')
+  - variables:
+      target: '{% set best = is_state(''binary_sensor.mf27_best_price_period'', ''on'')
         %}{% set peak = is_state(''binary_sensor.mf27_peak_price_period'', ''on'')
         %}{% set winter = is_state(''input_boolean.winter_mode'', ''on'') %}{% set
-        presets = {''very_expensive'': 300, ''expensive'': 200, ''normal'': 0 if winter
-        else 100, ''cheap'': 0, ''very_cheap'': 0} %}{% set base = presets.get(states(''sensor.mf27_current_price_level''),
-        0 if winter else 100) %}{{ 0 if best else base + (100 if peak else 0) }}'
+        level = states(''sensor.mf27_current_price_level'') %}{% set anker_presets
+        = {''very_expensive'': 300, ''expensive'': 200, ''normal'': 0 if winter else
+        100, ''cheap'': 0, ''very_cheap'': 0} %}{% set marstek_presets = {''very_expensive'':
+        400, ''expensive'': 300, ''normal'': 0 if winter else 150, ''cheap'': 0, ''very_cheap'':
+        0} %}{% set anker_target = 0 if best else anker_presets.get(level, 0 if winter
+        else 100) + (100 if peak else 0) %}{% set marstek_target = 0 if best else
+        marstek_presets.get(level, 0 if winter else 150) + (100 if peak else 0) %}{%
+        set total_target = anker_target + marstek_target %}{% set load = states(''sensor.total_house_load'')
+        | float(-1) %}{% set budget = ([0, load - 50] | max) if load >= 0 else total_target
+        %}{% set scale = 1 if total_target <= budget else (budget / total_target)
+        %}{% set anker_raw = anker_target * scale %}{% set marstek_raw = marstek_target
+        * scale %}{% set anker = (anker_raw // 50) * 50 %}{% set marstek = (marstek_raw
+        // 50) * 50 %}{% set anker_rem = anker_raw - anker %}{% set marstek_rem =
+        marstek_raw - marstek %}{% set leftover = budget - anker - marstek %}{% set
+        give_anker = leftover >= 50 and anker < anker_target and (anker_rem >= marstek_rem
+        or marstek >= marstek_target) %}{% set give_marstek = leftover >= 50 and not
+        give_anker and marstek < marstek_target %}{% set anker = anker + (50 if give_anker
+        else 0) %}{% set marstek = marstek + (50 if give_marstek else 0) %}{{ anker
+        | int }}'
+  - condition: template
+    value_template: '{{ target | int != states(''number.solarbank_2_e1600_pro_system_output_preset'')
+      | int(-1) }}'
+  - action: number.set_value
+    data:
+      value: '{{ target | int }}'
+    target:
+      entity_id: number.solarbank_2_e1600_pro_system_output_preset
   mode: single
 - id: charger_plug_recovery_sync
   alias: 'Charger Recovery: Re-evaluate Tibber price when plug comes back'
@@ -510,36 +537,63 @@
     level. Higher preset when electricity is expensive (battery covers more of the
     house load), lower preset when cheap (preserve battery, buy grid). During a best
     price period the preset is forced to 0 W to prevent battery discharge. During
-    a peak price period the configured preset is increased by 100 W.
+    a peak price period the configured preset is increased by 100 W. The combined
+    Anker and Marstek presets are proportionally capped in 50 W steps to the true
+    house load (sensor.total_house_load minus a 50 W margin), so battery discharge
+    never exceeds consumption; re-evaluated every 5 minutes and written only when
+    the value changes.
   triggers:
-  - trigger: state
-    entity_id: sensor.mf27_current_price_level
-  - trigger: homeassistant
-    event: start
-  - trigger: state
-    entity_id: input_boolean.winter_mode
-  - trigger: state
-    entity_id: binary_sensor.mf27_best_price_period
+  - entity_id: sensor.mf27_current_price_level
+    trigger: state
+  - event: start
+    trigger: homeassistant
+  - entity_id: input_boolean.winter_mode
+    trigger: state
+  - entity_id: binary_sensor.mf27_best_price_period
     to:
     - 'on'
     - 'off'
-  - trigger: state
-    entity_id: binary_sensor.mf27_peak_price_period
+    trigger: state
+  - entity_id: binary_sensor.mf27_peak_price_period
     to:
     - 'on'
     - 'off'
+    trigger: state
+  - minutes: /5
+    trigger: time_pattern
   conditions: []
   actions:
-  - action: number.set_value
-    target:
-      entity_id: number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
-    data:
-      value: '{% set best = is_state(''binary_sensor.mf27_best_price_period'', ''on'')
+  - variables:
+      target: '{% set best = is_state(''binary_sensor.mf27_best_price_period'', ''on'')
         %}{% set peak = is_state(''binary_sensor.mf27_peak_price_period'', ''on'')
         %}{% set winter = is_state(''input_boolean.winter_mode'', ''on'') %}{% set
-        presets = {''very_expensive'': 400, ''expensive'': 300, ''normal'': 0 if winter
-        else 150, ''cheap'': 0, ''very_cheap'': 0} %}{% set base = presets.get(states(''sensor.mf27_current_price_level''),
-        0 if winter else 150) %}{{ 0 if best else base + (100 if peak else 0) }}'
+        level = states(''sensor.mf27_current_price_level'') %}{% set anker_presets
+        = {''very_expensive'': 300, ''expensive'': 200, ''normal'': 0 if winter else
+        100, ''cheap'': 0, ''very_cheap'': 0} %}{% set marstek_presets = {''very_expensive'':
+        400, ''expensive'': 300, ''normal'': 0 if winter else 150, ''cheap'': 0, ''very_cheap'':
+        0} %}{% set anker_target = 0 if best else anker_presets.get(level, 0 if winter
+        else 100) + (100 if peak else 0) %}{% set marstek_target = 0 if best else
+        marstek_presets.get(level, 0 if winter else 150) + (100 if peak else 0) %}{%
+        set total_target = anker_target + marstek_target %}{% set load = states(''sensor.total_house_load'')
+        | float(-1) %}{% set budget = ([0, load - 50] | max) if load >= 0 else total_target
+        %}{% set scale = 1 if total_target <= budget else (budget / total_target)
+        %}{% set anker_raw = anker_target * scale %}{% set marstek_raw = marstek_target
+        * scale %}{% set anker = (anker_raw // 50) * 50 %}{% set marstek = (marstek_raw
+        // 50) * 50 %}{% set anker_rem = anker_raw - anker %}{% set marstek_rem =
+        marstek_raw - marstek %}{% set leftover = budget - anker - marstek %}{% set
+        give_anker = leftover >= 50 and anker < anker_target and (anker_rem >= marstek_rem
+        or marstek >= marstek_target) %}{% set give_marstek = leftover >= 50 and not
+        give_anker and marstek < marstek_target %}{% set anker = anker + (50 if give_anker
+        else 0) %}{% set marstek = marstek + (50 if give_marstek else 0) %}{{ marstek
+        | int }}'
+  - condition: template
+    value_template: '{{ target | int != states(''number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power'')
+      | int(-1) }}'
+  - action: number.set_value
+    data:
+      value: '{{ target | int }}'
+    target:
+      entity_id: number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
   mode: single
 - id: '1797081997667'
   alias: Wolf Heat Pump - Tibber Cheap Hour Boost
