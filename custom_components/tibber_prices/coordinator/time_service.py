@@ -41,10 +41,11 @@ CRITICAL: The tolerance is ONLY for Timer #2 and #3 to correct HA's
 scheduling delays. It is NOT used for Timer #1's offset tracking.
 """
 
-from datetime import datetime, timedelta, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 import math
 from typing import TYPE_CHECKING
 
+from custom_components.tibber_prices.logic.time import shift_real_time
 from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
@@ -61,10 +62,10 @@ if TYPE_CHECKING:
 # All business logic MUST use TimeService instead.
 # =============================================================================
 
+
 # Constants (private - use TimeService methods instead)
 _DEFAULT_INTERVAL_MINUTES = 15  # Tibber uses 15-minute intervals
 _INTERVALS_PER_HOUR = 60 // _DEFAULT_INTERVAL_MINUTES  # 4
-_INTERVALS_PER_DAY = 24 * _INTERVALS_PER_HOUR  # 96
 
 # Rounding tolerance for boundary detection (±2 seconds)
 # This handles Home Assistant's scheduling jitter for Timer #2 (entity updates)
@@ -123,8 +124,10 @@ class TibberPricesTimeService:
                    new instance is created per update cycle, so each cycle
                    sees "real now + offset".
             home_timezone: The home's timezone from Tibber, which sets the
-                   boundaries of the days Tibber publishes prices for. Without
-                   it, Home Assistant's timezone stands in.
+                   boundaries of the days Tibber publishes prices for. The
+                   service then works in it: its now, its days and the
+                   interval times it hands out. Without it, Home Assistant's
+                   timezone stands in.
 
         """
         self._offset = offset or timedelta()
@@ -132,12 +135,20 @@ class TibberPricesTimeService:
         base = reference_time or dt_util.now()
         # Only touch the base when there is something to shift, so a live service
         # keeps the reference object it was handed.
-        self._reference_time = base + self._offset if self._offset else base
+        reference = base + self._offset if self._offset else base
+        self._reference_time = (
+            dt_util.as_local(reference).astimezone(home_timezone) if home_timezone is not None else reference
+        )
 
     @property
     def offset(self) -> timedelta:
         """Return the time-travel offset applied to this service (zero for live data)."""
         return self._offset
+
+    @property
+    def time_zone(self) -> tzinfo:
+        """Return the timezone the service works in: the home's, or Home Assistant's without one."""
+        return self._home_timezone or dt_util.get_default_time_zone()
 
     @property
     def is_time_travel(self) -> bool:
@@ -181,16 +192,18 @@ class TibberPricesTimeService:
 
     def as_local(self, dt: datetime) -> datetime:
         """
-        Convert datetime to user's local timezone.
+        Convert datetime to the home's timezone (Home Assistant's without one).
 
         Args:
             dt: Timezone-aware datetime (any timezone).
 
         Returns:
-            Same moment in time, converted to user's local timezone.
+            Same moment in time, in the home's timezone.
 
         """
-        return dt_util.as_local(dt)
+        if self._home_timezone is None:
+            return dt_util.as_local(dt)
+        return dt.astimezone(self._home_timezone)
 
     def parse_datetime(self, dt_str: str) -> datetime | None:
         """
@@ -234,7 +247,9 @@ class TibberPricesTimeService:
 
         """
         target = dt if dt is not None else self._reference_time
-        return dt_util.start_of_local_day(target)
+        if self._home_timezone is None:
+            return dt_util.start_of_local_day(target)
+        return self._midnight(self.as_local(target).date())
 
     # =========================================================================
     # High-Level API: Domain-Specific Methods
@@ -284,7 +299,7 @@ class TibberPricesTimeService:
             True if dt < now()
 
         """
-        return dt < self.now()
+        return dt.astimezone(UTC) < self.now().astimezone(UTC)
 
     def is_in_future(self, dt: datetime) -> bool:
         """
@@ -297,7 +312,7 @@ class TibberPricesTimeService:
             True if dt >= now()
 
         """
-        return dt >= self.now()
+        return dt.astimezone(UTC) >= self.now().astimezone(UTC)
 
     def is_current_interval(self, start: datetime, end: datetime) -> bool:
         """
@@ -311,8 +326,7 @@ class TibberPricesTimeService:
             True if start <= now() < end
 
         """
-        now = self.now()
-        return start <= now < end
+        return self.is_time_in_period(start, end)
 
     def is_in_day(self, dt: datetime, day: str) -> bool:
         """
@@ -390,8 +404,10 @@ class TibberPricesTimeService:
             is_time_in_period(window_start, window_end, some_timestamp)
 
         """
+        # In UTC: times in one zone compare by wall clock, so the repeated hour when clocks go back
+        # would count as the first one
         t = check_time if check_time is not None else self.now()
-        return start <= t < end
+        return start.astimezone(UTC) <= t.astimezone(UTC) < end.astimezone(UTC)
 
     def is_time_within_horizon(self, target_time: datetime, hours: int) -> bool:
         """
@@ -416,9 +432,8 @@ class TibberPricesTimeService:
             is_time_within_horizon(event_time, hours=24)
 
         """
-        now = self.now()
-        horizon = now + timedelta(hours=hours)
-        return now < target_time <= horizon
+        now = self.now().astimezone(UTC)
+        return now < target_time.astimezone(UTC) <= now + timedelta(hours=hours)
 
     def hours_since(self, past_time: datetime) -> float:
         """
@@ -431,7 +446,7 @@ class TibberPricesTimeService:
             Hours (can be negative if in future, decimal for partial hours)
 
         """
-        delta = self.now() - past_time
+        delta = self.now().astimezone(UTC) - past_time.astimezone(UTC)
         return delta.total_seconds() / 3600
 
     def minutes_until(self, future_time: datetime) -> float:
@@ -445,7 +460,7 @@ class TibberPricesTimeService:
             Minutes (can be negative if in past, decimal for partial minutes)
 
         """
-        delta = future_time - self.now()
+        delta = future_time.astimezone(UTC) - self.now().astimezone(UTC)
         return delta.total_seconds() / 60
 
     def minutes_until_rounded(self, future_time: datetime | str) -> int:
@@ -475,7 +490,7 @@ class TibberPricesTimeService:
                 return 0
             future_time = parsed
 
-        delta = future_time - self.now()
+        delta = future_time.astimezone(UTC) - self.now().astimezone(UTC)
         seconds = delta.total_seconds()
 
         # Standard rounding: 0.5 rounds up (matches HA frontend behavior)
@@ -495,6 +510,15 @@ class TibberPricesTimeService:
 
         """
         return timedelta(minutes=_DEFAULT_INTERVAL_MINUTES)
+
+    def get_interval_end(self, start: datetime) -> datetime:
+        """
+        Return the end of the interval that begins at `start`, in the timezone of `start`.
+
+        Stepped in UTC: the interval from the repeated 02:45 when clocks go back ends at the
+        second 03:00, a quarter hour later, not 75 minutes.
+        """
+        return shift_real_time(start, self.get_interval_duration())
 
     def minutes_to_intervals(self, minutes: int) -> int:
         """
@@ -539,41 +563,19 @@ class TibberPricesTimeService:
         # Calculate total seconds in day
         total_seconds = target.hour * 3600 + target.minute * 60 + target.second + target.microsecond / 1_000_000
 
-        # Find current interval boundaries
-        interval_index = int(total_seconds // (_DEFAULT_INTERVAL_MINUTES * 60))
-        interval_start_seconds = interval_index * _DEFAULT_INTERVAL_MINUTES * 60
+        interval_seconds = _DEFAULT_INTERVAL_MINUTES * 60
+        interval_start_seconds = int(total_seconds // interval_seconds) * interval_seconds
+        distance_to_next = interval_start_seconds + interval_seconds - total_seconds
 
-        next_interval_index = (interval_index + 1) % _INTERVALS_PER_DAY
-        next_interval_start_seconds = next_interval_index * _DEFAULT_INTERVAL_MINUTES * 60
+        hours = int(interval_start_seconds // 3600)
+        minutes = int((interval_start_seconds % 3600) // 60)
+        floored = target.replace(hour=hours, minute=minutes, second=0, microsecond=0)
 
-        # Distance to boundaries
-        distance_to_current = total_seconds - interval_start_seconds
-        if next_interval_index == 0:  # Midnight wrap
-            distance_to_next = (24 * 3600) - total_seconds
-        else:
-            distance_to_next = next_interval_start_seconds - total_seconds
-
-        # Apply tolerance: if within 2 seconds of a boundary, round to it
-        if distance_to_current <= _BOUNDARY_TOLERANCE_SECONDS:
-            # Near current interval start → use it
-            rounded_seconds = interval_start_seconds
-        elif distance_to_next <= _BOUNDARY_TOLERANCE_SECONDS:
-            # Near next interval start → use it
-            # CRITICAL: If rounding to next interval and it wraps to midnight (index 0),
-            # we need to increment to next day, not stay on same day!
-            if next_interval_index == 0:
-                # Rounding to midnight of NEXT day
-                return (target + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-            rounded_seconds = next_interval_start_seconds
-        else:
-            # Not near any boundary → floor to current interval
-            rounded_seconds = interval_start_seconds
-
-        # Build rounded datetime (no midnight wrap needed here - handled above)
-        hours = int(rounded_seconds // 3600)
-        minutes = int((rounded_seconds % 3600) // 60)
-
-        return target.replace(hour=hours, minute=minutes, second=0, microsecond=0)
+        # Within 2 seconds of the next boundary: its interval. Stepped in UTC, so past midnight the next
+        # day, and in the hour that repeats when clocks go back the boundary that really follows.
+        if distance_to_next <= _BOUNDARY_TOLERANCE_SECONDS:
+            return self.get_interval_end(floored)
+        return floored
 
     def get_current_interval_start(self) -> datetime:
         """
@@ -618,9 +620,7 @@ class TibberPricesTimeService:
             offset=-1 → previous interval (14:15:00)
 
         """
-        current_start = self.get_current_interval_start()
-        delta = timedelta(minutes=_DEFAULT_INTERVAL_MINUTES * offset)
-        return current_start + delta
+        return shift_real_time(self.get_current_interval_start(), self.get_interval_duration() * offset)
 
     # -------------------------------------------------------------------------
     # Day Boundaries (midnight-to-midnight windows)
@@ -643,9 +643,13 @@ class TibberPricesTimeService:
             offset_days=-1 → yesterday 00:00
 
         """
-        target_date = self._reference_time.date() + timedelta(days=offset_days)
-        target_datetime = datetime.combine(target_date, datetime.min.time())
-        return dt_util.as_local(target_datetime)
+        return self._midnight(self._reference_time.date() + timedelta(days=offset_days))
+
+    def _midnight(self, day: date) -> datetime:
+        """Return the midnight that begins `day`, in the home's timezone (Home Assistant's without one)."""
+        if self._home_timezone is not None:
+            return datetime.combine(day, datetime.min.time(), tzinfo=self._home_timezone)
+        return dt_util.as_local(datetime.combine(day, datetime.min.time()))
 
     def get_day_boundaries(self, day: str = "today") -> tuple[datetime, datetime]:
         """
@@ -683,27 +687,18 @@ class TibberPricesTimeService:
 
     def get_home_day_boundaries(self, offset_days: int = 0) -> tuple[datetime, datetime]:
         """
-        Get start and end of the day Tibber publishes for Home Assistant's day at an offset.
-
-        Tibber's days follow the home's timezone, which may differ from Home
-        Assistant's (Docker's UTC default, for one); Home Assistant's day then
-        overlaps two of them. The one holding its noon counts, which stays the
-        same all day for any difference up to twelve hours.
+        Get start and end of the day Tibber publishes at an offset from today.
 
         Args:
-            offset_days: Days from Home Assistant's today. 0 = today, 1 = tomorrow.
+            offset_days: Days from today. 0 = today, 1 = tomorrow.
 
         Returns:
-            Midnight of that day and of the next one (exclusive), in the home's timezone.
+            Midnight of that day and of the next one (exclusive), in the home's timezone
+            (without one, in the timezone of the reference time).
 
         """
-        local_noon = datetime.combine(
-            self._reference_time.date() + timedelta(days=offset_days),
-            datetime.min.time(),
-            tzinfo=self._reference_time.tzinfo,
-        ) + timedelta(hours=12)
         tz = self._home_tz()
-        day = local_noon.astimezone(tz).date()
+        day = self._reference_time.date() + timedelta(days=offset_days)
         start = datetime.combine(day, datetime.min.time(), tzinfo=tz)
         end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=tz)
         return start, end
@@ -778,8 +773,7 @@ class TibberPricesTimeService:
 
         """
         end = self.get_current_interval_start()
-        start = end - timedelta(hours=hours)
-        return start, end
+        return shift_real_time(end, timedelta(hours=-hours)), end
 
     def get_leading_window(self, hours: int = 24) -> tuple[datetime, datetime]:
         """
@@ -799,8 +793,7 @@ class TibberPricesTimeService:
 
         """
         start = self.get_current_interval_start()
-        end = start + timedelta(hours=hours)
-        return start, end
+        return start, shift_real_time(start, timedelta(hours=hours))
 
     def get_next_n_hours_window(self, hours: int) -> tuple[datetime, datetime]:
         """
@@ -820,8 +813,7 @@ class TibberPricesTimeService:
 
         """
         start = self.get_interval_offset_time(1)  # Next interval
-        end = start + timedelta(hours=hours)
-        return start, end
+        return start, shift_real_time(start, timedelta(hours=hours))
 
     # -------------------------------------------------------------------------
     # Time-Travel Support

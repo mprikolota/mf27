@@ -18,6 +18,11 @@ from custom_components.tibber_prices.const import (
 )
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from custom_components.tibber_prices.entity_utils import add_icon_color_attribute, get_rolling_hour_window
+from custom_components.tibber_prices.logic.price.aggregation import aggregate_level_data
+from custom_components.tibber_prices.logic.price.volatility import (
+    calculate_volatility_with_cv,
+    get_volatility_thresholds,
+)
 from custom_components.tibber_prices.sensor.definitions import ROLLING_HOUR_SENSOR_WINDOWS
 from custom_components.tibber_prices.sensor.helpers import aggregate_average_data
 from custom_components.tibber_prices.utils.average import clock_hour_bounds, clock_hour_key
@@ -29,13 +34,7 @@ from custom_components.tibber_prices.utils.day_outlook import (
     build_hour_outlook,
     known_starts,
 )
-from custom_components.tibber_prices.utils.price import (
-    aggregate_level_data,
-    calculate_volatility_with_cv,
-    find_level_run_times,
-    find_price_data_for_interval,
-    get_volatility_thresholds,
-)
+from custom_components.tibber_prices.utils.price_lookup import find_level_run_times, find_price_data_for_interval
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
@@ -74,8 +73,6 @@ def _get_interval_data_for_attributes(
         Interval data if found, None otherwise
 
     """
-    now = time.now()
-
     # Current/next price sensors - override timestamp with interval's startsAt
     next_sensors = ["next_interval_price", "next_interval_price_level", "next_interval_price_rating"]
     prev_sensors = ["previous_interval_price", "previous_interval_price_level", "previous_interval_price_rating"]
@@ -98,7 +95,7 @@ def _get_interval_data_for_attributes(
         return interval_data
 
     if key in next_hour:
-        target_time = now + timedelta(hours=1)
+        target_time = time.get_interval_offset_time(4)
         interval_data = find_price_data_for_interval(coordinator.data, target_time, time=time)
         if interval_data:
             attributes["timestamp"] = interval_data["startsAt"]
@@ -148,7 +145,7 @@ def _add_rolling_window_attributes(
     if first is None or last is None:
         return
     attributes["window_start"] = first.isoformat()
-    attributes["window_end"] = (last + time.get_interval_duration()).isoformat()
+    attributes["window_end"] = time.get_interval_end(last).isoformat()
 
 
 def _add_clock_hour_attributes(
@@ -239,7 +236,7 @@ def _build_outlook_attributes(
     """
     # From the day before yesterday: the strips reach back into yesterday, and the night that
     # began the day before yesterday at 22:00 is shown whole (the coordinator keeps that day)
-    all_prices = get_intervals_for_day_offsets(coordinator.data, [-2, -1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator.data, [-2, -1, 0, 1], time=time)
     now = time.get_current_interval_start()
 
     factor = get_display_unit_factor(config_entry)
@@ -297,6 +294,10 @@ def _build_outlook_attributes(
         "base": format_price_unit_base(currency),
         "subunit": format_price_unit_subunit(currency),
     }
+    # The timezone of Tibber's days, which every date and time of the integration follows: cards
+    # show the home's prices on its clock, wherever Home Assistant or the viewer is
+    time_zone = time.time_zone
+    attributes["home_time_zone"] = getattr(time_zone, "key", None) or str(time_zone)
     # When each part of the day begins and ends, so cards needn't hard-code it
     attributes["outlook_day_part_hours"] = DAY_PART_HOURS
     # The priced intervals in order, worked out once for the days, the parts and the quarters
@@ -314,15 +315,17 @@ def _build_outlook_attributes(
     # of yesterday, and its dashed line is yesterday's (the part of the day strip starts with a
     # night that began yesterday, too); a chart reaching back into it marks yesterday's lowest
     # and highest price where they fall in view, of the whole day, not of the piece shown
-    yesterday = (now - timedelta(days=1)).date()
-    yesterday_intervals = get_intervals_for_day_offsets(coordinator.data, [-1])
+    yesterday_start, yesterday_end = time.get_day_boundaries("yesterday")
+    yesterday_intervals = get_intervals_for_day_offsets(coordinator.data, [-1], time=time)
     mean, median = aggregate_average_data(yesterday_intervals, config_entry)
     priced = [interval for interval in yesterday_intervals if "total" in interval]
     lowest = min(priced, key=lambda interval: float(interval["total"])) if priced else None
     highest = max(priced, key=lambda interval: float(interval["total"])) if priced else None
     attributes["outlook_yesterday"] = (
         {
-            "date": yesterday.isoformat(),
+            "date": yesterday_start.date().isoformat(),
+            "start": yesterday_start.isoformat(),
+            "end": yesterday_end.isoformat(),
             "price_mean": mean,
             "price_median": median,
             "price_reference": reference_of(mean, median),
@@ -497,7 +500,7 @@ def add_current_interval_price_attributes(
     # Rolling hour sensors: the exact time span their value covers
     hour_offset = ROLLING_HOUR_OFFSETS.get(key)
     if hour_offset is not None:
-        all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
+        all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1], time=time)
         _add_rolling_window_attributes(attributes, all_prices, hour_offset, time=time)
         if key in ("current_hour_average_price", "next_hour_average_price"):
             # The clock hour (:00-:59) alongside, for those who want both
@@ -616,7 +619,7 @@ def _add_level_run_attributes(
     current_start = time.get_interval_time(current_interval_data)
     if current_start is None:
         return
-    intervals = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
+    intervals = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1], time=time)
     runs = find_level_run_times(
         intervals, current_start, {"cheap": CHEAP_PRICE_LEVELS, "expensive": EXPENSIVE_PRICE_LEVELS}, time=time
     )

@@ -190,6 +190,7 @@
           "peak_price": "🔴 Spitzenpreis",
           "price_trend": "📈 Preistrend",
           "chart_data_export": "📊 Diagrammdaten-Export",
+          "blueprints": "🧩 Blueprints",
           "reset_to_defaults": "🔄 Auf Werkseinstellungen zurücksetzen",
           "finish": "⬅️ Zurück"
         }
@@ -419,6 +420,16 @@
         "description": "Der Chart Data Export Sensor stellt Preisdaten als Sensor-Attribute zur Verfügung.\n\n⚠️ **Hinweis:** Dieser Sensor ist ein Legacy-Feature für Kompatibilität mit älteren Tools.\n\n**Für neue Setups empfohlen:** Nutze den `tibber_prices.get_chartdata` **Service direkt** - er ist flexibler, effizienter und der moderne Home Assistant-Ansatz.\n\n**Wann dieser Sensor sinnvoll ist:**\n\n✅ Dein Dashboard-Tool kann **nur** Attribute lesen (keine Service-Aufrufe)\n✅ Du brauchst statische Daten, die automatisch aktualisiert werden\n❌ **Nicht für Automationen:** Nutze dort direkt `tibber_prices.get_chartdata` - flexibler und effizienter!\n\n---\n\n{sensor_status_info}",
         "submit": "↩ Ok & Zurück"
       },
+      "blueprints": {
+        "title": "🧩 Geräte-Blueprints",
+        "description": "Automations-Blueprints für Spülmaschine, Waschmaschine und Trockner. Installiert wird nur, was du hier auswählst.\n\nAusgewählte Blueprints werden installiert und **mit jeder neuen Version** der Integration **überschrieben**. Zum Ändern kopierst du einen unter anderem Namen.\n\nEin abgewählter Blueprint wird gelöscht. Nutzt ihn eine Automation, bleibt er liegen und wird nicht mehr aktualisiert. Das gilt auch, solange irgendeine Automation deaktiviert ist.\n\nDie Einstellung gilt für alle deine Zuhause.",
+        "data": {
+          "blueprints": "Installierte Blueprints"
+        },
+        "data_description": {
+          "blueprints": "Du findest sie unter **Einstellungen > Automationen & Szenen > Blueprints**."
+        }
+      },
       "reset_to_defaults": {
         "title": "🔄 Auf Werkseinstellungen zurücksetzen",
         "description": "⚠️ **Warnung:** Dies setzt **ALLE** Einstellungen auf Werkseinstellungen zurück.\n\n**Was wird zurückgesetzt:**\n• Alle Preisbewertungs-Schwellwerte\n• Alle Volatilitäts-Schwellwerte\n• Alle Preistrend-Schwellwerte\n• Alle Einstellungen für Best-Price-Perioden\n• Alle Einstellungen für Peak-Price-Perioden\n• Anzeigeeinstellungen\n• Allgemeine Einstellungen\n\n**Was wird NICHT zurückgesetzt:**\n• Dein Tibber API-Token\n• Ausgewähltes Zuhause\n• Währung\n\n**💡 Tipp:** Nützlich, wenn du nach dem Experimentieren mit Einstellungen neu beginnen möchtest.",
@@ -491,6 +502,9 @@
           },
           "outlook_units": {
             "name": "Einheiten der Vorschau"
+          },
+          "home_time_zone": {
+            "name": "Zeitzone des Zuhauses"
           },
           "outlook_day_part_hours": {
             "name": "Stunden der Tageszeiten in der Vorschau"
@@ -5631,6 +5645,15 @@
     },
     "headless_view_has_no_entities": {
       "message": "Eine Headless-Ansicht hat keine Preis-Entitäten, die eine Diagrammkarte referenzieren könnte. Nutze die Aktion get_chartdata, die die Daten der Ansicht direkt zurückgibt."
+    },
+    "energy_kwh_conflicts_with_power_profile": {
+      "message": "Verwende entweder energy_kwh oder power_profile, nicht beide gleichzeitig."
+    },
+    "energy_kwh_out_of_range": {
+      "message": "energy_kwh muss zwischen {min} und {max} kWh liegen, ist aber {value}."
+    },
+    "apexcharts_two_switches": {
+      "message": "Ein Diagramm kann zwischen Zeiträumen oder zwischen Auflösungen umschalten, nicht beides. Setze den Tag oder die Auflösung auf einen festen Wert."
     }
   },
   "services": {
@@ -5658,7 +5681,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "ApexCharts-Karten-YAML abrufen",
-      "description": "Die ApexCharts Card wird nicht mehr gepflegt. Für neue Dashboards nutze die eigene Chart-Karte der Integration (`get_dashboard_yaml` baut eine Ansicht damit); diese Aktion bleibt für bestehende ApexCharts-Setups. ⚠️ WICHTIG: Dieser Service generiert eine GRUNDLEGENDE BEISPIEL-Konfiguration für die ApexCharts-Karte als Startpunkt. Es ist KEINE vollständige Lösung für alle ApexCharts-Funktionen. Diese Integration ist primär ein DATENLIEFERANT. Das generierte YAML zeigt, wie du den `get_chartdata`-Service zum Abrufen von Preisdaten nutzt. Aufgrund der segmentierten Natur unserer Daten (verschiedene Zeitabschnitte pro Serie) und der Nutzung von Home Assistants Service-API statt Entity-Attributen sind viele erweiterte ApexCharts-Funktionen (wie in_header, bestimmte Transformationen) nicht kompatibel oder erfordern manuelle Anpassung. Du darfst das generierte YAML gerne für deine spezifischen Bedürfnisse anpassen, aber bitte verstehe, dass umfassender ApexCharts-Konfigurations-Support außerhalb des Umfangs dieser Integration liegt. Community-Beiträge mit verbesserten Konfigurationen sind immer willkommen - wenn du ein besseres Setup findest, das funktioniert, teile es bitte, damit alle davon profitieren können! Für direkten Datenzugriff zum Erstellen eigener Diagramme nutze stattdessen den `get_chartdata`-Service.",
+      "description": "Gibt eine Konfiguration für die ApexCharts Card (ab Version 3.0.0) mit den Preisen eines Zuhauses zurück: eine Fläche je Preisniveau, dahinter die Bestpreis- und Spitzenpreis-Zeiträume, und der Preis mit Durchschnitt, Tiefst- und Höchstwert. Sie braucht keine weitere Custom Card. Nimm sie als Ausgangspunkt zum Anpassen; für neue Dashboards empfehlen wir die eigene Chart-Karte der Integration (`get_dashboard_yaml` baut eine Ansicht damit). Für eigene Diagramme liefert `get_chartdata` die Daten.",
       "fields": {
         "entry_id": {
           "name": "Eintrags-ID",
@@ -5670,7 +5693,7 @@
         },
         "day": {
           "name": "Tag",
-          "description": "Welcher Tag visualisiert werden soll (Standard: Rollierendes Fenster). Feste Tag-Optionen (Gestern/Heute/Morgen) zeigen 24h-Fenster ohne zusätzliche Abhängigkeiten. Dynamische Optionen benötigen config-template-card: Rollierendes Fenster zeigt ein festes 48h-Fenster, das automatisch zwischen gestern+heute und heute+morgen wechselt basierend auf Datenverfügbarkeit. Rollierendes Fenster (Auto-Zoom) verhält sich gleich, zoomt aber zusätzlich automatisch rein (2h Rückblick + verbleibende Zeit bis Mitternacht, graph_span verringert sich alle 15 Minuten)."
+          "description": "Welchen Zeitraum das Diagramm zeigt (Standard: Rollierendes Fenster). Gestern, Heute und Morgen zeigen einen Tag. Rollierendes Fenster zeigt zwei Tage: gestern und heute, bis die Preise für morgen da sind, dann heute und morgen. Rollierendes Fenster (Auto-Zoom) beginnt zwei Stunden vor jetzt und endet mit dem letzten vorhandenen Preis. Umschaltbar legt Auto-Zoom, heute, morgen und die zwei Tage in eine Karte, mit Schaltflächen zum Wechseln; das lässt sich nicht mit einer umschaltbaren Auflösung kombinieren."
         },
         "level_type": {
           "name": "Stufen-Typ",
@@ -5678,7 +5701,7 @@
         },
         "resolution": {
           "name": "Auflösung",
-          "description": "Zeitauflösung für die Diagrammdaten. 'interval' (Standard): Originale 15-Minuten-Intervalle (96 Punkte pro Tag). 'hourly': Durchschnitt je Uhrstunde, :00–:59 (24 Punkte pro Tag), für ein übersichtlicheres Diagramm."
+          "description": "Zeitauflösung für die Diagrammdaten. 'interval' (Standard): die 15-Minuten-Intervalle (96 Punkte pro Tag). 'hourly': Durchschnitt je Uhrstunde, :00–:59 (24 Punkte pro Tag), für ein ruhigeres Diagramm. 'switchable': Schaltflächen in der Karte wechseln zwischen beiden."
         },
         "price_source": {
           "name": "Preisquelle",
@@ -5700,7 +5723,7 @@
     },
     "get_dashboard_yaml": {
       "name": "Dashboard-YAML abrufen",
-      "description": "Liefert eine Dashboard-Ansicht für ein Zuhause als Startpunkt: die Preisempfehlung für jetzt, Charts und den Tagesverlauf mit Tageszeiten, heute und morgen. Kopiere die Antwort unter `views:` in den Rohkonfigurations-Editor eines deiner Dashboards und passe sie dann an. Es wird in kein Dashboard geschrieben, und spätere Updates ändern deine Kopie nicht. Die Charts zeichnet standardmäßig die Chart-Karte der Integration, ohne dass etwas zu installieren ist. Mit ApexCharts als Chart-Karte nutzen sie ApexCharts Card, Config Template Card und TabDeck Card aus dem Marketplace; fehlen sie, zeigt die Antwort an Stelle der Charts einen Hinweis und von jeder Tab-Gruppe nur den ersten Tab.",
+      "description": "Liefert eine Dashboard-Ansicht für ein Zuhause als Startpunkt: die Preisempfehlung für jetzt, Charts und den Tagesverlauf mit Tageszeiten, heute und morgen. Kopiere die Antwort unter `views:` in den Rohkonfigurations-Editor eines deiner Dashboards und passe sie dann an. Es wird in kein Dashboard geschrieben, und spätere Updates ändern deine Kopie nicht. Die Charts zeichnet standardmäßig die Chart-Karte der Integration, ohne dass etwas zu installieren ist. Mit ApexCharts als Chart-Karte nutzen sie ApexCharts Card und TabDeck Card aus dem Marketplace; fehlen sie, zeigt die Antwort an Stelle der Charts einen Hinweis und von jeder Tab-Gruppe nur den ersten Tab.",
       "fields": {
         "entry_id": {
           "name": "Eintrags-ID",
@@ -5720,7 +5743,7 @@
         },
         "chart_card": {
           "name": "Chart-Karte",
-          "description": "Was die Charts zeichnet: die eigene Chart-Karte der Integration (Standard: nichts zu installieren, ein Cursor über der Kurve zeigt jeden Preis) oder ApexCharts-Charts in Tabs (ApexCharts Card, Config Template Card und TabDeck Card aus dem Marketplace). Die ApexCharts Card wird nicht mehr gepflegt, wähle sie also nur für bestehende Setups."
+          "description": "Was die Charts zeichnet: die eigene Chart-Karte der Integration (Standard: nichts zu installieren, ein Cursor über der Kurve zeigt jeden Preis) oder ApexCharts-Charts in Tabs (ApexCharts Card und TabDeck Card aus dem Marketplace). ApexCharts braucht die ApexCharts Card ab Version 3.0.0."
         },
         "language": {
           "name": "Sprache",
@@ -5896,7 +5919,7 @@
     },
     "find_cheapest_block": {
       "name": "Günstigsten Block finden",
-      "description": "Findet das günstigste zusammenhängende Zeitfenster einer bestimmten Dauer. Gedacht für Geräteplanung: Spülmaschine, Waschmaschine, Trockner usw. Gibt das günstigste Fenster mit Start-/Endzeiten und Preisstatistiken zurück.",
+      "description": "Findet das günstigste zusammenhängende Zeitfenster einer bestimmten Dauer. Gedacht für Geräteplanung: Spülmaschine, Waschmaschine, Trockner usw. Gibt das günstigste Fenster mit Start-/Endzeiten und Preisstatistiken zurück. Vergleicht das Ergebnis außerdem mit einem sofortigen Start.",
       "sections": {
         "search_range": {
           "name": "Benutzerdefinierter Suchbereich",
@@ -5916,7 +5939,7 @@
         },
         "cost_estimation": {
           "name": "Kostenabschätzung",
-          "description": "Leistungsprofil angeben, um genaue Energiekostenschätzungen basierend auf dem tatsächlichen Verbrauch zu erhalten."
+          "description": "Energieverbrauch oder Leistungsprofil angeben, um Kosten und Ersparnis des Laufs zu erhalten."
         },
         "output": {
           "name": "Ausgabeoptionen",
@@ -5996,6 +6019,10 @@
           "name": "Vergleichsdetails einschliessen",
           "description": "Das price_comparison-Ergebnis um zusätzliche Felder ergänzen: comparison_price_min, comparison_price_max und (nur Block) comparison_window_end."
         },
+        "energy_kwh": {
+          "name": "Energie pro Lauf",
+          "description": "Verbrauch eines Laufs in kWh, gleichmäßig über die Dauer verteilt. Ergänzt Kosten und Ersparnis in deiner Währung. Nicht zusammen mit dem Leistungsprofil verwenden."
+        },
         "power_profile": {
           "name": "Leistungsprofil",
           "description": "Variable Leistungsaufnahme in Watt pro 15-Minuten-Intervall. Beeinflusst die Fensterauswahl (Phasen mit hoher Leistung landen auf den günstigsten bzw. teuersten Intervallen) und die Kostenberechnung (estimated_total_cost nutzt den tatsächlichen Verbrauch statt einer festen 1-kW-Last)."
@@ -6020,7 +6047,7 @@
     },
     "find_most_expensive_block": {
       "name": "Teuersten Block finden",
-      "description": "Findet das teuerste zusammenhängende Zeitfenster einer bestimmten Dauer. Nützlich zur Erkennung von Spitzenpreiszeiträumen, die vermieden werden sollten. Gibt das teuerste Fenster mit Start-/Endzeiten und Preisstatistiken zurück.",
+      "description": "Findet das teuerste zusammenhängende Zeitfenster einer bestimmten Dauer. Nützlich zur Erkennung von Spitzenpreiszeiträumen, die vermieden werden sollten. Gibt das teuerste Fenster mit Start-/Endzeiten und Preisstatistiken zurück. Vergleicht das Ergebnis außerdem mit einem sofortigen Start.",
       "sections": {
         "search_range": {
           "name": "Benutzerdefinierter Suchbereich",
@@ -6040,7 +6067,7 @@
         },
         "cost_estimation": {
           "name": "Kostenabschätzung",
-          "description": "Leistungsprofil angeben, um genaue Energiekostenschätzungen basierend auf dem tatsächlichen Verbrauch zu erhalten."
+          "description": "Energieverbrauch oder Leistungsprofil angeben, um Kosten und Ersparnis des Laufs zu erhalten."
         },
         "output": {
           "name": "Ausgabeoptionen",
@@ -6119,6 +6146,10 @@
         "include_comparison_details": {
           "name": "Vergleichsdetails einschliessen",
           "description": "Das price_comparison-Ergebnis um zusätzliche Felder ergänzen: comparison_price_min, comparison_price_max und (nur Block) comparison_window_end."
+        },
+        "energy_kwh": {
+          "name": "Energie pro Lauf",
+          "description": "Verbrauch eines Laufs in kWh, gleichmäßig über die Dauer verteilt. Ergänzt Kosten und Ersparnis in deiner Währung. Nicht zusammen mit dem Leistungsprofil verwenden."
         },
         "power_profile": {
           "name": "Leistungsprofil",
@@ -6749,13 +6780,15 @@
         "today": "Heute",
         "tomorrow": "Morgen",
         "rolling_window": "Rollierendes Fenster",
-        "rolling_window_autozoom": "Rollierendes Fenster (Auto-Zoom)"
+        "rolling_window_autozoom": "Rollierendes Fenster (Auto-Zoom)",
+        "switchable": "Umschaltbar"
       }
     },
     "resolution": {
       "options": {
         "interval": "Intervall (15 Min)",
-        "hourly": "Stündlich"
+        "hourly": "Stündlich",
+        "switchable": "Umschaltbar (15 Min / 60 Min)"
       }
     },
     "output_format": {
@@ -6877,6 +6910,14 @@
       "options": {
         "tibber_prices": "Chart-Karte von Tibber Prices",
         "apexcharts": "ApexCharts"
+      }
+    },
+    "blueprints": {
+      "options": {
+        "appliance_home_connect": "Home Connect",
+        "appliance_home_connect_alt": "Home Connect Alt",
+        "appliance_home_connect_local": "Home Connect Local / Direct",
+        "appliance_smart_plug": "Smarte Steckdose"
       }
     }
   }

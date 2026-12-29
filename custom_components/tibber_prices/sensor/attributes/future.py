@@ -47,7 +47,7 @@ def add_next_avg_attributes(
     next_interval_start, window_end = time.get_next_n_hours_window(hours)
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1], time=time)
 
     if not all_prices:
         return
@@ -57,7 +57,7 @@ def add_next_avg_attributes(
         starts_at = time.get_interval_time(price_data)
         if starts_at is None:
             continue
-        if next_interval_start <= starts_at < window_end:
+        if time.is_time_in_period(next_interval_start, window_end, starts_at):
             intervals_in_window.append(price_data)
 
     # Add timestamp attribute (start of next interval - where calculation begins)
@@ -101,7 +101,7 @@ def get_future_prices(
         return None
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1], time=time)
 
     if not all_prices:
         return None
@@ -122,7 +122,7 @@ def get_future_prices(
         if starts_at is None:
             continue
 
-        interval_end = starts_at + time.get_interval_duration()
+        interval_end = time.get_interval_end(starts_at)
 
         # Use TimeService to check if interval is in future
         if time.is_in_future(starts_at):

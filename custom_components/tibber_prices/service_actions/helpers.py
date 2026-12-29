@@ -30,7 +30,8 @@ from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientTransientError,
 )
 from custom_components.tibber_prices.const import DOMAIN
-from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
+from custom_components.tibber_prices.logic.period_handlers.outlier_filtering import filter_price_outliers
+from custom_components.tibber_prices.logic.time import shift_real_time
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, service
@@ -536,16 +537,15 @@ def localize_to_home_tz(dt_value: datetime, home_tz: ZoneInfo) -> datetime:
     return dt_value.astimezone(home_tz)
 
 
-def calculate_end_of_tomorrow(home_tz: ZoneInfo, now: datetime | None = None) -> datetime:
+def calculate_end_of_tomorrow(home_tz: ZoneInfo, now: datetime) -> datetime:
     """Calculate end of tomorrow in home timezone.
 
     Args:
         home_tz: Home timezone.
-        now: The moment to count "tomorrow" from. Pass a time-travel view's clock to
-            get the view's tomorrow; defaults to real time for entry-level callers.
+        now: The moment to count "tomorrow" from: the clock of the home or view the call targets.
 
     """
-    now_home = (now or dt_util.now()).astimezone(home_tz)
+    now_home = now.astimezone(home_tz)
     tomorrow = (now_home + timedelta(days=1)).date()
     # End of tomorrow = midnight at start of day after tomorrow
     return now_home.replace(
@@ -557,6 +557,11 @@ def calculate_end_of_tomorrow(home_tz: ZoneInfo, now: datetime | None = None) ->
         second=0,
         microsecond=0,
     ) + timedelta(days=1)
+
+
+def interval_end(start: datetime) -> datetime:
+    """Return the end of the interval starting at `start`, stepped in UTC through the repeated hour."""
+    return shift_real_time(start, timedelta(minutes=INTERVAL_MINUTES))
 
 
 def floor_to_quarter_hour(dt_value: datetime) -> datetime:
@@ -573,7 +578,7 @@ def ceil_to_quarter_hour(dt_value: datetime) -> datetime:
     anything in between advances to the next boundary.
     """
     floored = floor_to_quarter_hour(dt_value)
-    return floored if floored == dt_value else floored + timedelta(minutes=INTERVAL_MINUTES)
+    return floored if floored == dt_value else interval_end(floored)
 
 
 def ceil_to_next_quarter_hour(dt_value: datetime) -> datetime:
@@ -589,7 +594,7 @@ def ceil_to_next_quarter_hour(dt_value: datetime) -> datetime:
     an index keyed on :00/:15/:30/:45, so a raw ``now`` like ``14:47:00.167996``
     matches nothing at all and yields no intervals.
     """
-    return floor_to_quarter_hour(dt_value) + timedelta(minutes=INTERVAL_MINUTES)
+    return interval_end(floor_to_quarter_hour(dt_value))
 
 
 def _resolve_time_with_day_offset(
@@ -646,9 +651,9 @@ def _resolve_scope(
     if scope == "remaining_today":
         return rolling_start, tomorrow_start
     if scope == "next_24h":
-        return rolling_start, ceil_to_quarter_hour(now + timedelta(hours=24))
+        return rolling_start, ceil_to_quarter_hour(shift_real_time(now, timedelta(hours=24)))
     if scope == "next_48h":
-        return rolling_start, ceil_to_quarter_hour(now + timedelta(hours=48))
+        return rolling_start, ceil_to_quarter_hour(shift_real_time(now, timedelta(hours=48)))
 
     raise ServiceValidationError(
         translation_domain=DOMAIN,
@@ -746,10 +751,7 @@ def build_response_interval(
 
     """
     starts_at = iv["startsAt"]
-    if isinstance(starts_at, str):
-        ends_at = (datetime.fromisoformat(starts_at) + timedelta(minutes=INTERVAL_MINUTES)).isoformat()
-    else:
-        ends_at = (starts_at + timedelta(minutes=INTERVAL_MINUTES)).isoformat()
+    ends_at = interval_end(datetime.fromisoformat(starts_at) if isinstance(starts_at, str) else starts_at).isoformat()
 
     return {
         "starts_at": starts_at,
@@ -805,7 +807,7 @@ def resolve_search_range(
         raw_start = _resolve_time_with_day_offset(call_data["search_start_time"], day_offset, home_tz, now)
         search_start = floor_to_quarter_hour(raw_start) if include_current else ceil_to_quarter_hour(raw_start)
     elif "search_start_offset_minutes" in call_data:
-        raw_start = now + timedelta(minutes=call_data["search_start_offset_minutes"])
+        raw_start = shift_real_time(now, timedelta(minutes=call_data["search_start_offset_minutes"]))
         search_start = floor_to_quarter_hour(raw_start) if include_current else ceil_to_quarter_hour(raw_start)
     else:
         raw_start = now
@@ -818,13 +820,13 @@ def resolve_search_range(
         day_offset = call_data.get("search_end_day_offset", 0)
         raw_end = _resolve_time_with_day_offset(call_data["search_end_time"], day_offset, home_tz, now)
     elif "search_end_offset_minutes" in call_data:
-        raw_end = now + timedelta(minutes=call_data["search_end_offset_minutes"])
+        raw_end = shift_real_time(now, timedelta(minutes=call_data["search_end_offset_minutes"]))
     else:
         raw_end = calculate_end_of_tomorrow(home_tz, now)
 
     # Validate on the values the caller actually asked for. Snapping can still shrink
     # a range below one interval, and that is "no window fits", not a bad request.
-    if raw_end <= raw_start:
+    if dt_util.as_utc(raw_end) <= dt_util.as_utc(raw_start):
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="end_before_start",
@@ -926,7 +928,7 @@ def check_min_distance_from_avg(
     1.05 makes a negative average MORE negative, i.e. cheaper, which is the
     wrong direction for a "most expensive" threshold). This mirrors the
     abs()-based normalization already used for the period system's
-    min_distance_from_avg handling (see coordinator/period_handlers/level_filtering.py).
+    min_distance_from_avg handling (see logic/period_handlers/level_filtering.py).
 
     Args:
         window_mean_base: Window mean price in BASE currency (not display unit).

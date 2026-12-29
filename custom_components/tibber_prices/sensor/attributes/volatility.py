@@ -4,7 +4,8 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.utils.price import calculate_volatility_level
+from custom_components.tibber_prices.logic.price.volatility import calculate_volatility_level
+from custom_components.tibber_prices.logic.time import shift_real_time
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
@@ -48,7 +49,7 @@ def get_prices_for_volatility(
 
     """
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], time=time)
 
     if volatility_type == "today":
         # Filter for today's intervals
@@ -69,9 +70,8 @@ def get_prices_for_volatility(
         ]
 
     if volatility_type == "next_24h":
-        # Rolling 24h from now
         now = time.now()
-        end_time = now + timedelta(hours=24)
+        end_time = shift_real_time(now, timedelta(hours=24))
         prices = []
 
         for price_data in all_intervals:
@@ -79,7 +79,7 @@ def get_prices_for_volatility(
             if starts_at is None:
                 continue
 
-            if time.is_in_future(starts_at) and starts_at < end_time and "total" in price_data:
+            if time.is_time_in_period(now, end_time, starts_at) and "total" in price_data:
                 prices.append(float(price_data["total"]))
         return prices
 
@@ -117,7 +117,7 @@ def add_volatility_type_attributes(
 
     """
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], time=time)
     now = time.now()
     today_date = now.date()
     tomorrow_date = (now + timedelta(days=1)).date()
@@ -193,7 +193,7 @@ def add_percentile_rank_attributes(
     coordinator_data = cached_data.get("coordinator_data")
 
     if coordinator_data:
-        all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+        all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], time=time)
         now = time.now()
         today_date = now.date()
         tomorrow_date = (now + timedelta(days=1)).date()

@@ -64,7 +64,7 @@ def add_average_price_attributes(
     is_trailing = "trailing" in key
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1], time=time)
 
     if not all_prices:
         return
@@ -84,7 +84,7 @@ def add_average_price_attributes(
         starts_at = time.get_interval_time(price_data)
         if starts_at is None:
             continue
-        if window_start <= starts_at < window_end:
+        if time.is_time_in_period(window_start, window_end, starts_at):
             intervals_in_window.append(price_data)
 
             # Track extreme interval for min/max sensors

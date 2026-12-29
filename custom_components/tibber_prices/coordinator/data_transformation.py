@@ -5,8 +5,8 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices import const as _const
-from custom_components.tibber_prices.coordinator.period_handlers.day_pattern import detect_day_patterns
-from custom_components.tibber_prices.utils.price import enrich_price_info_with_differences
+from custom_components.tibber_prices.logic.period_handlers.day_pattern import detect_day_patterns
+from custom_components.tibber_prices.logic.price.rating import enrich_price_info_with_differences
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -257,7 +257,6 @@ class TibberPricesDataTransformer:
                     "peak_price": [],
                 },
                 "currency": currency,
-                "referenceTime": current_time,
             }
 
         # Enrich price info dynamically with calculated differences and rating levels
@@ -279,14 +278,10 @@ class TibberPricesDataTransformer:
         _strip_internal_enrichment_fields(enriched_intervals)
 
         # Store enriched intervals directly as priceInfo (flat list).
-        # referenceTime carries this coordinator's notion of "now" (shifted for
-        # time-travel subentries) so day-offset filtering downstream resolves
-        # against the same clock - see coordinator/helpers.py.
         transformed_data = {
             "home_id": home_id,
             "priceInfo": enriched_intervals,
             "currency": currency,
-            "referenceTime": current_time,
         }
 
         # Detect day patterns (yesterday / today / tomorrow)

@@ -190,6 +190,7 @@
           "peak_price": "🔴 Piekprijs Periode",
           "price_trend": "📈 Prijstrend",
           "chart_data_export": "📊 Grafiekdata Export Sensor",
+          "blueprints": "🧩 Blueprints",
           "reset_to_defaults": "🔄 Standaardwaarden Herstellen",
           "finish": "⬅️ Terug"
         }
@@ -419,6 +420,16 @@
         "description": "De Grafiekdata Export Sensor biedt prijsgegevens als sensor attributen.\n\n⚠️ **Let op:** Deze sensor is een legacy functie voor compatibiliteit met oudere tools.\n\n**Aanbevolen voor nieuwe setups:** Gebruik de `tibber_prices.get_chartdata` **service direct** - het is flexibeler, efficïnter, en de moderne Home Assistant aanpak.\n\n**Wanneer deze sensor zinvol is:**\n\n✅ Je dashboardtool kan **alleen** attributen lezen (geen service calls)\n✅ Je hebt statische data nodig die automatisch update\n❌ **Niet voor automatiseringen:** Gebruik `tibber_prices.get_chartdata` daar direct - flexibeler en efficïnter!\n\n---\n\n{sensor_status_info}",
         "submit": "↩ Ok & Terug"
       },
+      "blueprints": {
+        "title": "🧩 Blueprints voor apparaten",
+        "description": "Automatiseringsblueprints voor vaatwasser, wasmachine en droger. Er wordt niets geïnstalleerd tot je het hier selecteert.\n\nGeselecteerde blueprints worden geïnstalleerd en **bij elke nieuwe versie** van de integratie **overschreven**. Wil je er een aanpassen, kopieer die dan onder een andere naam.\n\nEen blueprint die je uitvinkt, wordt verwijderd. Gebruikt een automatisering hem, dan blijft hij staan en wordt hij niet meer bijgewerkt. Dat geldt ook zolang er een automatisering is uitgeschakeld.\n\nDe instelling geldt voor al je woningen.",
+        "data": {
+          "blueprints": "Geïnstalleerde blueprints"
+        },
+        "data_description": {
+          "blueprints": "Je vindt ze onder **Instellingen > Automatiseringen & scènes > Blueprints**."
+        }
+      },
       "reset_to_defaults": {
         "title": "🔄 Standaardwaarden Herstellen",
         "description": "⚠️ **Waarschuwing:** Dit zal **ALLE** instellingen naar fabrieksinstellingen terugzetten.\n\n**Wat wordt gereset:**\n• Alle prijsbeoordeling drempelwaarden\n• Alle volatiliteit drempelwaarden\n• Alle prijstrend drempelwaarden\n• Alle beste prijsperiode instellingen\n• Alle piekprijs periode instellingen\n• Weergave-instellingen\n• Algemene instellingen\n\n**Wat wordt NIET gereset:**\n• Je Tibber API-token\n• Geselecteerd huis\n• Valuta\n\n**💡 Tip:** Dit is handig als je opnieuw wilt beginnen na het experimenteren met instellingen.",
@@ -491,6 +502,9 @@
           },
           "outlook_units": {
             "name": "Eenheden van de vooruitblik"
+          },
+          "home_time_zone": {
+            "name": "Tijdzone van de woning"
           },
           "outlook_day_part_hours": {
             "name": "Uren van de dagdelen in de vooruitblik"
@@ -5631,6 +5645,15 @@
     },
     "headless_view_has_no_entities": {
       "message": "Een headless weergave heeft geen prijs-entiteiten waarnaar een grafiekkaart kan verwijzen. Gebruik de actie get_chartdata, die de gegevens van de weergave direct teruggeeft."
+    },
+    "energy_kwh_conflicts_with_power_profile": {
+      "message": "Gebruik energy_kwh of power_profile, niet beide tegelijk."
+    },
+    "energy_kwh_out_of_range": {
+      "message": "energy_kwh moet tussen {min} en {max} kWh liggen, maar is {value}."
+    },
+    "apexcharts_two_switches": {
+      "message": "Een grafiek kan wisselen tussen periodes of tussen resoluties, niet allebei. Zet de dag of de resolutie op een vaste waarde."
     }
   },
   "services": {
@@ -5658,7 +5681,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "ApexCharts-kaart YAML ophalen",
-      "description": "ApexCharts Card wordt niet meer onderhouden. Gebruik voor nieuwe dashboards de eigen grafiekkaart van de integratie (`get_dashboard_yaml` bouwt er een weergave mee); deze actie blijft voor bestaande ApexCharts-opstellingen. ⚠️ BELANGRIJK: Deze service genereert een BASALE VOORBEELD-configuratie voor ApexCharts-kaart als startpunt. Het is GEEN complete oplossing voor alle ApexCharts-functies. Deze integratie is primair een GEGEVENSLEVERANCIER. De gegenereerde YAML demonstreert hoe je de `get_chartdata`-service gebruikt om prijsgegevens op te halen. Vanwege de gesegmenteerde aard van onze gegevens (verschillende tijdsperioden per serie) en het gebruik van Home Assistant's service-API in plaats van entiteitsattributen, zijn veel geavanceerde ApexCharts-functies (zoals in_header, bepaalde transformaties) niet compatibel of vereisen handmatige aanpassing. Je bent welkom om de gegenereerde YAML aan te passen voor jouw specifieke behoeften, maar begrijp alsjeblieft dat uitgebreide ApexCharts-configuratieondersteuning buiten het bereik van deze integratie valt. Bijdragen van de gemeenschap met verbeterde configuraties zijn altijd welkom - als je een betere setup vindt die werkt, deel het dan alsjeblieft zodat iedereen ervan kan profiteren! Voor directe gegevenstoegang om je eigen grafieken te bouwen, gebruik in plaats daarvan de `get_chartdata`-service.",
+      "description": "Geeft een configuratie voor ApexCharts Card (versie 3.0.0 of nieuwer) met de prijzen van een woning: een vlak per prijsniveau, daarachter de beste- en piekprijsperiodes, en de prijs met gemiddelde, laagste en hoogste waarde. Er is geen andere aangepaste kaart nodig. Gebruik het als startpunt om aan te passen; voor nieuwe dashboards raden we de eigen grafiekkaart van de integratie aan (`get_dashboard_yaml` bouwt er een weergave mee). Voor eigen grafieken levert `get_chartdata` de data.",
       "fields": {
         "entry_id": {
           "name": "Invoer-ID",
@@ -5670,7 +5693,7 @@
         },
         "day": {
           "name": "Dag",
-          "description": "Welke dag gevisualiseerd moet worden (standaard: Rollend venster). Vaste dagopties (Gisteren/Vandaag/Morgen) tonen 24u-vensters zonder extra afhankelijkheden. Dynamische opties vereisen config-template-card: Rollend venster creëert een vast 48u-venster dat automatisch wisselt tussen gisteren+vandaag en vandaag+morgen op basis van databeschikbaarheid. Rollend venster (Auto-Zoom) gedraagt zich hetzelfde maar zoomt bovendien automatisch in (2u terugkijken + resterende tijd tot middernacht, graph_span neemt elke 15 minuten af)."
+          "description": "Welke periode de grafiek toont (standaard: Rollend venster). Gisteren, Vandaag en Morgen tonen één dag. Rollend venster toont twee dagen: gisteren en vandaag tot de prijzen van morgen er zijn, daarna vandaag en morgen. Rollend venster (Auto-Zoom) begint twee uur voor nu en eindigt bij de laatste prijs die er is. Omschakelbaar zet auto-zoom, vandaag, morgen en de twee dagen in één kaart, met knoppen om te wisselen; dit kan niet samen met een omschakelbare resolutie."
         },
         "level_type": {
           "name": "Niveautype",
@@ -5678,7 +5701,7 @@
         },
         "resolution": {
           "name": "Resolutie",
-          "description": "Tijdresolutie voor de grafiekdata. 'interval' (standaard): Originele 15-minutenintervallen (96 punten per dag). 'hourly': Gemiddelde per klokuur, :00–:59 (24 punten per dag), voor een overzichtelijkere grafiek."
+          "description": "Tijdresolutie voor de grafiekdata. 'interval' (standaard): de 15-minutenintervallen (96 punten per dag). 'hourly': gemiddelde per klokuur, :00–:59 (24 punten per dag), voor een rustigere grafiek. 'switchable': knoppen in de kaart wisselen tussen beide."
         },
         "price_source": {
           "name": "Prijsbron",
@@ -5700,7 +5723,7 @@
     },
     "get_dashboard_yaml": {
       "name": "Dashboard-YAML ophalen",
-      "description": "Geeft een dashboardweergave voor één woning als startpunt: het prijsadvies voor nu, grafieken en het dagverloop met dagdelen, vandaag en morgen. Kopieer het antwoord onder `views:` naar de ruwe configuratie-editor van een van je dashboards en pas het daarna aan. Er wordt niets naar een dashboard geschreven, en latere updates veranderen je kopie niet. De grafieken komen standaard van de eigen grafiekkaart van de integratie, zonder dat je iets hoeft te installeren. Met ApexCharts als grafiekkaart gebruiken ze ApexCharts Card, Config Template Card en TabDeck Card uit de Marketplace; zonder deze toont het antwoord een hint in plaats van de grafieken en alleen het eerste tabblad van elke tabgroep.",
+      "description": "Geeft een dashboardweergave voor één woning als startpunt: het prijsadvies voor nu, grafieken en het dagverloop met dagdelen, vandaag en morgen. Kopieer het antwoord onder `views:` naar de ruwe configuratie-editor van een van je dashboards en pas het daarna aan. Er wordt niets naar een dashboard geschreven, en latere updates veranderen je kopie niet. De grafieken komen standaard van de eigen grafiekkaart van de integratie, zonder dat je iets hoeft te installeren. Met ApexCharts als grafiekkaart gebruiken ze ApexCharts Card en TabDeck Card uit de Marketplace; zonder deze toont het antwoord een hint in plaats van de grafieken en alleen het eerste tabblad van elke tabgroep.",
       "fields": {
         "entry_id": {
           "name": "Invoer-ID",
@@ -5720,7 +5743,7 @@
         },
         "chart_card": {
           "name": "Grafiekkaart",
-          "description": "Wat de grafieken tekent: de eigen grafiekkaart van de integratie (standaard: niets te installeren, een cursor over de curve toont elke prijs) of ApexCharts-grafieken in tabbladen (ApexCharts Card, Config Template Card en TabDeck Card uit de Marketplace). ApexCharts Card wordt niet meer onderhouden, kies het dus alleen voor bestaande opstellingen."
+          "description": "Wat de grafieken tekent: de eigen grafiekkaart van de integratie (standaard: niets te installeren, een cursor over de curve toont elke prijs) of ApexCharts-grafieken in tabbladen (ApexCharts Card en TabDeck Card uit de Marketplace). ApexCharts vereist ApexCharts Card 3.0.0 of nieuwer."
         },
         "language": {
           "name": "Taal",
@@ -5896,7 +5919,7 @@
     },
     "find_cheapest_block": {
       "name": "Goedkoopste blok vinden",
-      "description": "Vindt het goedkoopste aaneengesloten tijdvenster van een bepaalde duur. Ontworpen voor apparaatplanning: vaatwasser, wasmachine, droger enz. Retourneert het goedkoopste venster met start-/eindtijden en prijsstatistieken.",
+      "description": "Vindt het goedkoopste aaneengesloten tijdvenster van een bepaalde duur. Ontworpen voor apparaatplanning: vaatwasser, wasmachine, droger enz. Retourneert het goedkoopste venster met start-/eindtijden en prijsstatistieken. Vergelijkt het resultaat ook met meteen starten.",
       "sections": {
         "search_range": {
           "name": "Aangepast zoekbereik",
@@ -5916,7 +5939,7 @@
         },
         "cost_estimation": {
           "name": "Kostenraming",
-          "description": "Geef een vermogensprofiel op voor nauwkeurige energiekostenramingen op basis van werkelijk verbruik."
+          "description": "Geef het energieverbruik of een vermogensprofiel op voor de kosten en besparing van het programma."
         },
         "output": {
           "name": "Uitvoeropties",
@@ -5996,6 +6019,10 @@
           "name": "Vergelijkingsdetails meenemen",
           "description": "Verrijk het price_comparison-resultaat met extra velden: comparison_price_min, comparison_price_max en (alleen blok) comparison_window_end."
         },
+        "energy_kwh": {
+          "name": "Energie per programma",
+          "description": "Verbruik van één programma in kWh, gelijkmatig verdeeld over de duur. Voegt kosten en besparing in jouw valuta toe. Niet combineren met het vermogensprofiel."
+        },
         "power_profile": {
           "name": "Vermogensprofiel",
           "description": "Variabel vermogensverbruik in watt per 15-minuten-interval. Beïnvloedt vensterselectie (fasen met hoog vermogen worden op de goedkoopste/duurste intervallen geplaatst) en kostenrapportage (estimated_total_cost gebruikt werkelijk verbruik in plaats van een vaste 1 kW-last)."
@@ -6020,7 +6047,7 @@
     },
     "find_most_expensive_block": {
       "name": "Duurste blok vinden",
-      "description": "Vindt het duurste aaneengesloten tijdvenster van een bepaalde duur. Nuttig voor het identificeren van piekprijsperioden die vermeden moeten worden. Retourneert het duurste venster met start-/eindtijden en prijsstatistieken.",
+      "description": "Vindt het duurste aaneengesloten tijdvenster van een bepaalde duur. Nuttig voor het identificeren van piekprijsperioden die vermeden moeten worden. Retourneert het duurste venster met start-/eindtijden en prijsstatistieken. Vergelijkt het resultaat ook met meteen starten.",
       "sections": {
         "search_range": {
           "name": "Aangepast zoekbereik",
@@ -6040,7 +6067,7 @@
         },
         "cost_estimation": {
           "name": "Kostenraming",
-          "description": "Geef een vermogensprofiel op voor nauwkeurige energiekostenramingen op basis van werkelijk verbruik."
+          "description": "Geef het energieverbruik of een vermogensprofiel op voor de kosten en besparing van het programma."
         },
         "output": {
           "name": "Uitvoeropties",
@@ -6119,6 +6146,10 @@
         "include_comparison_details": {
           "name": "Vergelijkingsdetails meenemen",
           "description": "Verrijk het price_comparison-resultaat met extra velden: comparison_price_min, comparison_price_max en (alleen blok) comparison_window_end."
+        },
+        "energy_kwh": {
+          "name": "Energie per programma",
+          "description": "Verbruik van één programma in kWh, gelijkmatig verdeeld over de duur. Voegt kosten en besparing in jouw valuta toe. Niet combineren met het vermogensprofiel."
         },
         "power_profile": {
           "name": "Vermogensprofiel",
@@ -6749,13 +6780,15 @@
         "today": "Vandaag",
         "tomorrow": "Morgen",
         "rolling_window": "Schuivend Venster",
-        "rolling_window_autozoom": "Schuivend Venster (Auto-Zoom)"
+        "rolling_window_autozoom": "Schuivend Venster (Auto-Zoom)",
+        "switchable": "Omschakelbaar"
       }
     },
     "resolution": {
       "options": {
         "interval": "Interval (15 min)",
-        "hourly": "Per Uur"
+        "hourly": "Per Uur",
+        "switchable": "Omschakelbaar (15 min / 60 min)"
       }
     },
     "output_format": {
@@ -6877,6 +6910,14 @@
       "options": {
         "tibber_prices": "Grafiekkaart van Tibber Prices",
         "apexcharts": "ApexCharts"
+      }
+    },
+    "blueprints": {
+      "options": {
+        "appliance_home_connect": "Home Connect",
+        "appliance_home_connect_alt": "Home Connect Alt",
+        "appliance_home_connect_local": "Home Connect Local / Direct",
+        "appliance_smart_plug": "Slimme stekker"
       }
     }
   }

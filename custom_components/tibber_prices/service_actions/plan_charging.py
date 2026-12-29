@@ -1,7 +1,7 @@
 """Service handler for the plan_charging service."""
 
 from dataclasses import dataclass
-from datetime import datetime, time as dt_time, timedelta
+from datetime import datetime, time as dt_time
 import logging
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
@@ -9,17 +9,7 @@ from zoneinfo import ZoneInfo
 import probatio
 
 from custom_components.tibber_prices.const import DOMAIN, get_display_unit_factor, get_display_unit_string
-from custom_components.tibber_prices.utils.currency import get_entry_currency
-from custom_components.tibber_prices.utils.entity_resolver import or_entity_ref, resolve_entity_references
-from custom_components.tibber_prices.utils.price_window import (
-    calculate_window_statistics,
-    find_cheapest_n_intervals,
-    group_intervals_into_segments,
-)
-from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import config_validation as cv
-
-from .charging import (
+from custom_components.tibber_prices.logic.charging import (
     apply_segment_constraints,
     build_deadline_schedule,
     build_power_schedule,
@@ -33,6 +23,17 @@ from .charging import (
     resolve_deadline,
     soc_percent_to_kwh,
 )
+from custom_components.tibber_prices.logic.price_window import (
+    calculate_window_statistics,
+    find_cheapest_n_intervals,
+    group_intervals_into_segments,
+)
+from custom_components.tibber_prices.utils.currency import get_entry_currency
+from custom_components.tibber_prices.utils.entity_resolver import or_entity_ref, resolve_entity_references
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.util import dt as dt_util
+
 from .helpers import (
     INTERVAL_MINUTES,
     PRICE_LEVEL_ORDER,
@@ -44,6 +45,8 @@ from .helpers import (
     calculate_search_range_avg,
     check_min_distance_from_avg,
     filter_intervals_by_price_level,
+    interval_end,
+    localize_to_home_tz,
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
@@ -366,7 +369,7 @@ def _build_response_segments(
             round_decimals=4,
             power_profile=[int(interval["power_w"]) for interval in segment["intervals"]],
         )
-        segment_end = _interval_start(segment["intervals"][-1]) + timedelta(minutes=INTERVAL_MINUTES)
+        segment_end = interval_end(_interval_start(segment["intervals"][-1]))
         response_segments.append(
             {
                 "start": segment["start"],
@@ -531,7 +534,7 @@ def _build_deadline_info(
     pre_stored_kwh = sum(
         float(interval.get("stored_energy_kwh", 0.0))
         for interval in scheduled_intervals
-        if _interval_start(interval) < ctx.deadline
+        if dt_util.as_utc(_interval_start(interval)) < dt_util.as_utc(ctx.deadline)
     )
     achieved_by_deadline = ctx.current_soc_kwh + pre_stored_kwh
     return {
@@ -740,12 +743,13 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
     max_interval_energy = energy_for_power(effective_max_power_w, INTERVAL_MINUTES)
     requested_intervals = max(1, int((requested_energy_needed_grid_kwh / max_interval_energy) + 0.999999))
 
+    must_reach_by = data.get("must_reach_by")
     try:
         deadline, deadline_source = resolve_deadline(
             coordinator_data=coordinator_data,
             now=now,
             home_tz=home_tz,
-            must_reach_by=data.get("must_reach_by"),
+            must_reach_by=localize_to_home_tz(must_reach_by, home_tz) if must_reach_by is not None else None,
             must_reach_by_event=data.get("must_reach_by_event"),
         )
     except ValueError as error:

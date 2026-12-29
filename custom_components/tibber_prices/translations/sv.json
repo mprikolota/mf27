@@ -190,6 +190,7 @@
           "peak_price": "🔴 Topprisperiod",
           "price_trend": "📈 Pristrend",
           "chart_data_export": "📊 Diagramdataexport-sensor",
+          "blueprints": "🧩 Blueprints",
           "reset_to_defaults": "🔄 Återställ till standard",
           "finish": "⬅️ Tillbaka"
         }
@@ -419,6 +420,16 @@
         "description": "Diagramdataexport-sensorn tillhandahåller prisdata som sensorattribut.\n\n⚠️ **Obs:** Denna sensor är en äldre funktion för kompatibilitet med äldre verktyg.\n\n**Rekommenderat för nya konfigurationer:** Använd `tibber_prices.get_chartdata` **tjänsten direkt** - den är mer flexibel, effektiv och det moderna Home Assistant-sättet.\n\n**När denna sensor är meningsfull:**\n\n✅ Ditt instrumentpanelverktyg kan **endast** läsa attribut (inga tjänsteanrop)\n✅ Du behöver statisk data som uppdateras automatiskt\n❌ **Inte för automationer:** Använd `tibber_prices.get_chartdata` direkt där - mer flexibelt och effektivt!\n\n---\n\n{sensor_status_info}",
         "submit": "↩ Ok & tillbaka"
       },
+      "blueprints": {
+        "title": "🧩 Blueprints för vitvaror",
+        "description": "Automationsblueprints för diskmaskin, tvättmaskin och torktumlare. Ingenting installeras förrän du väljer det här.\n\nValda blueprints installeras och **skrivs över med varje ny version** av integrationen. Vill du ändra en kopierar du den under ett annat namn.\n\nEn blueprint du väljer bort raderas. Använder en automation den ligger den kvar och uppdateras inte längre. Detsamma gäller så länge någon automation är inaktiverad.\n\nInställningen gäller alla dina hem.",
+        "data": {
+          "blueprints": "Installerade blueprints"
+        },
+        "data_description": {
+          "blueprints": "Du hittar dem under **Inställningar > Automationer och scener > Blueprints**."
+        }
+      },
       "reset_to_defaults": {
         "title": "🔄 Återställ till standard",
         "description": "⚠️ **Varning:** Detta kommer att återställa **ALLA** inställningar till fabriksstandard.\n\n**Vad som kommer att återställas:**\n• Alla prisbetygströsklar\n• Alla volatilitetströsklar\n• Alla pristrendtrösklar\n• Alla bästa prisperiodinställningar\n• Alla topprisperiodinställningar\n• Visningsinställningar\n• Allmänna inställningar\n\n**Vad som INTE kommer att återställas:**\n• Din Tibber API-token\n• Valt hem\n• Valuta\n\n**💡 Tips:** Detta är användbart om du vill börja om från början efter att ha experimenterat med inställningar.",
@@ -491,6 +502,9 @@
           },
           "outlook_units": {
             "name": "Enheter för utblicken"
+          },
+          "home_time_zone": {
+            "name": "Tidszon för hemmet"
           },
           "outlook_day_part_hours": {
             "name": "Timmar för dagsdelar i utblicken"
@@ -5631,6 +5645,15 @@
     },
     "headless_view_has_no_entities": {
       "message": "En huvudlös vy har inga prisentiteter som ett diagramkort kan referera till. Använd åtgärden get_chartdata, som returnerar vyns data direkt."
+    },
+    "energy_kwh_conflicts_with_power_profile": {
+      "message": "Använd antingen energy_kwh eller power_profile, inte båda samtidigt."
+    },
+    "energy_kwh_out_of_range": {
+      "message": "energy_kwh måste vara mellan {min} och {max} kWh, men är {value}."
+    },
+    "apexcharts_two_switches": {
+      "message": "Ett diagram kan byta mellan perioder eller mellan upplösningar, inte båda. Sätt dagen eller upplösningen till ett fast värde."
     }
   },
   "services": {
@@ -5658,7 +5681,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "Hämta ApexCharts Card YAML",
-      "description": "ApexCharts Card underhålls inte längre. För nya instrumentpaneler, använd integrationens eget diagramkort (`get_dashboard_yaml` bygger en vy med det); denna åtgärd finns kvar för befintliga ApexCharts-uppsättningar. ⚠️ VIKTIGT: Denna service genererar en GRUNDLÄGGANDE EXEMPELKONFIGURATION för ApexCharts Card som en startpunkt. Det är INTE en komplett lösning för alla ApexCharts-funktioner. Denna integration är primärt en DATALEVERANTÖR. Den genererade YAML:en demonstrerar hur man använder `get_chartdata`-servicen för att hämta prisdata. På grund av den segmenterade naturen hos vår data (olika tidsperioder per serie) och användningen av Home Assistants service-API istället för entitetsattribut är många avancerade ApexCharts-funktioner (som in_header, vissa transformationer) inte kompatibla eller kräver manuell anpassning. Du är välkommen att anpassa den genererade YAML:en för dina specifika behov, men förstå att omfattande ApexCharts-konfigurationsstöd ligger utanför denna integrations omfång. Community-bidrag med förbättrade konfigurationer uppskattas alltid - om du hittar en bättre konfiguration som fungerar, dela den så att alla kan dra nytta av den! För direkt dataåtkomst för att bygga dina egna diagram, använd `get_chartdata`-servicen istället.",
+      "description": "Returnerar en konfiguration för ApexCharts Card (version 3.0.0 eller senare) med priserna för ett hem: en yta per prisnivå, bästa- och topprisperioderna bakom dem, och priset med medel-, lägsta och högsta värde. Den behöver inget annat anpassat kort. Använd den som en utgångspunkt att anpassa; för nya instrumentpaneler rekommenderar vi integrationens eget diagramkort (`get_dashboard_yaml` bygger en vy med det). För egna diagram returnerar `get_chartdata` datan.",
       "fields": {
         "entry_id": {
           "name": "Entry-ID",
@@ -5670,7 +5693,7 @@
         },
         "day": {
           "name": "Dag",
-          "description": "Vilken dag som ska visualiseras (standard: Glidande fönster). Fasta dagalternativ (Igår/Idag/Imorgon) visar 24h-spann utan ytterligare beroenden. Dynamiska alternativ kräver config-template-card: Glidande fönster visar ett fast 48h-fönster som automatiskt skiftar mellan igår+idag och idag+imorgon baserat på datatillgänglighet. Glidande fönster (Auto-Zoom) beter sig likadant men zoomar dessutom automatiskt in (2h tillbakablick + återstående tid till midnatt, graph_span minskar var 15:e minut)."
+          "description": "Vilken period diagrammet visar (standard: Glidande fönster). Igår, Idag och Imorgon visar en dag. Glidande fönster visar två dagar: igår och idag tills morgondagens priser finns, sedan idag och imorgon. Glidande fönster (Auto-Zoom) börjar två timmar före nu och slutar med det sista priset som finns. Omkopplingsbar lägger auto-zoom, idag, imorgon och de två dagarna i ett kort, med knappar för att byta mellan dem; det går inte att kombinera med en omkopplingsbar upplösning."
         },
         "level_type": {
           "name": "Nivåtyp",
@@ -5678,7 +5701,7 @@
         },
         "resolution": {
           "name": "Upplösning",
-          "description": "Tidsupplösning för diagramdata. 'interval' (standard): Ursprungliga 15-minutersintervall (96 punkter per dag). 'hourly': Medelvärde per klocktimme, :00–:59 (24 punkter per dag), för ett renare och mindre rörigt diagram."
+          "description": "Tidsupplösning för diagramdata. 'interval' (standard): 15-minutersintervallen (96 punkter per dag). 'hourly': medelvärde per klocktimme, :00–:59 (24 punkter per dag), för ett lugnare diagram. 'switchable': knappar i kortet byter mellan de två."
         },
         "price_source": {
           "name": "Priskälla",
@@ -5700,7 +5723,7 @@
     },
     "get_dashboard_yaml": {
       "name": "Hämta dashboard-YAML",
-      "description": "Ger en dashboardvy för ett hem som en startpunkt: prisbedömningen för nu, diagram och dagens förlopp med tider på dygnet, idag och imorgon. Kopiera svaret under `views:` till råkonfigurationsredigeraren för en av dina dashboards och anpassa det sedan. Inget skrivs till någon dashboard, och senare uppdateringar ändrar inte kopian. Diagrammen ritas som standard av integrationens eget diagramkort, utan att något behöver installeras. Med ApexCharts som diagramkort använder de ApexCharts Card, Config Template Card och TabDeck Card från Marketplace; utan dem visar svaret en hint i stället för diagrammen och bara den första fliken i varje flikgrupp.",
+      "description": "Ger en dashboardvy för ett hem som en startpunkt: prisbedömningen för nu, diagram och dagens förlopp med tider på dygnet, idag och imorgon. Kopiera svaret under `views:` till råkonfigurationsredigeraren för en av dina dashboards och anpassa det sedan. Inget skrivs till någon dashboard, och senare uppdateringar ändrar inte kopian. Diagrammen ritas som standard av integrationens eget diagramkort, utan att något behöver installeras. Med ApexCharts som diagramkort använder de ApexCharts Card och TabDeck Card från Marketplace; utan dem visar svaret en hint i stället för diagrammen och bara den första fliken i varje flikgrupp.",
       "fields": {
         "entry_id": {
           "name": "Entry-ID",
@@ -5720,7 +5743,7 @@
         },
         "chart_card": {
           "name": "Diagramkort",
-          "description": "Vad som ritar diagrammen: integrationens eget diagramkort (standard: inget att installera, en markör över kurvan visar varje pris) eller ApexCharts-diagram i flikar (ApexCharts Card, Config Template Card och TabDeck Card från Marketplace). ApexCharts Card underhålls inte längre, så välj det bara för befintliga uppsättningar."
+          "description": "Vad som ritar diagrammen: integrationens eget diagramkort (standard: inget att installera, en markör över kurvan visar varje pris) eller ApexCharts-diagram i flikar (ApexCharts Card och TabDeck Card från Marketplace). ApexCharts kräver ApexCharts Card 3.0.0 eller senare."
         },
         "language": {
           "name": "Språk",
@@ -5896,7 +5919,7 @@
     },
     "find_cheapest_block": {
       "name": "Hitta billigaste blocket",
-      "description": "Hittar det billigaste sammanhängande tidsfönstret med en given varaktighet. Designat för apparatschemaläggning: diskmaskin, tvättmaskin, torktumlare osv. Returnerar det billigaste fönstret med start-/sluttider och prisstatistik.",
+      "description": "Hittar det billigaste sammanhängande tidsfönstret med en given varaktighet. Designat för apparatschemaläggning: diskmaskin, tvättmaskin, torktumlare osv. Returnerar det billigaste fönstret med start-/sluttider och prisstatistik. Jämför också resultatet med att starta direkt.",
       "sections": {
         "search_range": {
           "name": "Anpassat sökintervall",
@@ -5916,7 +5939,7 @@
         },
         "cost_estimation": {
           "name": "Kostnadsuppskattning",
-          "description": "Ange en effektprofil för att få exakta energikostnadsuppskattningar baserat på faktisk förbrukning."
+          "description": "Ange energiförbrukningen eller en effektprofil för att få kostnaden och besparingen för körningen."
         },
         "output": {
           "name": "Utdataalternativ",
@@ -5996,6 +6019,10 @@
           "name": "Inkludera jaemfoerelsdetaljer",
           "description": "Berika price_comparison-resultatet med ytterligare faelt: comparison_price_min, comparison_price_max och (endast block) comparison_window_end."
         },
+        "energy_kwh": {
+          "name": "Energi per körning",
+          "description": "Förbrukningen för en körning i kWh, jämnt fördelad över tiden. Lägger till kostnad och besparing i din valuta. Kombinera inte med effektprofilen."
+        },
         "power_profile": {
           "name": "Effektprofil",
           "description": "Variabel effektförbrukning i watt per 15-minutersintervall. Påverkar fönsterurval (faser med hög effekt placeras på billigaste/dyraste intervallen) och kostnadsrapportering (estimated_total_cost använder faktisk förbrukning istället för en fast 1 kW-last)."
@@ -6020,7 +6047,7 @@
     },
     "find_most_expensive_block": {
       "name": "Hitta dyraste blocket",
-      "description": "Hittar det dyraste sammanhängande tidsfönstret med en given varaktighet. Användbart för att identifiera topprisperioder som bör undvikas. Returnerar det dyraste fönstret med start-/sluttider och prisstatistik.",
+      "description": "Hittar det dyraste sammanhängande tidsfönstret med en given varaktighet. Användbart för att identifiera topprisperioder som bör undvikas. Returnerar det dyraste fönstret med start-/sluttider och prisstatistik. Jämför också resultatet med att starta direkt.",
       "sections": {
         "search_range": {
           "name": "Anpassat sökintervall",
@@ -6040,7 +6067,7 @@
         },
         "cost_estimation": {
           "name": "Kostnadsuppskattning",
-          "description": "Ange en effektprofil för att få exakta energikostnadsuppskattningar baserat på faktisk förbrukning."
+          "description": "Ange energiförbrukningen eller en effektprofil för att få kostnaden och besparingen för körningen."
         },
         "output": {
           "name": "Utdataalternativ",
@@ -6119,6 +6146,10 @@
         "include_comparison_details": {
           "name": "Inkludera jaemfoerelsdetaljer",
           "description": "Berika price_comparison-resultatet med ytterligare faelt: comparison_price_min, comparison_price_max och (endast block) comparison_window_end."
+        },
+        "energy_kwh": {
+          "name": "Energi per körning",
+          "description": "Förbrukningen för en körning i kWh, jämnt fördelad över tiden. Lägger till kostnad och besparing i din valuta. Kombinera inte med effektprofilen."
         },
         "power_profile": {
           "name": "Effektprofil",
@@ -6749,13 +6780,15 @@
         "today": "Idag",
         "tomorrow": "Imorgon",
         "rolling_window": "Glidande fönster",
-        "rolling_window_autozoom": "Glidande fönster (Auto-Zoom)"
+        "rolling_window_autozoom": "Glidande fönster (Auto-Zoom)",
+        "switchable": "Omkopplingsbar"
       }
     },
     "resolution": {
       "options": {
         "interval": "Intervall (15 min)",
-        "hourly": "Varje timme"
+        "hourly": "Varje timme",
+        "switchable": "Omkopplingsbar (15 min / 60 min)"
       }
     },
     "output_format": {
@@ -6877,6 +6910,14 @@
       "options": {
         "tibber_prices": "Diagramkortet från Tibber Prices",
         "apexcharts": "ApexCharts"
+      }
+    },
+    "blueprints": {
+      "options": {
+        "appliance_home_connect": "Home Connect",
+        "appliance_home_connect_alt": "Home Connect Alt",
+        "appliance_home_connect_local": "Home Connect Local / Direct",
+        "appliance_smart_plug": "Smart plugg"
       }
     }
   }

@@ -26,6 +26,14 @@ from custom_components.tibber_prices.api import (
 )
 from custom_components.tibber_prices.api.client import extract_home_timezones
 from custom_components.tibber_prices.const import DOMAIN
+from custom_components.tibber_prices.logic.subscription import (
+    PHASE_ACTIVE,
+    PHASE_PENDING,
+    find_subscription,
+    get_subscription_end,
+    get_subscription_last_interval_start,
+    get_subscription_start,
+)
 from custom_components.tibber_prices.time_travel import (
     QUARTER_HOURLY_SINCE,
     TimeShift,
@@ -36,15 +44,7 @@ from custom_components.tibber_prices.time_travel import (
     uses_realistic_tomorrow,
 )
 from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
-from custom_components.tibber_prices.utils.price import find_price_data_for_interval
-from custom_components.tibber_prices.utils.subscription import (
-    PHASE_ACTIVE,
-    PHASE_PENDING,
-    find_subscription,
-    get_subscription_end,
-    get_subscription_last_interval_start,
-    get_subscription_start,
-)
+from custom_components.tibber_prices.utils.price_lookup import find_price_data_for_interval
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -314,7 +314,9 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         turns that update into a failure so entities go unavailable rather than
         silently showing live prices.
         """
-        real_now = dt_util.now()
+        home_timezone = self._home_timezone_of(user_data) if user_data else None
+        # The shift moves the home's wall clock, so its target day is the home's
+        real_now = dt_util.now().astimezone(home_timezone) if home_timezone is not None else dt_util.now()
         shifted = self._time_shift.resolve(real_now)
         reference = shifted or real_now
 
@@ -325,9 +327,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if last_interval is not None and reference > last_interval:
             reference = dt_util.as_local(last_interval)
 
-        return TibberPricesTimeService(
-            reference_time=reference, home_timezone=self._home_timezone_of(user_data) if user_data else None
-        )
+        return TibberPricesTimeService(reference_time=reference, home_timezone=home_timezone)
 
     def _home_timezone_of(self, user_data: dict[str, Any]) -> tzinfo | None:
         """Return the home's timezone named in `user_data`, resolved once per user data object."""
@@ -438,7 +438,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not self.is_time_travel:
             return
 
-        real_now = dt_util.now()
+        real_now = dt_util.now().astimezone(self.time.time_zone)
         if self._time_shift.resolve(real_now) is None:
             msg = (
                 f"No {real_now:%d %B} in the target year - this time-travel view is "

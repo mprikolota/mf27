@@ -15,12 +15,12 @@ from zoneinfo import ZoneInfo
 import probatio
 
 from custom_components.tibber_prices.const import DOMAIN, get_display_unit_factor, get_display_unit_string
-from custom_components.tibber_prices.utils.currency import get_entry_currency
-from custom_components.tibber_prices.utils.entity_resolver import or_entity_ref, resolve_entity_references
-from custom_components.tibber_prices.utils.price_window import (
+from custom_components.tibber_prices.logic.price_window import (
     calculate_window_statistics,
     find_cheapest_contiguous_window,
 )
+from custom_components.tibber_prices.utils.currency import get_entry_currency
+from custom_components.tibber_prices.utils.entity_resolver import or_entity_ref, resolve_entity_references
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
@@ -35,6 +35,7 @@ from .helpers import (
     calculate_search_range_avg,
     check_min_distance_from_avg,
     filter_intervals_by_price_level,
+    interval_end,
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
@@ -49,6 +50,7 @@ from .relaxation import (
     calculate_max_duration_reduction_intervals,
     generate_relaxation_steps,
 )
+from .start_now import async_start_now_intervals, compare_with_start_now, interval_loads_kwh, intervals_cost
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
@@ -71,7 +73,11 @@ COMMON_BLOCK_ENTITY_PARAMS: dict[str, type] = {
     "min_distance_from_avg": float,
     "duration_flexibility_minutes": int,
     "must_finish_by": datetime,
+    "energy_kwh": float,
 }
+
+MIN_ENERGY_KWH = 0.001
+MAX_ENERGY_KWH = 1000
 
 _COMMON_BLOCK_SCHEMA = {
     probatio.Optional("entry_id", default=""): cv.string,
@@ -102,6 +108,9 @@ _COMMON_BLOCK_SCHEMA = {
     probatio.Optional("power_profile"): probatio.All(
         [probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=100000))],
         probatio.Length(min=1, max=48),
+    ),
+    probatio.Optional("energy_kwh"): or_entity_ref(
+        probatio.All(probatio.Coerce(float), probatio.Range(min=MIN_ENERGY_KWH, max=MAX_ENERGY_KWH)),
     ),
     probatio.Optional("include_current_interval", default=True): cv.boolean,
     probatio.Optional("use_base_unit", default=False): cv.boolean,
@@ -158,9 +167,7 @@ def _compute_price_comparison(
         last_start = comparison_result["intervals"][-1]["startsAt"]
         if not isinstance(last_start, str):
             last_start = last_start.isoformat()
-        result["comparison_window_end"] = (
-            datetime.fromisoformat(last_start) + timedelta(minutes=INTERVAL_MINUTES)
-        ).isoformat()
+        result["comparison_window_end"] = interval_end(datetime.fromisoformat(last_start)).isoformat()
 
     return result
 
@@ -257,6 +264,7 @@ async def _handle_find_block(
     min_price_level: str | None = data.get("min_price_level")
     include_comparison_details: bool = data.get("include_comparison_details", False)
     power_profile: list[int] | None = data.get("power_profile")
+    energy_kwh: float | None = data.get("energy_kwh")
     smooth_outliers: bool = data.get("smooth_outliers", True)
     min_distance_from_avg: float | None = data.get("min_distance_from_avg")
     allow_relaxation: bool = data.get("allow_relaxation", True)
@@ -299,6 +307,22 @@ async def _handle_find_block(
     # Validate parameter combinations
     validate_price_level_range(min_price_level, max_price_level)
     validate_power_profile_length(power_profile, duration_intervals)
+    # An entity reference passes the schema unchecked, so the resolved value is checked here.
+    if energy_kwh is not None and not MIN_ENERGY_KWH <= energy_kwh <= MAX_ENERGY_KWH:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="energy_kwh_out_of_range",
+            translation_placeholders={
+                "value": str(energy_kwh),
+                "min": str(MIN_ENERGY_KWH),
+                "max": str(MAX_ENERGY_KWH),
+            },
+        )
+    if power_profile and energy_kwh is not None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="energy_kwh_conflicts_with_power_profile",
+        )
 
     _LOGGER.info(
         "%s called: duration=%dmin, range=%s to %s",
@@ -454,15 +478,26 @@ async def _handle_find_block(
         comparison_result, unit_factor, stats, reverse=reverse, include_details=include_comparison_details
     )
 
+    loads = interval_loads_kwh(len(result["intervals"]), energy_kwh, power_profile)
+    start_now_intervals = await async_start_now_intervals(
+        coordinator,
+        price_info,
+        now=now,
+        interval_count=len(result["intervals"]),
+        service_label=service_label,
+    )
+    start_now = (
+        compare_with_start_now(result["intervals"], start_now_intervals, loads=loads, unit_factor=unit_factor)
+        if start_now_intervals
+        else None
+    )
+
     # Build interval list with converted prices
     response_intervals = [build_response_interval(iv, unit_factor, rating_lookup) for iv in result["intervals"]]
 
     # Calculate end time (last interval start + 15 min)
     last_start = result["intervals"][-1]["startsAt"]
-    if isinstance(last_start, str):
-        end_time = datetime.fromisoformat(last_start) + timedelta(minutes=INTERVAL_MINUTES)
-    else:
-        end_time = last_start + timedelta(minutes=INTERVAL_MINUTES)
+    end_time = interval_end(datetime.fromisoformat(last_start) if isinstance(last_start, str) else last_start)
 
     # Calculate seconds until window start for scheduling convenience
     window_start_str = (
@@ -495,9 +530,10 @@ async def _handle_find_block(
             "duration_minutes": effective_duration_minutes,
             "interval_count": len(result["intervals"]),
             **stats,
+            **({"cost": round(intervals_cost(result["intervals"], loads), 4)} if loads is not None else {}),
             "intervals": response_intervals,
         },
-        "price_comparison": price_comparison or None,
+        "price_comparison": {**(price_comparison or {}), "start_now": start_now},
     }
     if relaxation_applied:
         response["relaxation_steps"] = relaxation_steps

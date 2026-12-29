@@ -4,13 +4,14 @@
  */
 
 // Same colors as the charts from get_apexcharts_yaml (level_type: level), so a column and the
-// chart area at that time look alike
+// chart area at that time look alike. A theme sets its own with --tibber-prices-<level>-color
+// (very-cheap, cheap, normal, expensive, very-expensive), for every card at once
 export const LEVEL_COLORS = {
-  very_cheap: "#2ecc71",
-  cheap: "#27ae60",
-  normal: "#f1c40f",
-  expensive: "#e67e22",
-  very_expensive: "#e74c3c",
+  very_cheap: "var(--tibber-prices-very-cheap-color, #2ecc71)",
+  cheap: "var(--tibber-prices-cheap-color, #27ae60)",
+  normal: "var(--tibber-prices-normal-color, #f1c40f)",
+  expensive: "var(--tibber-prices-expensive-color, #e67e22)",
+  very_expensive: "var(--tibber-prices-very-expensive-color, #e74c3c)",
 };
 
 // Number format from the user's profile (decimal comma or point), like HA's own cards
@@ -20,10 +21,10 @@ export function numberLocale(hass) {
   return format in locales ? locales[format] : hass.language;
 }
 
-// The user's profile decides: the server's time zone or the browser's
-export function timeZone(hass) {
-  const locale = hass.locale || {};
-  return locale.time_zone === "local" ? undefined : hass.config.time_zone;
+// The home's time zone from the price sensor, whatever the user's profile chooses: Tibber's days
+// are the home's, and the sensors' days, dates and times follow it. Home Assistant's without one
+export function homeTimeZone(hass, stateObj) {
+  return (stateObj && stateObj.attributes.home_time_zone) || hass.config.time_zone;
 }
 
 // The integration's entities of one home (device), found by translation key: the card is set
@@ -163,6 +164,32 @@ export function aggregate(values, kind) {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+/**
+ * Where a price ranks among others (a day's): the shares that cost less and more, and said
+ * whichever way says more (dearer than the share that costs less, or cheaper than the share that
+ * costs more). Undefined among fewer than two
+ */
+export function rankAmong(prices, price) {
+  const known = prices.filter((value) => typeof value === "number");
+  if (known.length < 2 || typeof price !== "number") return undefined;
+  let below = 0;
+  let above = 0;
+  for (const value of known) {
+    if (value < price) below += 1;
+    else if (value > price) above += 1;
+  }
+  const cheaper = below / known.length;
+  const dearer = above / known.length;
+  return cheaper >= dearer
+    ? { word: "dearer", share: cheaper, cheaper, dearer }
+    : { word: "cheaper", share: dearer, cheaper, dearer };
+}
+
+// A rank as its sentence, from the texts for "dearer" and "cheaper" ({percent} in them)
+export function rankText(texts, language, rank) {
+  return fill(texts[rank.word], { percent: formatPercent(language, rank.share, "never") });
 }
 
 // The level of several quarter hours together: the rounded average of their steps
