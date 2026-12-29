@@ -15,6 +15,7 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfFrequency,
     UnitOfPower,
+    UnitOfReactivePower,
     UnitOfTemperature,
     UnitOfTime,
 )
@@ -30,6 +31,7 @@ from custom_components.solax_modbus.const import (
     DEFAULT_READ_EPS,
     DEFAULT_READ_PM,
     DEFAULT_READ_VPP,
+    MAX_PVSTRINGS,
     REG_HOLDING,
     REG_INPUT,
     REGISTER_S16,
@@ -58,7 +60,6 @@ from custom_components.solax_modbus.const import (
     BaseModbusSensorEntityDescription,
     BaseModbusSwitchEntityDescription,
     BaseModbusTimeEntityDescription,
-    UnitOfReactivePower,
     autorepeat_remaining,
     autorepeat_stop,
     plugin_base,
@@ -66,13 +67,13 @@ from custom_components.solax_modbus.const import (
     value_function_disable_enable,
     value_function_enable_disable,
     value_function_gain_offset,
-    value_function_gen4time,
-    value_function_gen23time,
     value_function_grid_export,
     value_function_grid_import,
     value_function_pv_power_total,
     value_function_rtc,
     value_function_sync_rtc,
+    value_function_time_mmhh,
+    value_function_time_words,
     value_str_default,
 )
 
@@ -221,6 +222,15 @@ def validate_register_data(descr: Any, value: Any, datadict: dict[str, Any]) -> 
 
 SENSOR_TYPES: Sequence["SolaXModbusSensorEntityDescription"] = []
 
+DEVICE_GROUP_NAMES: dict[str, str] = {
+    "dry_contact": "Dry Contact",
+    "external_generator": "External Generator",
+    "eps": "EPS",
+    "vpp": "Remote Control Auto",
+    "vpp_direct": "Remote Control Direct",
+    "pm": "Parallel",
+}
+
 # ====================== find inverter type and details ===========================================
 
 
@@ -228,7 +238,7 @@ async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     inverter_data = None
     try:
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7, skip_recovery_holdoff=True)
         if inverter_data is not None and not inverter_data.isError():
             # Decode 7 registers (14 bytes) as string using clientless compat helper
             raw = convert_from_registers(inverter_data.registers[0:7], DataType.STRING, "big")  # type: ignore[attr-defined]  # DataType enum dynamic
@@ -761,9 +771,10 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
         # Solve: ap_target ≤ (59.85A - house_current) × 3 × avg_voltage
         max_phase_current_limit = main_breaker_current_limit * 0.95  # 59.85A
         remaining_current_A = max_phase_current_limit - worst_phase_house_current
+        # avg_voltage is also needed by the export protection below, so compute it unconditionally
+        avg_voltage = (grid_voltage_l1 + grid_voltage_l2 + grid_voltage_l3) / 3
 
         if remaining_current_A > 0:
-            avg_voltage = (grid_voltage_l1 + grid_voltage_l2 + grid_voltage_l3) / 3
             safe_ap_target_from_phase = remaining_current_A * 3 * avg_voltage
 
             _LOGGER.debug(
@@ -2157,7 +2168,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         key="remotecontrol_trigger",
         device_group="vpp",
         register=0x7C,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         write_method=WRITE_MULTI_MODBUS,
         icon="mdi:battery-clock",
         value_function=autorepeat_function_remotecontrol_recompute,
@@ -2559,7 +2570,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         name="Active Power (Mode 1)",
         key="remotecontrol_active_power",
         device_group="vpp",
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         native_min_value=-30000,
         native_max_value=30000,
         native_step=1,
@@ -2577,7 +2588,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         key="remotecontrol_reactive_power",
         device_group="vpp",
         register_data_type=REGISTER_S32,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         native_min_value=-4000,
         native_max_value=4000,
         native_step=1,
@@ -2593,7 +2604,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         key="remotecontrol_duration",
         device_group="vpp",
         register_data_type=REGISTER_U16,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         icon="mdi:home-clock",
         initvalue=20,  # seconds
         native_min_value=0,
@@ -3537,7 +3548,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         # min_exceptions_minus=MAX_EXPORT,  # negative
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3555,7 +3566,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3573,7 +3584,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3589,7 +3600,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=PERCENTAGE,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3607,7 +3618,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3627,7 +3638,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3645,7 +3656,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3663,7 +3674,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3681,7 +3692,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=15000,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3699,7 +3710,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3717,7 +3728,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3734,7 +3745,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=PERCENTAGE,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3752,7 +3763,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     #####
@@ -4187,7 +4198,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
             # 2: "Enabled Quantity Control",
             # 3: "Enabled SOC Target Control",
         },
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         initvalue=0,  # Disabled
         icon="mdi:transmission-tower",
     ),
@@ -4880,7 +4891,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_data_type=REGISTER_STR,
         order32="big",
         wordcount=7,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4 | GEN5 | GEN6,
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:information",
     ),
@@ -4891,7 +4902,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_data_type=REGISTER_STR,
         order32="big",
         wordcount=7,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4 | GEN5 | GEN6,
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:information",
     ),
@@ -4903,18 +4914,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:information",
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="MateBox enabled",
-        key="matebox_enabled",
-        register=0x1E,
-        scale={
-            0: "Disabled",
-            1: "Enabled",
-        },
-        entity_registry_enabled_default=False,
-        allowedtypes=HYBRID | GEN4 | GEN5,
-        icon="mdi:dip-switch",
     ),
     SolaXModbusSensorEntityDescription(
         name="Safety code",
@@ -5020,6 +5019,107 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         },
         entity_registry_enabled_default=False,
         allowedtypes=HYBRID | GEN4 | GEN5 | X3,
+        icon="mdi:dip-switch",
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="Safety code",
+        key="safety_code",
+        register=0x1D,
+        scale={
+            0: "VDE0126",
+            1: "ARN4105",
+            2: "AS4777_AU",
+            3: "G98/1",
+            4: "C10/11",
+            5: "OVE/ONORME8001",
+            6: "EN50438_NL",
+            7: "Denmark2019_W",
+            8: "CEB",
+            9: "CEI021",
+            10: "NRS097_2_1",
+            11: "VDE0126_Gr_Is",
+            12: "UTE_C15_712",
+            13: "IEC61727",
+            14: "G99/1",
+            15: "VDE0126_Gr_Co",
+            16: "Guyana",
+            17: "C15_712_is_50",
+            18: "C15_712_is_60",
+            19: "AS4777_NZ",
+            20: "RD1699",
+            21: "Chile 2021",
+            22: "EN50438_Ireland",
+            23: "Philippines",
+            24: "Czech_PPDS",
+            25: "Czech_50438",
+            26: "EN50549",
+            27: "Denmark2019_E",
+            28: "EN50549_Romania",
+        },
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID | GEN2 | GEN3 | X1,
+        icon="mdi:dip-switch",
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="Safety code",
+        key="safety_code",
+        register=0x1D,
+        scale={
+            0: "VDE0126",
+            1: "ARN4105",
+            2: "AS4777_AU",
+            3: "G98/1",
+            4: "C10/11",
+            5: "TOR",
+            6: "EN50549_NL",
+            7: "Denmark2019_W",
+            8: "CEB",
+            9: "CEI021",
+            10: "NRS097_2_1",
+            11: "VDE0126_Gr_Is",
+            12: "UTE_C15_712",
+            13: "IEC61727",
+            14: "G99/1",
+            15: "VDE0126_Gr_Co",
+            16: "France_VFR2014",
+            17: "C15_712_is_50",
+            18: "C15_712_is_60",
+            19: "AS4777_NZ",
+            20: "RD1699",
+            21: "Chile 2021",
+            22: "Israel",
+            23: "Czech_CEZ",
+            24: "UNE_206",
+            25: "EN50438_Poland",
+            26: "EN50438_Portugal",
+            27: "PEA",
+            28: "MEA",
+            29: "EN50549_Sweden",
+            30: "Philippines",
+            31: "EN50438_Slovenia",
+            32: "CEI0_16",
+            33: "G98",
+            34: "G99",
+            35: "EN50549_EU",
+            36: "Denmark2019_E",
+            37: "Suriname",
+            38: "EN50549_Romania",
+            39: "ACEA",
+        },
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID | GEN2 | GEN3 | X3,
+        icon="mdi:dip-switch",
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="MateBox enabled",
+        key="matebox_enabled",
+        register=0x1E,
+        scale={
+            0: "Disabled",
+            1: "Enabled",
+        },
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID | GEN4 | GEN5,
         icon="mdi:dip-switch",
     ),
     SolaXModbusSensorEntityDescription(
@@ -5237,7 +5337,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x92,
         register_data_type=REGISTER_WORDS,
         wordcount=2,
-        scale=value_function_gen23time,
+        scale=value_function_time_words,
         allowedtypes=AC | HYBRID | GEN2 | GEN3,
         internal=True,
     ),
@@ -5260,7 +5360,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x94,
         register_data_type=REGISTER_WORDS,
         wordcount=2,
-        scale=value_function_gen23time,
+        scale=value_function_time_words,
         allowedtypes=AC | HYBRID | GEN2 | GEN3,
         internal=True,
     ),
@@ -5289,7 +5389,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x96,
         register_data_type=REGISTER_WORDS,
         wordcount=2,
-        scale=value_function_gen23time,
+        scale=value_function_time_words,
         allowedtypes=HYBRID | GEN2,
         internal=True,
     ),
@@ -5310,7 +5410,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="charge_start_1",
         register=0x97,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
@@ -5319,21 +5419,21 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x98,
         register_data_type=REGISTER_WORDS,
         wordcount=2,
-        scale=value_function_gen23time,
+        scale=value_function_time_words,
         allowedtypes=HYBRID | GEN2,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="charge_end_1",
         register=0x98,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="discharge_start_1",
         register=0x99,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
@@ -5342,14 +5442,14 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x9A,
         register_data_type=REGISTER_WORDS,
         wordcount=2,
-        scale=value_function_gen23time,
+        scale=value_function_time_words,
         allowedtypes=AC | HYBRID | GEN2 | GEN3,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="discharge_end_1",
         register=0x9A,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
@@ -5364,21 +5464,21 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x9C,
         register_data_type=REGISTER_WORDS,
         wordcount=2,
-        scale=value_function_gen23time,
+        scale=value_function_time_words,
         allowedtypes=AC | HYBRID | GEN2 | GEN3,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="charge_start_2",
         register=0x9C,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="charge_end_2",
         register=0x9D,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
@@ -5387,21 +5487,21 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x9E,
         register_data_type=REGISTER_WORDS,
         wordcount=2,
-        scale=value_function_gen23time,
+        scale=value_function_time_words,
         allowedtypes=HYBRID | GEN2,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="discharge_start_2",
         register=0x9E,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="discharge_end_2",
         register=0x9F,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
@@ -5410,7 +5510,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0xA0,
         register_data_type=REGISTER_WORDS,
         wordcount=2,
-        scale=value_function_gen23time,
+        scale=value_function_time_words,
         allowedtypes=HYBRID | GEN2,
         internal=True,
     ),
@@ -5445,28 +5545,28 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="battery_heating_start_time_1",
         register=0xA4,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="battery_heating_end_time_1",
         register=0xA5,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="battery_heating_start_time_2",
         register=0xA6,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="battery_heating_end_time_2",
         register=0xA7,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
@@ -5702,7 +5802,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0xFE,
         register_data_type=REGISTER_WORDS,
         wordcount=2,
-        scale=value_function_gen23time,
+        scale=value_function_time_words,
         allowedtypes=AC | HYBRID | GEN3,
         internal=True,
     ),
@@ -5711,7 +5811,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x100,
         register_data_type=REGISTER_WORDS,
         wordcount=2,
-        scale=value_function_gen23time,
+        scale=value_function_time_words,
         allowedtypes=AC | HYBRID | GEN3,
         internal=True,
     ),
@@ -6164,28 +6264,28 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="work_start_time_1",
         register=0x12A,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="work_end_time_1",
         register=0x12B,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="work_start_time_2",
         register=0x12C,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="work_end_time_2",
         register=0x12D,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
@@ -6273,14 +6373,14 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="generator_start_time_1",
         register=0x146,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_stop_time_1",
         register=0x147,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
@@ -6293,28 +6393,28 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="peakshaving_discharge_start_time_1",
         register=0x14F,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="peakshaving_discharge_stop_time_1",
         register=0x150,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="peakshaving_discharge_start_time_2",
         register=0x151,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="peakshaving_discharge_stop_time_2",
         register=0x152,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5,
         internal=True,
     ),
@@ -6428,28 +6528,28 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="generator_charge_start_time_1",
         register=0x162,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_charge_stop_time_1",
         register=0x163,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_discharge_start_time_1",
         register=0x164,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_discharge_stop_time_1",
         register=0x165,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
@@ -6462,28 +6562,28 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="generator_charge_start_time_2",
         register=0x167,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_charge_stop_time_2",
         register=0x168,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_discharge_start_time_2",
         register=0x169,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_discharge_stop_time_2",
         register=0x16A,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4,
         internal=True,
     ),
@@ -6509,28 +6609,28 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="generator_charge_start_time_1",
         register=0x124,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_charge_stop_time_1",
         register=0x125,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_discharge_start_time_1",
         register=0x126,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_discharge_stop_time_1",
         register=0x127,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN5 | GEN6,
         internal=True,
     ),
@@ -6543,28 +6643,28 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="generator_charge_start_time_2",
         register=0x129,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_charge_stop_time_2",
         register=0x12A,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_discharge_start_time_2",
         register=0x12B,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="generator_discharge_stop_time_2",
         register=0x12C,
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN5 | GEN6,
         internal=True,
     ),
@@ -7945,8 +8045,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
-        name="PV Power Total",
-        key="pv_power_total",
+        name="PV Power Raw Total",
+        key="pv_power_raw_total",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10819,35 +10919,10 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        allowedtypes=HYBRID | GEN | GEN2 | GEN3,
+        allowedtypes=HYBRID,
         blacklist=["PRI"],  # X1-FIT has no DC PV input
-        depends_on=[
-            "pv_power_1",
-            "pv_power_2",
-            "pv_power_3",
-            "pv_power_4",
-            "pv_power_5",
-            "pv_power_6",
-        ],
-        icon="mdi:solar-power-variant",
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="PV Power Total",
-        key="pv_power_total",
-        value_function=value_function_pv_power_total,
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        modbus_max=99,
-        allowedtypes=HYBRID | GEN4 | GEN5 | GEN6,
-        depends_on=[
-            "pv_power_1",
-            "pv_power_2",
-            "pv_power_3",
-            "pv_power_4",
-            "pv_power_5",
-            "pv_power_6",
-        ],
+        depends_on=[f"pv_power_{index}" for index in range(1, MAX_PVSTRINGS + 1)],
+        optional_depends_on=["pv_power_raw_total"],
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -12941,7 +13016,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         allowedtypes=MIC,
-        depends_on=[f"pv_power_{index}" for index in range(1, 11)],
+        depends_on=[f"pv_power_{index}" for index in range(1, MAX_PVSTRINGS + 1)],
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -13576,7 +13651,7 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith(("P35G1", "P35A1")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3-IES 10-15kW P/G
             self.inverter_model = f"X3-IES-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith(("H3BC15L", "H3BC15M", "H3BC20L", "H3BC20K", "H3BC25", "H3BC30")):
+        elif seriesnumber.startswith(("H3BC15L", "H3BC15M", "H3BC20K", "H3BC20L", "H3BC25", "H3BC30")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra C 3MPPT
             self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith(("H3BC15", "H3BC20")):
@@ -13594,7 +13669,7 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith("H3BD19"):
             invertertype = HYBRID | GEN5 | X3  # X3 Ultra D 19.9kW 2MPPT
             self.inverter_model = "X3-Ultra-19.9kW"
-        elif seriesnumber.startswith(("H3BF15L", "H3BF15K", "H3BF20L", "H3BF20K", "H3BF25", "H3BF30")):
+        elif seriesnumber.startswith(("H3BF15K", "H3BF15L", "H3BF15M", "H3BF20K", "H3BF20L", "H3BF25", "H3BF30")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra F 3MPPT
             self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith(("H3BF15", "H3BF20")):
@@ -13603,7 +13678,7 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith("H3BF19"):
             invertertype = HYBRID | GEN5 | X3  # X3 Ultra F 19.9kW 2MPPT
             self.inverter_model = "X3-Ultra-19.9kW"
-        elif seriesnumber.startswith(("H3BG15L", "H3BG20L", "H3BG20K", "H3BG25", "H3BG30")):
+        elif seriesnumber.startswith(("H3BG15L", "H3BG20K", "H3BG20L", "H3BG25", "H3BG30")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra G 3MPPT
             self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith(("H3BG15", "H3BG20")):
@@ -14014,6 +14089,7 @@ plugin_instance = solax_plugin(
     TIME_TYPES=TIME_TYPES,
     EXTERNAL_SOURCE_TYPES=EXTERNAL_SOURCE_TYPES,
     ENERGY_DASHBOARD_MAPPING=ENERGY_DASHBOARD_MAPPING,
+    DEVICE_GROUP_NAMES=DEVICE_GROUP_NAMES,
     block_size=100,
     # order16=Endian.BIG,
     order32="little",
