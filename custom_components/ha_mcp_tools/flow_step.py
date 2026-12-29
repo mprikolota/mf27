@@ -10,33 +10,38 @@ short ones Core hands out) and gives the ids it adds in full, and adds what
 Core's formatter does not present: a step's submit label, menu option
 descriptions, and the labels of translated selects and object selector
 fields. Beside the step the reply carries Core's record of the open flow
-(``flow``), the flows that appeared during the call (``new_flows``), the
+(``flow``; without one the flow has ended), whether it ended in an abort
+(``aborted``), the flows that appeared during the call (``new_flows``), the
 entry or subentry a finished flow created, and, for a finished flow of an
 existing entry, the entry's state once its reload has run (waited on for up
 to ``RELOAD_WAIT_S``). It needs no ``mcp_server`` entry and no conversation
 agent.
+
+``ha_mcp_tools/config_entry_lookup`` is the lookup ``config__start_flow`` does for
+an existing entry.
 """
 
 from __future__ import annotations
 
 import asyncio
 import weakref
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
-from .const import DOMAIN
+import voluptuous as vol
+from homeassistant.data_entry_flow import FlowResultType
+
+from .component_command import ComponentCommand
+from .core_tool import call_core_tool
 from .flow_record import flow_manager, flow_record
 from .flow_strings import flow_domain, flow_strings, translations
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
-    from homeassistant.core import Context, HomeAssistant
+    from homeassistant.core import HomeAssistant
 
-WS_FLOW_STEP = "ha_mcp_tools/flow_step"
-CAPABILITY = "flow_step"
 _CONFIG_MANAGERS = ("config", "options", "subentries")
 _REPAIRS = "repairs"
 _KINDS = ("config", "options", "reconfigure", "subentry", "repair")
-_OPEN_STEP_TYPES = ("form", "menu")
 # How long a reply waits for the reload a changed entry gets.
 RELOAD_WAIT_S = 20.0
 
@@ -75,10 +80,13 @@ def _start_call(hass: HomeAssistant, msg: dict[str, Any]) -> tuple[str, dict[str
         **_given(msg, domain="domain", subentry_type="subentry_type"),
     }
     if "entry_id" in msg:
+        # Core takes the domain as part of the id, and refuses an entry that is
+        # not of that domain.
+        domain = args.pop("domain", None)
         entry = _entry(hass, msg["entry_id"])
         # An id Core handed out (``<domain>:<suffix>``) goes back unchanged.
         args["entry_id"] = (
-            _qualified(entry.domain, entry.entry_id)
+            _qualified(domain or entry.domain, entry.entry_id)
             if entry and entry.entry_id == msg["entry_id"]
             else msg["entry_id"]
         )
@@ -92,7 +100,10 @@ def _start_call(hass: HomeAssistant, msg: dict[str, Any]) -> tuple[str, dict[str
 
 
 def _continue_call(
-    hass: HomeAssistant, msg: dict[str, Any], held: tuple[str, dict[str, Any]] | None
+    hass: HomeAssistant,
+    msg: dict[str, Any],
+    held: tuple[str, dict[str, Any]] | None,
+    held_id: str | None,
 ) -> tuple[str, dict[str, Any]]:
     args = _given(msg, user_input="user_input", next_step_id="next_step_id")
     if msg["action"] == "abort":
@@ -103,8 +114,12 @@ def _continue_call(
     else:
         tool = "config__configure_flow"
         found = flow_domain(hass, held[0], held[1]["handler"]) if held else None
+        if held and held_id and (domain := msg.get("domain")):
+            # Core finds a flow by its domain and the end of its id, and refuses
+            # one that is not of the domain the caller names.
+            flow_id = _qualified(domain, held_id)
         # An id Core handed out (``<domain>:<suffix>``) goes back unchanged.
-        if flow_id is not None and ":" not in flow_id:
+        elif flow_id is not None and ":" not in flow_id:
             prefix = found[0] if found else None
             if prefix is None and held and held[0] == "subentries":
                 # Its parent entry is gone: Core ends such a flow under any prefix.
@@ -113,38 +128,6 @@ def _continue_call(
     if flow_id is not None:
         args["flow_id"] = flow_id
     return tool, args
-
-
-async def _call_core(
-    hass: HomeAssistant, context: Context, tool: str, args: dict[str, Any]
-) -> tuple[bool, dict[str, Any]]:
-    """Core's tool answer: ``(True, step)`` or ``(False, error data)``."""
-    import probatio
-    from homeassistant.exceptions import HomeAssistantError
-    from homeassistant.helpers import llm
-
-    llm_context = llm.LLMContext(
-        platform=DOMAIN,
-        context=context,
-        language=hass.config.language,
-        assistant="conversation",
-        device_id=None,
-    )
-    try:
-        api = await llm.async_get_api(hass, llm.LLM_API_HOME_ASSISTANT, llm_context)
-        result = await api.async_call_tool(
-            llm.ToolInput(tool_name=tool, tool_args=args)
-        )
-    except (HomeAssistantError, probatio.Invalid) as err:
-        # The shape Core's chat log gives a tool call that raises.
-        text = str(err)
-        return False, {
-            "error": type(err).__name__,
-            **({"error_text": text} if text else {}),
-        }
-    if result.error or "error" in result.data:
-        return False, dict(result.data)
-    return True, cast(dict[str, Any], result.data["result"])
 
 
 def _resolved_flow_id(hass: HomeAssistant, short_id: str) -> str | None:
@@ -381,12 +364,21 @@ async def _step_reply(
     flow_id: str | None,
     managers: tuple[str, ...],
 ) -> dict[str, Any]:
-    reply: dict[str, Any] = {"supported": True, "ok": True, "step": step}
+    reply: dict[str, Any] = {
+        "supported": True,
+        "ok": True,
+        "step": step,
+        "aborted": step.get("type") == FlowResultType.ABORT,
+    }
     held = _open_flow(hass, flow_id, managers)
     if held is not None:
         manager, record = held
         reply["flow"] = {"manager": manager, **record}
-        if step.get("type") in _OPEN_STEP_TYPES and flow_id is not None:
+        # The steps Core's flow tools take input at.
+        if (
+            step.get("type") in (FlowResultType.FORM, FlowResultType.MENU)
+            and flow_id is not None
+        ):
             await _add_texts(hass, manager, record, flow_id, step)
     if (entry_id := _created_entry_id(hass, step)) is not None:
         reply["entry_id"] = step["entry_id"] = entry_id
@@ -455,7 +447,7 @@ async def async_flow_step(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str,
     else:
         flow_id = _caller_flow_id(hass, msg)
         held = _open_flow(hass, flow_id, managers)
-        tool, args = _continue_call(hass, msg, held)
+        tool, args = _continue_call(hass, msg, held, flow_id)
     parent = _subentry_parent(msg, held)
     async with _parent_lock(hass, parent):
         return await _send(hass, msg, held, flow_id, managers, (tool, args), parent)
@@ -476,9 +468,10 @@ async def _send(
     open_before = _open_flow_ids(hass)
     entry = _flow_entry(hass, held) or _start_entry(hass, msg)
     modified_before = entry.modified_at if entry else None
-    ok, answer = await _call_core(hass, msg["ha_mcp_context"], tool, args)
+    ok, data = await call_core_tool(hass, msg["ha_mcp_context"], tool, args)
     if not ok:
-        return {"ok": False, "error": answer, **_record_reply(hass, flow_id, managers)}
+        return {"ok": False, "error": data, **_record_reply(hass, flow_id, managers)}
+    answer = data["result"]
     if msg["action"] != "start":
         answer["flow_id"] = msg.get("flow_id")
     elif msg["kind"] == "repair":
@@ -497,7 +490,7 @@ async def _send(
     reply["new_flows"] = _new_flows(hass, open_before, flow_id, ours)
     if entry is not None and "flow" not in reply:
         reply["entry"] = await _entry_after(entry, modified_before)
-    if answer.get("type") == "create_entry" and parent is not None:
+    if answer.get("type") == FlowResultType.CREATE_ENTRY and parent is not None:
         # Core's answer does not name the subentry it added.
         added = _subentry_ids(hass, parent) - before
         if len(added) == 1:
@@ -505,35 +498,36 @@ async def _send(
     return reply
 
 
-def command_specs(vol: Any) -> list[tuple[dict[Any, Any], Any, Any]]:
-    """The (schema, handler, async prep) row websocket_api registers."""
+async def _config_entry_lookup(
+    hass: HomeAssistant, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """The entry ``<domain>:<id>`` names. Core raises its own "not found" for
+    an entry that is not of that domain."""
+    from homeassistant.components.config.llm import _resolve_short_entry_id
 
-    async def prep(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
-        return {"result": await async_flow_step(hass, msg)}
+    return {"entry_id": _resolve_short_entry_id(hass, msg["entry_id"]).entry_id}
 
-    def do_flow_step(
-        hass: HomeAssistant, msg: dict[str, Any], *, result: dict[str, Any]
-    ) -> dict[str, Any]:
-        return result
 
-    return [
-        (
-            {
-                vol.Required("type"): WS_FLOW_STEP,
-                vol.Required("action"): vol.In(
-                    ("start", "continue", "abort", "record")
-                ),
-                vol.Required("kind"): vol.In(_KINDS),
-                vol.Optional("domain"): str,
-                vol.Optional("entry_id"): str,
-                vol.Optional("subentry_type"): str,
-                vol.Optional("subentry_id"): str,
-                vol.Optional("issue_id"): str,
-                vol.Optional("flow_id"): str,
-                vol.Optional("user_input"): dict,
-                vol.Optional("next_step_id"): str,
-            },
-            do_flow_step,
-            prep,
-        )
-    ]
+COMMANDS: tuple[ComponentCommand, ...] = (
+    ComponentCommand(
+        name="config_entry_lookup",
+        schema={vol.Required("entry_id"): str},
+        handler=_config_entry_lookup,
+    ),
+    ComponentCommand(
+        name="flow_step",
+        schema={
+            vol.Required("action"): vol.In(("start", "continue", "abort", "record")),
+            vol.Required("kind"): vol.In(_KINDS),
+            vol.Optional("domain"): str,
+            vol.Optional("entry_id"): str,
+            vol.Optional("subentry_type"): str,
+            vol.Optional("subentry_id"): str,
+            vol.Optional("issue_id"): str,
+            vol.Optional("flow_id"): str,
+            vol.Optional("user_input"): dict,
+            vol.Optional("next_step_id"): str,
+        },
+        handler=async_flow_step,
+    ),
+)

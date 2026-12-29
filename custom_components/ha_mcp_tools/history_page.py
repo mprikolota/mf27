@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import importlib.util
+import zlib
 from collections.abc import Callable
 from datetime import datetime
 from functools import cache, partial
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from zipimport import zipimporter
 
+import voluptuous as vol
+
+from .bundled_server import BUNDLE
+from .component_command import ComponentCommand
 from .core_contract import validate_request
 
 if TYPE_CHECKING:
@@ -16,26 +21,23 @@ if TYPE_CHECKING:
 
     from .websocket_api.seam import PreSerializedResult
 
-CAPABILITY = "history_page"
+
+class _HistoryBundleError(ImportError):
+    """The installed component cannot load its bundled history helper."""
 
 
 @cache
 def _summarize_states() -> Callable[..., dict[str, Any]]:
-    """The server's summary, loaded from its file so its package is not imported."""
-    package = importlib.util.find_spec("ha_mcp")
-    if package is None or not package.submodule_search_locations:
-        raise ImportError("the ha-mcp server package is not installed")
-    path = Path(next(iter(package.submodule_search_locations))) / "history_summary.py"
-    spec = importlib.util.spec_from_file_location("ha_mcp_tools_history_summary", path)
-    if not path.is_file() or spec is None or spec.loader is None:
-        # A server wheel from before the file existed: remove once the
-        # manifest pins a release that has it.
-        legacy: Callable[..., dict[str, Any]] = importlib.import_module(
-            "ha_mcp.tools.history_response"
-        ).summarize_states
-        return legacy
+    """Read the stdlib-only helper without unpacking the embedded server."""
+    loader = zipimporter(str(BUNDLE / "server.whl" / "ha_mcp"))
+    # An update replaces the wheel before the restart; zipimport still holds the
+    # old wheel's directory if anything read it in this process.
+    loader.invalidate_caches()
+    spec = loader.find_spec(f"{__package__}._bundled.ha_mcp.history_summary")
+    if spec is None:
+        raise ImportError("The bundled server wheel is missing history_summary.py")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    loader.exec_module(module)
     summarize: Callable[..., dict[str, Any]] = module.summarize_states
     return summarize
 
@@ -46,9 +48,13 @@ def _page(
     if (until := msg.get("summary_until")) is not None:
         # Core can answer past the clock reading the summary ends at.
         rows = [row for row in rows if row["lu"] < until]
-        data: dict[str, Any] = {
-            "summary": _summarize_states()(rows, start, until, msg["limit"])
-        }
+        try:
+            summarize = _summarize_states()
+        except (ImportError, OSError, SyntaxError, zlib.error) as err:
+            raise _HistoryBundleError(
+                f"Cannot load the history summary from server.whl: {err}"
+            ) from err
+        data: dict[str, Any] = {"summary": summarize(rows, start, until, msg["limit"])}
     else:
         offset, limit = msg["offset"], msg["limit"]
         if msg["order"] == "asc":
@@ -92,45 +98,50 @@ def _read(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-async def _prepare(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
+async def _history_page(
+    hass: HomeAssistant, msg: dict[str, Any]
+) -> PreSerializedResult:
     from homeassistant.core import valid_entity_id
+    from homeassistant.exceptions import HomeAssistantError
     from homeassistant.helpers.recorder import get_instance
+
+    from .websocket_api.seam import PreSerializedResult
 
     query = msg["query"]
     contract = validate_request(hass, "history/history_during_period", query)
-    if not contract.get("valid") or any(
-        not hass.states.get(entity_id) and not valid_entity_id(entity_id)
-        for entity_id in query["entity_ids"]
+    if (
+        not contract.get("valid")
+        or not query["entity_ids"]
+        or any(
+            not hass.states.get(entity_id) and not valid_entity_id(entity_id)
+            for entity_id in query["entity_ids"]
+        )
     ):
-        # No pages: the server then asks Core's own command, whose refusal it returns.
-        return {"payload": _encoded(msg, {})}
-    return {
-        "payload": await get_instance(hass).async_add_executor_job(
+        # No pages: the server asks Core's own command and returns its answer,
+        # the refusal with its code, or an empty history for no entities.
+        return PreSerializedResult(payload=_encoded(msg, {}))
+    try:
+        payload = await get_instance(hass).async_add_executor_job(
             _read_encoded, hass, msg
         )
-    }
+    except _HistoryBundleError as err:
+        from .repairs import create_informational_issue
 
-
-def _result(
-    hass: HomeAssistant, msg: dict[str, Any], *, payload: bytes
-) -> PreSerializedResult:
-    from .websocket_api.seam import PreSerializedResult
-
+        create_informational_issue(hass, "package", str(err))
+        raise HomeAssistantError(str(err)) from err
     return PreSerializedResult(payload=payload)
 
 
-def command_specs(vol: Any) -> list[tuple[dict[Any, Any], Any, Any]]:
-    return [
-        (
-            {
-                vol.Required("type"): "ha_mcp_tools/history_page",
-                vol.Required("query"): dict,
-                vol.Required("limit"): vol.All(int, vol.Range(min=1, max=1000)),
-                vol.Required("offset"): vol.All(int, vol.Range(min=0)),
-                vol.Required("order"): vol.In(("asc", "desc")),
-                vol.Optional("summary_until"): float,
-            },
-            _result,
-            _prepare,
-        )
-    ]
+COMMANDS: tuple[ComponentCommand, ...] = (
+    ComponentCommand(
+        name="history_page",
+        schema={
+            vol.Required("query"): dict,
+            vol.Required("limit"): vol.All(int, vol.Range(min=1, max=1000)),
+            vol.Required("offset"): vol.All(int, vol.Range(min=0)),
+            vol.Required("order"): vol.In(("asc", "desc")),
+            vol.Optional("summary_until"): float,
+        },
+        handler=_history_page,
+    ),
+)

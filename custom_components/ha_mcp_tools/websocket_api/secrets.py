@@ -7,9 +7,9 @@ import os
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-import yaml  # type: ignore[import-untyped]
 from annotatedyaml import SECRET_YAML
 from homeassistant.core import HomeAssistant
+from homeassistant.util.yaml import load_yaml
 
 # All ws_* modules log through the websocket_api logger, so one logger
 # setting covers the whole command surface.
@@ -49,9 +49,8 @@ def _load_secret_scrub(
 
     Defensive by design — never raises into the WS handler. Loaded off the event loop
     by the async preps once per call, never cached, so an edited ``secrets.yaml``
-    applies on the next call. ``secrets.yaml`` is a flat ``key: value`` mapping with
-    no custom tags, so the plain ``yaml.safe_load`` (not HA's ``!secret``/
-    ``!include`` loader) reads it correctly.
+    applies on the next call. Core's own loader reads it, so a tag Core takes in it,
+    such as ``!env_var``, does not make it unreadable here.
     """
     config = getattr(hass, "config", None)
     path_fn = getattr(config, "path", None)
@@ -61,8 +60,7 @@ def _load_secret_scrub(
     degraded = False
     for path in _secret_files(path_fn(SECRET_YAML), files):
         try:
-            with open(path, encoding="utf-8") as handle:
-                raw = yaml.safe_load(handle)
+            raw = load_yaml(path)
         except FileNotFoundError:
             # Expected: many instances have no secrets.yaml — nothing to scrub.
             continue
@@ -152,6 +150,16 @@ def _load_secret_values(hass: HomeAssistant) -> frozenset[str]:
     return values
 
 
+def _is_secret(value: Any, secret_values: frozenset[str]) -> bool:
+    """Whether a leaf's text equals a known secret. A bool never is one: its
+    ``"True"``/``"False"`` form would over-redact."""
+    return (
+        isinstance(value, (str, int, float))
+        and not isinstance(value, bool)
+        and str(value) in secret_values
+    )
+
+
 def _scrub_secret_values(value: Any, secret_values: frozenset[str]) -> Any:
     """Recursively replace any leaf equal to a known secret with ``"**redacted**"``.
 
@@ -160,8 +168,7 @@ def _scrub_secret_values(value: Any, secret_values: frozenset[str]) -> Any:
     (``str(leaf)``) exactly equals a ``secrets.yaml`` value is redacted, so a
     resolved ``!secret`` never leaves the component whether an integration persists
     it as a string OR as the original scalar (an int ``alarm_code`` leaves as an int
-    leaf). ``bool`` leaves are never secrets and pass through unchanged (their
-    ``"True"``/``"False"`` form would over-redact). An empty ``secret_values`` is a
+    leaf). ``bool`` leaves pass through unchanged. An empty ``secret_values`` is a
     no-op (fast path). Handles ``Mapping``/``tuple`` directly so it is correct even
     if applied to a structure that skipped :func:`_plainify`.
     """
@@ -171,8 +178,4 @@ def _scrub_secret_values(value: Any, secret_values: frozenset[str]) -> Any:
         return {k: _scrub_secret_values(v, secret_values) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_scrub_secret_values(v, secret_values) for v in value]
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, (str, int, float)) and str(value) in secret_values:
-        return REDACTED
-    return value
+    return REDACTED if _is_secret(value, secret_values) else value

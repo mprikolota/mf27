@@ -34,9 +34,8 @@ read-only middleware exactly like any MCP client's call.
 The server runs on its own worker thread behind a loopback HTTP listener, and
 ``ha_mcp`` must never be imported in the HA main process (see
 :mod:`embedded_server`), so this module talks real MCP to the server over
-loopback streamable HTTP with Home Assistant's shared ``mcp`` SDK (the manifest
-requires ``mcp>=1.24.0``, so 1.x or 2.x), never ha-mcp's vendored copy. Every SDK import here
-is lazy and the first one runs on the executor.
+loopback streamable HTTP with the Home Assistant image's shared ``mcp`` SDK.
+Every SDK import here is lazy and the first one runs on the executor.
 
 The tool list is fetched on every ``async_get_api_instance`` call. Core keeps
 the instance for the whole conversation, so a newly exposed or registered tool
@@ -56,7 +55,7 @@ import math
 import sys
 from collections import Counter
 from collections.abc import AsyncIterator, Callable
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from functools import cache
 from typing import TYPE_CHECKING, Any, cast
@@ -88,7 +87,6 @@ from .llm_tool_metadata import (
 )
 
 if TYPE_CHECKING:
-    import httpx
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.util.json import JsonObjectType
     from mcp import types as mcp_types
@@ -107,27 +105,31 @@ LIST_TOOLS_TIMEOUT_SECONDS = 10.0
 CALL_TOOL_TIMEOUT_SECONDS = 300.0
 
 
+def _is_server_search_tool(name: str) -> bool:
+    """True for the server's search tool, prefixed or not.
+
+    Assist synthesizes its own ``ha_search_tools``, so the server's copy is
+    never mirrored, including when an instance identifier exposes it as
+    ``ha<digit>_search_tools``. The call proxies stay reachable: with Tool
+    Search on they are Assist's route to tools that are not pinned.
+    """
+    if name.startswith("ha_"):
+        return name[3:] == "search_tools"
+    return (
+        len(name) > 4
+        and name.startswith("ha")
+        and name[2].isdigit()
+        and name[3] == "_"
+        and name[4:] == "search_tools"
+    )
+
+
 @cache
 def _schema_converter() -> Callable[[Any], Any]:
-    """Resolve the Core-provided schema converter once, off the event loop."""
-    try:
-        legacy = importlib.import_module("voluptuous_openapi")
-    except ModuleNotFoundError as err:
-        if err.name != "voluptuous_openapi":
-            raise
-        probatio = importlib.import_module("probatio")
-        _LOGGER.warning(
-            "voluptuous-openapi is not importable; converting tool schemas "
-            "with probatio instead. The manifest declares it, so this is "
-            "Home Assistant running with skip_pip, or a deps tree that lost "
-            "the package after setup. A requirement that genuinely failed to "
-            "install never reaches this line -- Home Assistant reports that "
-            "itself and abandons the integration before importing it. "
-            "Probatio's OpenAPI codec cannot express the node it builds for "
-            "an integer, so a numeric parameter can reach the conversation "
-            "agent as a string, an empty schema or a plain number."
-        )
-        return cast(Callable[[Any], Any], probatio.from_openapi)
+    """Resolve the bundled converter that produces Core schemas, off the event loop."""
+    legacy = importlib.import_module(
+        "custom_components.ha_mcp_tools._bundled.voluptuous_openapi"
+    )
     return cast(Callable[[Any], Any], legacy.convert_to_voluptuous)
 
 
@@ -219,10 +221,6 @@ def _to_inclusive_bounds(schema: Any, rewrite: _Rewrite | None = None) -> Any:
     enforces the real bound when the call arrives, so nothing becomes callable
     that was not callable before. A boolean is the Draft-4 flag rather than a
     bound and is dropped outright.
-
-    Normalising here rather than only at the source covers the server versions
-    this component does not control: the ha-mcp package installs and updates
-    independently of the component, and an explicit pip-spec pins it outright.
     """
     if isinstance(schema, list):
         return [_to_inclusive_bounds(item, rewrite) for item in schema]
@@ -373,19 +371,12 @@ _TOOL_SEARCH_PROMPT = (
 def _transport_error_leaves() -> tuple[type[BaseException], ...]:
     """Return the non-group exception classes a loopback exchange can raise.
 
-    OSError covers a refused/dropped loopback connect; TimeoutError comes
-    from our asyncio.timeout budget. HTTP-client errors and the protocol-level
-    MCP error can also escape a session call UNWRAPPED (HA core's mcp
-    integration catches both the same way); SDK 1.x raises ``httpx`` /
-    ``McpError``, 2.x raises ``httpx2`` / ``MCPError``. Read from ``sys.modules``:
-    the SDK already imported whichever it raised from, and this runs on the
-    event loop, where an import is a blocking call.
+    The SDK loads httpx2 and mcp on the executor. Read the already loaded
+    classes here so handling a failure never imports a module on Core's loop.
     """
     errors: list[type[BaseException]] = [TimeoutError, OSError]
     for module_name, attribute in (
-        ("httpx", "HTTPError"),
         ("httpx2", "HTTPError"),
-        ("mcp", "McpError"),
         ("mcp", "MCPError"),
     ):
         module = sys.modules.get(module_name)
@@ -425,6 +416,14 @@ def is_transport_failure(err: BaseException) -> bool:
     return isinstance(err, _transport_error_leaves())
 
 
+def _transport_error(failed: str, err: BaseException) -> HomeAssistantError:
+    """What ``failed``, with ``err`` unwrapped as Core's own MCP client does: a
+    group's first cause."""
+    while isinstance(err, ExceptionGroup):
+        err = err.exceptions[0]
+    return HomeAssistantError(f"{failed}: {str(err) or type(err).__name__}")
+
+
 def _import_mcp_sdk() -> None:
     """Import lazy LLM dependencies (blocking; run on the executor).
 
@@ -454,51 +453,6 @@ async def async_probe_mcp_sdk(hass: HomeAssistant) -> bool:
     return True
 
 
-def _loopback_httpx_client_factory(
-    headers: dict[str, str] | None = None,
-    timeout: httpx.Timeout | None = None,
-    auth: httpx.Auth | None = None,
-) -> httpx.AsyncClient:
-    """``httpx_client_factory`` for the pre-rename SDK's ``streamablehttp_client``.
-
-    That deprecated entry point takes no ``http_client`` — it always builds
-    its own via this factory — but the factory itself IS overridable, so the
-    same ``verify=False`` / ``trust_env=False`` posture as the canonical path
-    in :func:`mcp_session` still applies: this fallback is loopback-only
-    too, so a real SSL context is pure waste and this call must never be
-    diverted through an environment proxy (which would also leak the URL's
-    embedded ``secret_path`` to it).
-
-    ``timeout`` mirrors ``create_mcp_http_client`` (the factory this
-    substitutes for): a ``None`` here means "no timeout was supplied", not
-    "disable timeouts" — the real ``streamablehttp_client`` caller always
-    passes an explicit ``httpx.Timeout``, but a bare ``None`` reaching
-    ``httpx.AsyncClient`` directly disables every timeout outright (review
-    finding), which is the wrong zero-argument default for a fallback aimed
-    at unknown old environments.
-
-    The substitute value is inlined rather than imported from
-    ``mcp.shared._httpx_utils``: this factory only ever runs on SDKs old
-    enough to lack ``streamable_http_client`` (the canonical name this
-    module tries first), and ``MCP_DEFAULT_TIMEOUT`` /
-    ``MCP_DEFAULT_SSE_READ_TIMEOUT`` don't exist before mcp 1.24 either — an
-    import would raise on every SDK version this fallback actually serves
-    (round-2 review finding: the first attempt at this fix broke the exact
-    path it was meant to harden). ``create_mcp_http_client``'s own ``None``
-    default on those older SDKs is this same flat ``httpx.Timeout(30.0)``,
-    with no separate read timeout (the ``read=300`` shape is itself a 1.24+
-    addition) — matched here rather than guessed at.
-    """
-    import httpx
-
-    if timeout is None:
-        timeout = httpx.Timeout(30.0)
-
-    return httpx.AsyncClient(
-        headers=headers, timeout=timeout, auth=auth, verify=False, trust_env=False
-    )
-
-
 @asynccontextmanager
 async def mcp_session(
     url: str,
@@ -507,92 +461,36 @@ async def mcp_session(
 ) -> AsyncIterator[tuple[ClientSession, mcp_types.InitializeResult]]:
     """Open an initialized MCP session against the loopback server.
 
-    Imports resolve from ``sys.modules`` — :func:`async_probe_mcp_sdk` did the
-    real (blocking) import on the executor before the API was registered.
+    The SDK uses the timeout on the client we supply. Give each session
+    its own client so Home Assistant's shared five-second read timeout
+    cannot cut a slow tool call short. The outer asyncio timeouts still
+    bound the entire exchange.
 
-    Builds a throwaway httpx client scoped to this one session rather than
-    reusing Home Assistant's shared one (``helpers.httpx_client.
-    get_async_client`` — the prior approach): the SDK applies NO timeout of
-    its own when a caller-provided client is passed, so whatever timeout
-    THAT client happens to carry becomes the real wire-level ceiling. HA's
-    shared client is built with no explicit ``timeout=``, so it silently
-    carries httpx's own hardcoded 5-second default — capping every tool call
-    at 5 seconds of read-idle no matter how generous
-    ``CALL_TOOL_TIMEOUT_SECONDS`` / ``LIST_TOOLS_TIMEOUT_SECONDS`` looked
-    (live-found investigating a ~60s Assist-pipeline hang: a real tool doing
-    real work never got anywhere near its own asyncio budget).
-
-    ``verify=False`` is not a security relaxation: ``url`` is always
-    ``http://127.0.0.1:<port>...`` (see ``async_register_llm_api``) — a
-    plain-HTTP loopback call that never negotiates TLS — so building a real
-    SSL context would be pure waste. It also keeps this loop-safe the same
-    way the shared client did: an SSL context built with ``verify=True``
-    loads the system CA bundle SYNCHRONOUSLY (live-found — HA's
-    blocking-call monitor flagged this exact line when the SDK built its own
-    default client), and skipping verification skips that load entirely.
-
-    ``trust_env=False`` for the same "this is loopback, not the network"
-    reason: httpx defaults to reading ``HTTP_PROXY``/``NO_PROXY`` from the
-    environment, and ``127.0.0.1`` is not exempt unless ``NO_PROXY``
-    explicitly lists it. Under an ``HTTP_PROXY`` that doesn't, this call
-    would leave the loopback listener entirely and go out through the
-    configured proxy instead — which also hands the proxy ``url``'s
-    embedded ``secret_path`` (the private endpoint credential). Disabling
-    env trust removes both failure modes; nothing here should ever consult
-    a proxy.
-
-    The client is entered on the exit stack so it closes with the rest of
-    the session.
+    The URL is always plain HTTP on 127.0.0.1. Skip loading a CA bundle on
+    Core's event loop and ignore environment proxies so the secret path
+    stays on loopback. The executor probe warms these imports before
+    registration.
     """
+    import httpx2
     from mcp.client.session import ClientSession
-
-    sdk_transport = importlib.import_module("mcp.client.streamable_http")
+    from mcp.client.streamable_http import streamable_http_client
 
     headers = {}
     if caller_platform is not None:
         headers["X-HA-MCP-LLM-Caller"] = (
             "mcp_server" if caller_platform == "mcp_server" else "llm_api"
         )
-    async with AsyncExitStack() as stack:
-        streamable_http_client = getattr(sdk_transport, "streamable_http_client", None)
-        if streamable_http_client is None:
-            # Pre-1.24 SDK (a third-party pin forcing the shared mcp below the
-            # manifest's floor): same call shape, deprecated name,
-            # and no http_client kwarg — but it does accept a factory for the
-            # client it builds internally, so _loopback_httpx_client_factory
-            # keeps this fallback on the same verify=False/trust_env=False
-            # posture as the canonical path below.
-            transport = sdk_transport.streamablehttp_client(
-                url=url,
-                headers=headers,
-                httpx_client_factory=_loopback_httpx_client_factory,
-            )
-        else:
-            # SDK 1.x takes an httpx client, 2.x an httpx2 one: use the library
-            # the transport module itself imported.
-            http_lib = getattr(sdk_transport, "httpx2", None) or getattr(
-                sdk_transport, "httpx", None
-            )
-            if http_lib is None:
-                http_lib = importlib.import_module("httpx")
-            http_client = await stack.enter_async_context(
-                http_lib.AsyncClient(
-                    headers=headers,
-                    verify=False,
-                    trust_env=False,
-                    timeout=http_lib.Timeout(CALL_TOOL_TIMEOUT_SECONDS),
-                )
-            )
-            transport = streamable_http_client(url=url, http_client=http_client)
-
-        # 1.x yields (read, write, get_session_id); 2.x yields (read, write).
-        streams = await stack.enter_async_context(transport)
-        read_stream, write_stream = streams[0], streams[1]
-        session = await stack.enter_async_context(
-            ClientSession(read_stream, write_stream)
-        )
-        init_result = await session.initialize()
-        yield session, init_result
+    async with (
+        httpx2.AsyncClient(
+            headers=headers,
+            verify=False,
+            trust_env=False,
+            timeout=httpx2.Timeout(CALL_TOOL_TIMEOUT_SECONDS),
+        ) as http_client,
+        streamable_http_client(url=url, http_client=http_client) as (read, write),
+        ClientSession(read, write) as session,
+    ):
+        yield session, await session.initialize()
 
 
 class HaMcpTool(llm.Tool):
@@ -666,31 +564,19 @@ async def _forward_tool_call(
                 _init,
             ),
         ):
-            exposed, _pinned, _stamped = partition_tools(
-                (await session.list_tools()).tools
-            )
+            exposed, _pinned = partition_tools((await session.list_tools()).tools)
             if name not in {tool.name for tool in exposed}:
                 return None
             result = await session.call_tool(name, arguments)
     except _transport_errors() as err:
         if not is_transport_failure(err):
             raise
-        raise HomeAssistantError(
-            f"Error calling the HA-MCP tool {name}: {err}"
-        ) from err
+        raise _transport_error(f"Error calling the HA-MCP tool {name}", err) from err
     # The CallToolResult (content blocks, structuredContent, isError), the
     # shape HA core's mcp integration hands to agents; ha-mcp signals tool
     # failure via isError + structured error JSON, which the agent reads and
     # reacts to like any tool output.
     return forwarded_result(result)
-
-
-def _tool_input_schema(tool: Any) -> Any:
-    """``input_schema`` on SDK 2.x, ``inputSchema`` on 1.x."""
-    schema = getattr(tool, "input_schema", None)
-    if schema is None:
-        schema = getattr(tool, "inputSchema", None)
-    return schema
 
 
 class HaMcpCallTool(llm.Tool):
@@ -775,24 +661,20 @@ class HaMcpLlmApi(llm.API):
         except _transport_errors() as err:
             if not is_transport_failure(err):
                 raise
-            raise HomeAssistantError(
-                f"Could not reach the in-process HA-MCP server: {err}"
+            raise _transport_error(
+                "Could not reach the in-process HA-MCP server", err
             ) from err
 
-        exposed, pinned, stamped = partition_tools(list_result.tools)
+        exposed, pinned = partition_tools(list_result.tools)
         # Never mirror or search a server-side tool that shares a synthesized
         # meta-tool's name (the server's own tool-search mode registers an
-        # ha_search_tools) — one name, one behavior.
+        # ha_search_tools) — one name, one behavior. The call proxies stay:
+        # with Tool Search on they are how Assist reaches unpinned tools.
         exposed = [
-            t for t in exposed if t.name not in (_SEARCH_TOOL_NAME, _CALL_TOOL_NAME)
+            t
+            for t in exposed
+            if t.name != _CALL_TOOL_NAME and not _is_server_search_tool(t.name)
         ]
-        if not stamped:
-            _LOGGER.warning(
-                "The running server does not stamp LLM-API exposure metadata "
-                "(older ha-mcp package); applying the component's built-in "
-                "conservative deny-list instead. Update the server package "
-                "for per-tool control from the settings UI."
-            )
 
         prompt = init_result.instructions or _FALLBACK_API_PROMPT
         # full is the explicit opt-in; anything else — including an unknown
@@ -838,7 +720,7 @@ class HaMcpLlmApi(llm.API):
         """Mirror every exposed tool directly (full-catalog mode)."""
         tools: list[llm.Tool] = []
         for tool in exposed:
-            schema = _normalise_schema(_tool_input_schema(tool), tool.name)
+            schema = _normalise_schema(tool.input_schema, tool.name)
             parameters = self._convert_parameters(tool, schema)
             if parameters is None:
                 continue
@@ -865,17 +747,14 @@ class HaMcpLlmApi(llm.API):
             # recorded no mutating call at all. A
             # converter that wrote back would corrupt the catalog entry, so
             # re-check this before pointing the component at a third one.
-            schema = _normalise_schema(_tool_input_schema(tool), tool.name)
+            schema = _normalise_schema(tool.input_schema, tool.name)
             entry = {
                 "name": tool.name,
                 "description": tool.description or "",
                 "input_schema": schema,
+                # The server renders the compact params line (#2633).
+                "params": _tool_meta_namespace(tool)[META_PARAMS_KEY],
             }
-            # The server renders the compact params line (#2633); a server
-            # that predates the stamp leaves the hit without one.
-            params = (_tool_meta_namespace(tool) or {}).get(META_PARAMS_KEY)
-            if isinstance(params, str):
-                entry["params"] = params
             catalog.append(entry)
             if tool.name in pinned:
                 parameters = self._convert_parameters(tool, schema)

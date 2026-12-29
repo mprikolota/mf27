@@ -14,9 +14,11 @@ import re
 import time
 from typing import Any
 
+import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.hassio import is_hassio
 
+from .component_command import ComponentCommand
 from .loopback_url import derive_loopback_url
 
 # HA-MCP's bounds on what one call carries back.
@@ -93,6 +95,7 @@ async def _collect(ws: Any, msg: dict[str, Any], start: float) -> dict[str, Any]
             sent = int(await _sent(ws, pending[0], left))
     messages: list[dict[str, str]] = []
     size = 0
+    close_text = None
     while (reason := _stop_reason(msg, start, len(messages), size)) is None:
         sending = sent < len(pending)
         try:
@@ -115,6 +118,7 @@ async def _collect(ws: Any, msg: dict[str, Any], start: float) -> dict[str, Any]
             continue
         if frame.type in closed:
             reason = "server_closed"
+            close_text = frame.extra
             break
         if (data := _received(frame)) is not None:
             messages.append(data[0])
@@ -123,6 +127,8 @@ async def _collect(ws: Any, msg: dict[str, Any], start: float) -> dict[str, Any]
         "messages": messages,
         "total_size": size,
         "close_reason": reason,
+        "close_code": ws.close_code if reason == "server_closed" else None,
+        "close_text": close_text,
         "elapsed": round(time.monotonic() - start, 2),
         "protocol": ws.protocol,
         "sent": sent,
@@ -199,7 +205,7 @@ async def _request(
     return reply
 
 
-async def _prepare(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
+async def _app_ingress(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     if not is_hassio(hass):
         return {"unavailable": True}
     from aiohasupervisor import SupervisorError
@@ -234,38 +240,38 @@ async def _prepare(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
         return {"error": f"Core's ingress view could not be reached: {exc}"}
 
 
-def command_specs(vol: Any) -> list[tuple[dict[Any, Any], Any, Any]]:
-    return [
-        (
-            {
-                vol.Required("type"): "ha_mcp_tools/app_ingress",
-                vol.Required("slug"): vol.Match(
-                    re.compile(r"^[a-zA-Z0-9_][a-zA-Z0-9_.-]*\Z")
-                ),
-                vol.Required("path"): str,
-                vol.Optional("method", default="GET"): vol.In(
-                    ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
-                ),
-                vol.Optional("headers"): {str: str},
-                vol.Exclusive("body", "body"): str,
-                vol.Exclusive("body_base64", "body"): str,
-                vol.Optional("timeout", default=30): vol.All(
-                    vol.Coerce(float), vol.Range(min=1, max=600)
-                ),
-                vol.Optional("websocket", default=False): bool,
-                vol.Optional("wait_for_close", default=True): bool,
-                vol.Optional("message_cap", default=MAX_WS_MESSAGES): vol.All(
-                    int, vol.Range(min=0, max=MAX_WS_MESSAGES)
-                ),
-                vol.Optional("max_bytes", default=MAX_BODY_BYTES): vol.All(
-                    int, vol.Range(min=1, max=MAX_BODY_BYTES)
-                ),
-                vol.Optional("protocols", default=list): [str],
-                vol.Optional("send", default=list): [
-                    vol.Any({vol.Required("text"): str}, {vol.Required("base64"): str})
-                ],
-            },
-            lambda hass, msg, **result: result,
-            _prepare,
-        )
-    ]
+COMMANDS: tuple[ComponentCommand, ...] = (
+    ComponentCommand(
+        name="app_ingress",
+        schema={
+            vol.Required("slug"): vol.Match(
+                re.compile(r"^[a-zA-Z0-9_][a-zA-Z0-9_.-]*\Z")
+            ),
+            vol.Required("path"): str,
+            # Any HTTP method token: Core's ingress view answers one it
+            # does not take.
+            vol.Optional("method", default="GET"): vol.Match(
+                re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+\Z")
+            ),
+            vol.Optional("headers"): {str: str},
+            vol.Exclusive("body", "body"): str,
+            vol.Exclusive("body_base64", "body"): str,
+            vol.Optional("timeout", default=30): vol.All(
+                vol.Coerce(float), vol.Range(min=1, max=600)
+            ),
+            vol.Optional("websocket", default=False): bool,
+            vol.Optional("wait_for_close", default=True): bool,
+            vol.Optional("message_cap", default=MAX_WS_MESSAGES): vol.All(
+                int, vol.Range(min=0, max=MAX_WS_MESSAGES)
+            ),
+            vol.Optional("max_bytes", default=MAX_BODY_BYTES): vol.All(
+                int, vol.Range(min=1, max=MAX_BODY_BYTES)
+            ),
+            vol.Optional("protocols", default=list): [str],
+            vol.Optional("send", default=list): [
+                vol.Any({vol.Required("text"): str}, {vol.Required("base64"): str})
+            ],
+        },
+        handler=_app_ingress,
+    ),
+)
