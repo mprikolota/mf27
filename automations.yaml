@@ -696,44 +696,85 @@
   mode: queued
 - id: '1797528849969'
   alias: Trockner UG - Tibber Price Control
-  description: Turns the Trockner UG plug off when the Tibber price level is expensive
-    or very expensive, or during the day's Peak Price Period, and on otherwise.
+  description: Turns the Trockner UG plug off only when the dryer has been idle below
+    10 W for at least 5 minutes and a Tibber peak period is active or starts within
+    3 hours; turns it on only when no peak is active and the next peak is more than
+    3 hours away. Leaves the plug untouched if peak data is unavailable.
   triggers:
-  - trigger: state
-    entity_id: sensor.mf27_current_price_level
-  - trigger: state
-    entity_id: binary_sensor.mf27_peak_price_period
+  - trigger: template
+    id: turn_off
+    value_template: '{% set now = now() %}
+
+      {% set peak_state = states(''binary_sensor.mf27_peak_price_period'') %}
+
+      {% set start_state = states(''sensor.mf27_peak_price_start'') %}
+
+      {% set power_state = states(''sensor.smart_plug_1908210317988025185548e1e9022b17_power'')
+      %}
+
+      {% set peak_valid = peak_state in [''on'', ''off''] %}
+
+      {% set start = as_datetime(start_state) if start_state not in [''unknown'',
+      ''unavailable'', ''none'', ''''] else none %}
+
+      {% set power = power_state | float(none) %}
+
+      {% set peak_active = peak_state == ''on'' %}
+
+      {% set peak_soon = start is not none and start <= now + timedelta(hours=3) %}
+
+      {{ peak_valid and start is not none and (peak_active or peak_soon) and power
+      is not none and power < 10 }}'
+    for:
+      minutes: 5
+  - trigger: template
+    id: turn_on
+    value_template: '{% set now = now() %}
+
+      {% set peak_state = states(''binary_sensor.mf27_peak_price_period'') %}
+
+      {% set start_state = states(''sensor.mf27_peak_price_start'') %}
+
+      {% set start = as_datetime(start_state) if start_state not in [''unknown'',
+      ''unavailable'', ''none'', ''''] else none %}
+
+      {{ peak_state == ''off'' and start is not none and start > now + timedelta(hours=3)
+      }}'
   - trigger: homeassistant
     event: start
+    id: startup
   actions:
   - choose:
     - conditions:
-      - condition: or
-        conditions:
-        - condition: state
-          entity_id: sensor.mf27_current_price_level
-          state:
-          - expensive
-          - very_expensive
-        - condition: state
-          entity_id: binary_sensor.mf27_peak_price_period
-          state:
-          - 'on'
+      - condition: trigger
+        id: turn_off
+      - condition: state
+        entity_id: switch.smart_plug_1908210317988025185548e1e9022b17_outlet
+        state: 'on'
       sequence:
       - action: switch.turn_off
         target:
           entity_id: switch.smart_plug_1908210317988025185548e1e9022b17_outlet
     - conditions:
+      - condition: trigger
+        id:
+        - turn_on
+        - startup
       - condition: state
-        entity_id: sensor.mf27_current_price_level
-        state:
-        - very_cheap
-        - cheap
-        - normal
-      - condition: state
-        entity_id: binary_sensor.mf27_peak_price_period
-        state:
-        - 'off'
+        entity_id: switch.smart_plug_1908210317988025185548e1e9022b17_outlet
+        state: 'off'
+      - condition: template
+        value_template: '{% set now = now() %}
+
+          {% set peak_state = states(''binary_sensor.mf27_peak_price_period'') %}
+
+          {% set start_state = states(''sensor.mf27_peak_price_start'') %}
+
+          {% set start = as_datetime(start_state) if start_state not in [''unknown'',
+          ''unavailable'', ''none'', ''''] else none %}
+
+          {{ peak_state == ''off'' and start is not none and start > now + timedelta(hours=3)
+          }}'
       sequence:
       - action: switch.turn_on
         target:
