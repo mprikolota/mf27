@@ -615,6 +615,9 @@
     - conditions:
       - condition: trigger
         id: boost_start
+      - condition: state
+        entity_id: switch.technic_room_shelly_heating
+        state: 'on'
       sequence:
       - action: switch.turn_on
         target:
@@ -630,30 +633,35 @@
 - id: '1797528407889'
   alias: Wolf Heat Pump - Shelly Booster (Best Price)
   description: Runs the Shelly booster only during best price periods, stops it during
-    peak periods, and limits continuous runtime to 3 hours.
+    peak periods, and restores the correct state after brief unavailable/unknown connectivity
+    drops. The 3-hour max_runtime cap was intentionally removed because the WPM-1
+    thermostat handles target cutoffs and Sperrzeit natively.
   triggers:
-  - trigger: state
-    entity_id: binary_sensor.mf27_best_price_period
-    to: 'on'
+  - entity_id: binary_sensor.mf27_best_price_period
     id: best_on
-  - trigger: state
-    entity_id: binary_sensor.mf27_peak_price_period
-    to: 'off'
+    to: 'on'
+    trigger: state
+  - entity_id: binary_sensor.mf27_peak_price_period
     id: peak_off
-  - trigger: state
-    entity_id: binary_sensor.mf27_best_price_period
     to: 'off'
+    trigger: state
+  - entity_id: binary_sensor.mf27_best_price_period
     id: best_off
-  - trigger: state
-    entity_id: binary_sensor.mf27_peak_price_period
-    to: 'on'
+    to: 'off'
+    trigger: state
+  - entity_id: binary_sensor.mf27_peak_price_period
     id: peak_on
-  - trigger: state
-    entity_id: switch.technic_room_shelly_booster
     to: 'on'
-    for:
-      hours: 3
-    id: max_runtime
+    trigger: state
+  - entity_id: switch.technic_room_shelly_booster
+    from:
+    - unavailable
+    - unknown
+    id: recovered
+    to:
+    - 'on'
+    - 'off'
+    trigger: state
   actions:
   - choose:
     - conditions:
@@ -661,12 +669,16 @@
         id:
         - best_on
         - peak_off
+        - recovered
       - condition: state
         entity_id: binary_sensor.mf27_best_price_period
         state: 'on'
       - condition: state
         entity_id: binary_sensor.mf27_peak_price_period
         state: 'off'
+      - condition: state
+        entity_id: switch.technic_room_shelly_heating
+        state: 'on'
       sequence:
       - action: switch.turn_on
         target:
@@ -676,7 +688,7 @@
         id:
         - best_off
         - peak_on
-        - max_runtime
+        - recovered
       sequence:
       - action: switch.turn_off
         target:
@@ -750,7 +762,61 @@
   - action: notify.mobile_app_maksyms_iphone_17
     data:
       title: '{{ trigger.to_state.name }} turned OFF'
-      message: >-
-        {{ trigger.to_state.name }} switched from on to off at {{ now().strftime('%H:%M:%S') }}.
+      message: '{{ trigger.to_state.name }} switched from on to off at {{ now().strftime(''%H:%M:%S'')
+        }}.'
   mode: parallel
   max: 10
+- id: '1798560003977'
+  alias: Heat Pump - Lockout Heating on Peak Price Period
+  description: Turns Shelly Heating off during Tibber peak-price periods and on otherwise,
+    syncing the relay after Home Assistant starts or the peak sensor becomes available.
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.mf27_peak_price_period
+  - trigger: homeassistant
+    event: start
+  actions:
+  - choose:
+    - conditions:
+      - condition: state
+        entity_id: binary_sensor.mf27_peak_price_period
+        state: 'on'
+      sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.technic_room_shelly_heating
+    - conditions:
+      - condition: state
+        entity_id: binary_sensor.mf27_peak_price_period
+        state: 'off'
+      sequence:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.technic_room_shelly_heating
+  mode: single
+- id: '1798560603078'
+  alias: Wolf Heat Pump - Shelly Booster Safety Interlock
+  description: Forces Shelly Booster off whenever Shelly Heating is not on, including
+    manual booster activation, heating loss, or Home Assistant start.
+  triggers:
+  - trigger: state
+    entity_id: switch.technic_room_shelly_booster
+    to: 'on'
+  - trigger: state
+    entity_id: switch.technic_room_shelly_heating
+  - trigger: homeassistant
+    event: start
+  conditions:
+  - condition: state
+    entity_id: switch.technic_room_shelly_booster
+    state: 'on'
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: switch.technic_room_shelly_heating
+      state: 'on'
+  actions:
+  - action: switch.turn_off
+    target:
+      entity_id: switch.technic_room_shelly_booster
+  mode: single

@@ -212,3 +212,25 @@ notes:
       - automations.yaml
       - README.md
     status: active
+  - id: 2026-12-29-wolf-shelly-booster-3-hour-cap
+    date: 2026-12-29
+    title: Wolf Shelly booster 3-hour cap intentionally removed
+    decision: The Wolf heat pump Shelly booster follows best-price windows without a 3-hour
+      max_runtime cap; WPM-1 handles target cutoffs and Sperrzeit natively, and a recovery
+      guard restores ON/OFF after brief unavailable/unknown drops.
+    rationale: The prior automation turned the booster off after 3 hours of continuous runtime
+      even during a longer best-price window. Removing the artificial cap lets the heat
+      pump's WPM-1 thermostat own target cutoffs and Sperrzeit protection. Recovery logic
+      handles short Shelly Wi-Fi/connectivity blips.
+    entities:
+      - automation.wolf_heat_pump_shelly_booster_best_price
+      - switch.technic_room_shelly_booster
+      - binary_sensor.mf27_best_price_period
+      - binary_sensor.mf27_peak_price_period
+    files:
+      - automations.yaml
+      - README.md
+    integrations:
+      - automation
+      - shelly
+    status: active
