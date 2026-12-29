@@ -113,7 +113,7 @@ The Marstek Jupiter C plus / HAME JPLS-8H storage must stay in **Manual** workin
 - **Automatic** follows the CT/meter in real time and ignores the time-period preset.
 - **AI** follows a plan fetched from the Marstek cloud.
 
-For the Home Assistant preset to take effect, period 0 must also be **enabled** (`switch.hame_energy_jpls_8h_009c1732de0f_time_period_0_enabled` = `on`). Writing the power number alone does not enable the period. Keep the device in Manual mode with period 0 enabled, and change the preset power only from Home Assistant. Changing the working mode or the time-period schedule in the Marstek app overrides the Home Assistant control.
+For the Home Assistant preset to take effect, period 0 must also be **enabled** (`switch.hame_energy_jpls_8h_009c1732de0f_time_period_0_enabled` = `on`). Writing the power number alone does not enable the period; `marstek_preset_price_based` therefore turns this switch back on whenever it is off. Keep the device in Manual mode with period 0 enabled, and change the preset power only from Home Assistant. Changing the working mode or the time-period schedule in the Marstek app overrides the Home Assistant control.
 
 ### Load-aware preset cap (Anker + Marstek)
 

@@ -541,7 +541,8 @@
     Anker and Marstek presets are proportionally capped in 50 W steps to the true
     house load (sensor.total_house_load minus a 50 W margin), so battery discharge
     never exceeds consumption; re-evaluated every 5 minutes and written only when
-    the value changes.
+    the value changes. Period 0 is kept enabled so the device actually runs the schedule;
+    the automation turns it back on if it is off.
   triggers:
   - entity_id: sensor.mf27_current_price_level
     trigger: state
@@ -588,12 +589,26 @@
         | int }}'
   - condition: template
     value_template: '{{ target | int != states(''number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power'')
-      | int(-1) }}'
-  - action: number.set_value
-    data:
-      value: '{{ target | int }}'
-    target:
-      entity_id: number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
+      | int(-1) or not is_state(''switch.hame_energy_jpls_8h_009c1732de0f_time_period_0_enabled'',
+      ''on'') }}'
+  - if:
+    - condition: template
+      value_template: '{{ target | int != states(''number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power'')
+        | int(-1) }}'
+    then:
+    - action: number.set_value
+      target:
+        entity_id: number.hame_energy_jpls_8h_009c1732de0f_time_period_0_power
+      data:
+        value: '{{ target | int }}'
+  - if:
+    - condition: template
+      value_template: '{{ not is_state(''switch.hame_energy_jpls_8h_009c1732de0f_time_period_0_enabled'',
+        ''on'') }}'
+    then:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.hame_energy_jpls_8h_009c1732de0f_time_period_0_enabled
   mode: single
 - id: '1797081997667'
   alias: Wolf Heat Pump - Tibber Cheap Hour Boost
